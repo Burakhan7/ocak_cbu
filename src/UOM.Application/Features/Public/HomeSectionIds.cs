@@ -20,8 +20,8 @@ public static class HomeSectionIds
         UpcomingEvents,
         News,
         ParentNews,
+        VisitUs,
         Projects,
         MagazineVideo,
-        VisitUs,
     ];
 }

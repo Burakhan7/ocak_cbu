@@ -4,6 +4,10 @@ html {
   min-height: 100%;
 }
 
+html:has(body.public-site) {
+  overflow-x: clip;
+}
+
 body {
   margin-bottom: 60px;
   background-color: var(--color-bg);
@@ -20,6 +24,34 @@ h1, h2, h3, h4, h5, h6 {
   background-color: var(--color-bg);
   border-color: var(--color-border) !important;
   border-bottom: 3px solid var(--color-brand-accent);
+}
+
+.site-header > .container {
+  min-width: 0;
+}
+
+.site-header .navbar-brand,
+.site-header .ocağa-ugra-btn {
+  flex-shrink: 0;
+}
+
+.site-header .public-nav {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.site-header .public-nav a {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.site-header .public-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .site-brand-title {
@@ -109,6 +141,7 @@ h1, h2, h3, h4, h5, h6 {
 
 body.public-site {
   padding-bottom: 5rem;
+  overflow-x: clip;
 }
 
 .site-main__content {
@@ -867,9 +900,9 @@ a.card:hover .card-body strong {
   }
 }
 
-/* Manisa ilçe haritası — Ocağa uğra. Başlık düz kalır; yalnızca ilçe şekli kalkar. */
+/* Manisa ilçe haritası. Başlık düz kalır; yalnızca ilçe şekli kalkar. */
 .district-explorer {
-  margin-top: 1.75rem;
+  margin-top: 0;
   padding: 0.9rem 0.9rem 0.75rem;
   border-radius: 1.6rem;
   background:
@@ -886,7 +919,7 @@ a.card:hover .card-body strong {
   color: #f6f0e6;
 }
 
-.home-page .home-band--footer .district-explorer__title {
+.home-page .home-band h3.district-explorer__title {
   color: #f6f0e6;
 }
 
