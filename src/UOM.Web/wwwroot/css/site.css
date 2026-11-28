@@ -866,3 +866,243 @@ a.card:hover .card-body strong {
     padding-bottom: 0;
   }
 }
+
+/* Manisa ilçe haritası — Ocağa uğra. Başlık düz kalır; yalnızca ilçe şekli kalkar. */
+.district-explorer {
+  margin-top: 1.75rem;
+  padding: 0.9rem 0.9rem 0.75rem;
+  border-radius: 1.6rem;
+  background:
+    radial-gradient(120% 90% at 15% 0%, #3a3128 0%, transparent 58%),
+    linear-gradient(165deg, #322922 0%, #1c1814 100%);
+  color: #f6f0e6;
+  box-shadow: inset 0 0 0 1px rgba(246, 240, 230, 0.08);
+}
+
+.district-explorer__title {
+  margin: 0.2rem 0.45rem 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f6f0e6;
+}
+
+.home-page .home-band--footer .district-explorer__title {
+  color: #f6f0e6;
+}
+
+.district-explorer__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 0.72fr);
+  gap: 0.85rem;
+  align-items: stretch;
+}
+
+.manisa-map__stage {
+  position: relative;
+  width: 100%;
+}
+
+.manisa-map__district {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.manisa-map__district.is-selected {
+  z-index: 2;
+}
+
+.manisa-map__district:hover,
+.manisa-map__district:focus-visible {
+  z-index: 3;
+}
+
+.manisa-map__district:focus {
+  outline: none;
+}
+
+.manisa-map__district svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.manisa-map__shape {
+  transition: transform 0.16s ease;
+}
+
+.manisa-map__district path {
+  fill: #6a5e54;
+  stroke: #1c1814;
+  stroke-width: 1.6px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: fill;
+  cursor: pointer;
+  transition: fill 0.16s ease;
+}
+
+.manisa-map__district:hover path,
+.manisa-map__district:focus-visible path,
+.manisa-map__district.is-selected path {
+  fill: #e0b15a;
+  stroke: #6e5420;
+}
+
+.manisa-map__district:hover .manisa-map__shape,
+.manisa-map__district:focus-visible .manisa-map__shape,
+.manisa-map__district.is-selected .manisa-map__shape {
+  transform: translateY(-6px);
+  filter: drop-shadow(0 7px 0 rgba(12, 9, 7, 0.45));
+}
+
+.manisa-map__district:focus-visible path {
+  stroke: #f6f0e6;
+  stroke-width: 2.5px;
+}
+
+.manisa-map__label {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  font-size: clamp(0.72rem, 1.35vw, 0.95rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #1c1814;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  text-shadow:
+    0 0 4px #fff,
+    0 0 2px #fff,
+    0 1px 0 #fff;
+}
+
+.manisa-map__district:hover .manisa-map__label,
+.manisa-map__district:focus-visible .manisa-map__label,
+.manisa-map__district.is-selected .manisa-map__label {
+  opacity: 1;
+  transform: translate(-50%, calc(-50% - 6px));
+}
+
+.manisa-map__credit {
+  margin: 0.45rem 0.35rem 0.15rem;
+  font-size: 0.7rem;
+  color: rgba(246, 240, 230, 0.62);
+}
+
+.district-explorer__card {
+  display: flex;
+  flex-direction: column;
+  min-height: 16rem;
+  padding: 1.35rem 1.2rem 1.1rem;
+  border-radius: 1.15rem;
+  background: #fff;
+  color: #1c1814;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+
+.district-card__empty {
+  margin: auto;
+  max-width: 16rem;
+  text-align: center;
+  color: #8a7344;
+}
+
+.district-card__empty p {
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.district-card__hand {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: #c4a574;
+}
+
+.district-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.district-card__name {
+  display: inline-block;
+  align-self: flex-start;
+  margin: 0 0 1rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: #1c1814;
+  color: #f6f0e6;
+  font-weight: 700;
+}
+
+.district-card__facts {
+  margin: 0;
+}
+
+.district-card__facts > div + div {
+  margin-top: 0.85rem;
+}
+
+.district-card__facts dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b6158;
+}
+
+.district-card__facts dd {
+  margin: 0.1rem 0 0;
+  white-space: pre-line;
+}
+
+.district-explorer__card a.district-card__phone {
+  color: #1c1814;
+  text-decoration: none;
+}
+
+.home-page .district-explorer__card a.district-card__phone,
+.home-page .home-band--footer .district-explorer__card a.district-card__phone {
+  color: #1c1814;
+}
+
+.home-page .district-explorer__card a.district-card__phone:hover,
+.home-page .home-band--footer .district-explorer__card a.district-card__phone:hover {
+  color: #6e5420;
+}
+
+.district-card__map {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.district-card__map .uom-map {
+  margin-bottom: 0;
+}
+
+@media (max-width: 767.98px) {
+  .district-explorer__layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manisa-map__shape,
+  .manisa-map__district path,
+  .manisa-map__label {
+    transition: none;
+  }
+}

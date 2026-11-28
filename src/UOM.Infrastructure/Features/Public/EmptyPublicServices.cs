@@ -156,6 +156,9 @@ internal sealed class EmptyPublicOrganizationService : IPublicOrganizationServic
 
     public Task<DistrictDetailDto?> GetDistrictBySlugAsync(string slug, CancellationToken cancellationToken = default) =>
         Task.FromResult<DistrictDetailDto?>(null);
+
+    public Task<IReadOnlyList<DistrictExplorerItemDto>> GetDistrictExplorerAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DistrictExplorerItemDto>>([]);
 }
 
 internal sealed class EmptyPublicVideoService : IPublicVideoService

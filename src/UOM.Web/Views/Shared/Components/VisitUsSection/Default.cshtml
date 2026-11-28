@@ -1,29 +1,110 @@
-@using UOM.Application.Features.Public.Models
-@model SiteSettingsDto
+@using System.Globalization
+@using UOM.Web.Maps
+@model VisitUsSectionModel
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var viewBox = string.Create(inv, $"0 0 {ManisaDistrictShapes.Width:0.#} {ManisaDistrictShapes.Height:0.#}");
+    var aspect = string.Create(inv, $"{ManisaDistrictShapes.Width:0.#} / {ManisaDistrictShapes.Height:0.#}");
+    var mountMap = !string.IsNullOrEmpty(Model.MapsApiKey)
+        && Model.Districts.Any(district => district.Latitude is not null && district.Longitude is not null);
+    string Percent(double value, double total) =>
+        (value / total * 100d).ToString("0.###", inv) + "%";
+    string Attr(string name, string? value) =>
+        string.IsNullOrEmpty(value) ? "" : " " + name + "=\"" + System.Net.WebUtility.HtmlEncode(value) + "\"";
+}
 <section class="py-4 visit-us-section" id="harita">
     <h2 class="h4 mb-3">Ocağa uğra</h2>
     <div class="row g-3">
         <div class="col-md-6">
-            <p class="mb-1">@(Model.Address ?? "Adres bilgisi yakında eklenecek.")</p>
-            <p class="small text-muted mb-2">@(Model.OpeningHoursText ?? "Çalışma saatleri tanımlanmadı.")</p>
-            @if (!string.IsNullOrWhiteSpace(Model.WhatsAppChannelUrl))
+            <p class="mb-1">@(Model.Site.Address ?? "Adres bilgisi yakında eklenecek.")</p>
+            <p class="small text-muted mb-2">@(Model.Site.OpeningHoursText ?? "Çalışma saatleri tanımlanmadı.")</p>
+            @if (!string.IsNullOrWhiteSpace(Model.Site.WhatsAppChannelUrl))
             {
-                <a class="btn btn-outline-primary btn-sm" href="@Model.WhatsAppChannelUrl" rel="noopener" target="_blank">WhatsApp kanalı</a>
+                <a class="btn btn-outline-primary btn-sm" href="@Model.Site.WhatsAppChannelUrl" rel="noopener" target="_blank">WhatsApp kanalı</a>
             }
-            @if (Model.MapLat is double lat && Model.MapLng is double lng)
+            @if (Model.Site.MapLat is double lat && Model.Site.MapLng is double lng)
             {
-                var maps = $"https://www.google.com/maps/dir/?api=1&destination={lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{lng.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+                var maps = $"https://www.google.com/maps/dir/?api=1&destination={lat.ToString(inv)},{lng.ToString(inv)}";
                 <a class="btn btn-primary btn-sm ms-2" href="@maps" rel="noopener" target="_blank">Yol tarifi al</a>
             }
         </div>
-        @if (Model.MapLat is double mapLat && Model.MapLng is double mapLng)
+        @if (Model.Site.MapLat is double mapLat && Model.Site.MapLng is double mapLng)
         {
             <div class="col-md-6">
                 <partial name="_GoogleMap" model="@(new GoogleMapRequest {
                     Size = "mini",
-                    Pins = new[] { new GoogleMapPin(Model.SiteName, mapLat, mapLng, Model.Address, Model.OpeningHoursText, null, null) }
+                    Pins = new[] { new GoogleMapPin(Model.Site.SiteName, mapLat, mapLng, Model.Site.Address, Model.Site.OpeningHoursText, null, null) }
                 })" />
             </div>
         }
     </div>
+    @if (Model.Districts.Count > 0)
+    {
+        <div class="district-explorer" data-district-explorer @Html.Raw(Attr("data-uom-maps-key", Model.MapsApiKey))>
+            <h3 class="district-explorer__title">Manisa ilçeleri</h3>
+            <div class="district-explorer__layout">
+                <div class="manisa-map">
+                    <div class="manisa-map__stage" style="aspect-ratio: @aspect" role="group" aria-label="Manisa ilçeleri">
+                        @foreach (var district in Model.Districts)
+                        {
+                            var latText = district.Latitude?.ToString(inv);
+                            var lngText = district.Longitude?.ToString(inv);
+                            var facts = Attr("data-president", district.PresidentName)
+                                + Attr("data-address", district.Address)
+                                + Attr("data-phone", district.Phone)
+                                + Attr("data-lat", latText)
+                                + Attr("data-lng", lngText);
+                            <button type="button"
+                                    class="manisa-map__district"
+                                    data-district
+                                    data-slug="@district.Slug"
+                                    data-name="@district.Name"
+                                    aria-pressed="false"
+                                    aria-label="@district.Name"@Html.Raw(facts)>
+                                <svg viewBox="@viewBox" aria-hidden="true" focusable="false">
+                                    <g class="manisa-map__shape">
+                                        <path d="@district.Shape.Path" />
+                                    </g>
+                                </svg>
+                                <span class="manisa-map__label" style="left: @Percent(district.Shape.LabelX, ManisaDistrictShapes.Width); top: @Percent(district.Shape.LabelY, ManisaDistrictShapes.Height);" aria-hidden="true">@district.Name</span>
+                            </button>
+                        }
+                    </div>
+                    <p class="manisa-map__credit">İlçe sınırları © OpenStreetMap katkıda bulunanlar</p>
+                </div>
+                <div class="district-explorer__card" aria-live="polite">
+                    <div class="district-card__empty" data-district-empty>
+                        <svg class="district-card__hand" viewBox="0 0 64 64" aria-hidden="true">
+                            <path fill="currentColor" d="M30.5 6c-2 0-3.6 1.6-3.6 3.6V27h-1.6c-1.7 0-3 1.4-3 3.1 0 .4 0 .8.2 1.1-1.3-.4-2.8.2-3.4 1.4-.4.8-.4 1.6 0 2.3-1.1-.1-2.2.5-2.7 1.5-.6 1.1-.4 2.4.4 3.3-.8.6-1.3 1.6-1.3 2.7 0 1.2.6 2.2 1.5 2.8-.2 1.3 0 2.6.7 3.7C19.2 51.8 23.6 56 30 56h6.2C45.8 56 54 48.2 54 38.4V24.8c0-2.2-1.8-4-4-4-1.3 0-2.4.6-3.1 1.6V16.4c0-2.2-1.8-4-4-4s-4 1.8-4 4v7.4c-.8-1-2-1.6-3.3-1.6V9.6c0-2-1.6-3.6-3.6-3.6z" />
+                        </svg>
+                        <p>Bilgilerini görmek için haritadan bir ilçe seçin.</p>
+                    </div>
+                    <div class="district-card__body" data-district-body hidden>
+                        <p class="district-card__name" data-district-name></p>
+                        <dl class="district-card__facts">
+                            <div data-field="president" hidden>
+                                <dt>İlçe başkanı</dt>
+                                <dd data-field-value></dd>
+                            </div>
+                            <div data-field="address" hidden>
+                                <dt>Adres</dt>
+                                <dd data-field-value></dd>
+                            </div>
+                            <div data-field="phone" hidden>
+                                <dt>Telefon</dt>
+                                <dd><a class="district-card__phone" data-field-value></a></dd>
+                            </div>
+                        </dl>
+                        <div class="district-card__map" data-district-map-slot hidden></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @if (mountMap)
+        {
+            <script src="~/js/map-viewport.js" asp-append-version="true"></script>
+            <script src="~/js/google-maps.js" asp-append-version="true"></script>
+        }
+        <script src="~/js/district-map.js" asp-append-version="true"></script>
+    }
 </section>

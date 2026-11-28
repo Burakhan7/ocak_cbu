@@ -51,6 +51,27 @@ public sealed class PublicOrganizationService(AppDbContext db) : IPublicOrganiza
                 district.IsActive);
     }
 
+    public async Task<IReadOnlyList<DistrictExplorerItemDto>> GetDistrictExplorerAsync(CancellationToken cancellationToken = default)
+    {
+        var districts = await db.Districts
+            .AsNoTracking()
+            .OrderBy(d => d.Order)
+            .ThenBy(d => d.Name)
+            .ToListAsync(cancellationToken);
+
+        return districts
+            .Select(d => new DistrictExplorerItemDto(
+                d.Name,
+                d.Slug,
+                d.PresidentName,
+                d.Address,
+                d.Phone,
+                d.Latitude,
+                d.Longitude,
+                d.IsActive))
+            .ToList();
+    }
+
     private static BoardMemberPublicDto MapBoardMember(BoardMember b)
     {
         var showPhoto = b.ConsentOnFile && b.PhotoImageId is not null;

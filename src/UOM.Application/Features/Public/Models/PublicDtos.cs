@@ -319,3 +319,13 @@ public sealed record OrganizationPageDto(
     IReadOnlyList<BoardMemberPublicDto> BoardMembers,
     IReadOnlyList<DistrictMapPinDto> DistrictsForMap,
     IReadOnlyList<DistrictMapPinDto> DistrictList);
+
+public sealed record DistrictExplorerItemDto(
+    string Name,
+    string Slug,
+    string? PresidentName,
+    string? Address,
+    string? Phone,
+    double? Latitude,
+    double? Longitude,
+    bool IsActive);
