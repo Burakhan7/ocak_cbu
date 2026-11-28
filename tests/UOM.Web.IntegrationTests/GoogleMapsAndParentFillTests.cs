@@ -57,6 +57,25 @@ public class GoogleMapsAndParentFillTests
     }
 
     [Fact]
+    public async Task District_map_reads_GOOGLE_MAPS_API_KEY_when_section_value_is_blank()
+    {
+        var previous = Environment.GetEnvironmentVariable("GOOGLE_MAPS_API_KEY");
+        Environment.SetEnvironmentVariable("GOOGLE_MAPS_API_KEY", "\"env-maps-key\"");
+        try
+        {
+            using var factory = CreateFactory(Guid.NewGuid().ToString(), mapsKey: "");
+            await SeedDistrictAsync(factory.Services);
+            var html = await factory.CreateClient().GetStringAsync("/teskilat");
+            html.Should().Contain("data-api-key=\"env-maps-key\"");
+            html.Should().NotContain("Google Haritalar anahtarı tanımlı değil");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GOOGLE_MAPS_API_KEY", previous);
+        }
+    }
+
+    [Fact]
     public async Task Homepage_fills_empty_slots_and_genel_merkez_stays_parent_only()
     {
         var items = Enumerable.Range(1, 6)
@@ -233,7 +252,7 @@ public class GoogleMapsAndParentFillTests
             builder.UseSetting("ConnectionStrings:Default", "tests");
             builder.UseSetting("Database:UseInMemory", "true");
             builder.UseSetting("Database:InMemoryName", dbName);
-            if (!string.IsNullOrWhiteSpace(mapsKey))
+            if (mapsKey is not null)
             {
                 builder.UseSetting("GoogleMaps:ApiKey", mapsKey);
             }

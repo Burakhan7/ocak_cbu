@@ -207,7 +207,7 @@ veya aynı süreçte:
 export GOOGLE_MAPS_API_KEY="ANAHTAR"
 ```
 
-Docker: `docker/.env.example` dosyasını `docker/.env` olarak kopyalayıp anahtarı ekleyin. `docker-compose.yml` değeri web konteynerine `GOOGLE_MAPS_API_KEY` ve `GoogleMaps__ApiKey` olarak geçirir.
+Docker: `docker/.env.example` dosyasını `docker/.env` olarak kopyalayıp anahtarı ekleyin. Değer tırnaksız yazılır. `env_file` bu satırı web konteynerine `GOOGLE_MAPS_API_KEY` olarak geçirir; uygulama boş `GoogleMaps:ApiKey` yerine bu ortam değişkenini okur. Anahtar imaja yazılmaz, süreç ortamından gelir. Satır yorumda veya boşsa harita açılmaz, Türkçe uyarı kalır.
 
 ```env
 GOOGLE_MAPS_API_KEY=ANAHTAR

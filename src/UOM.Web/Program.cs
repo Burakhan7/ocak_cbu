@@ -47,10 +47,10 @@ try
         builder.Configuration.GetSection(UOM.Web.Configuration.GoogleMapsOptions.SectionName));
     builder.Services.PostConfigure<UOM.Web.Configuration.GoogleMapsOptions>(maps =>
     {
-        if (string.IsNullOrWhiteSpace(maps.ApiKey))
-        {
-            maps.ApiKey = builder.Configuration["GOOGLE_MAPS_API_KEY"];
-        }
+        // appsettings leaves GoogleMaps:ApiKey blank. docker/.env arrives as the
+        // process variable GOOGLE_MAPS_API_KEY (env_file keeps surrounding quotes).
+        maps.ApiKey = Program.ReadMapsKey(maps.ApiKey)
+            ?? Program.ReadMapsKey(builder.Configuration["GOOGLE_MAPS_API_KEY"]);
     });
 
     var dbConnection = builder.Configuration.GetConnectionString("Default");
@@ -233,4 +233,25 @@ finally
     Log.CloseAndFlush();
 }
 
-public partial class Program;
+public partial class Program
+{
+    internal static string? ReadMapsKey(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        if (trimmed.Length >= 2)
+        {
+            var quote = trimmed[0];
+            if ((quote is '"' or '\'') && trimmed[^1] == quote)
+            {
+                trimmed = trimmed[1..^1].Trim();
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+    }
+}

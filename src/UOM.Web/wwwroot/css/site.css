@@ -397,6 +397,15 @@ a.card:hover .card-body strong {
   object-position: center;
 }
 
+.home-showcase {
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.home-showcase__title {
+  margin-bottom: 0.65rem;
+}
+
 .home-showcase__panel {
   position: relative;
   background: var(--home-card, #f7f3ec);
@@ -519,8 +528,8 @@ a.card:hover .card-body strong {
 }
 
 .home-showcase__caption {
-  max-width: 42rem;
-  padding: 1rem 1.25rem 0.35rem;
+  max-width: 40rem;
+  padding: 0.75rem 1rem 0.2rem;
 }
 
 .home-showcase__kicker {
@@ -536,7 +545,7 @@ a.card:hover .card-body strong {
 
 .home-showcase__heading {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -560,7 +569,7 @@ a.card:hover .card-body strong {
 }
 
 .home-showcase__summary {
-  font-size: 0.975rem;
+  font-size: 0.9rem;
   line-height: 1.45;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -573,7 +582,7 @@ a.card:hover .card-body strong {
   display: flex;
   justify-content: center;
   gap: 0.25rem;
-  padding: 0.35rem 0.75rem 0.85rem;
+  padding: 0.15rem 0.75rem 0.6rem;
 }
 
 .home-showcase__markers button {

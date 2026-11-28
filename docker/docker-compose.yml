@@ -47,8 +47,9 @@ services:
       ConnectionStrings__Default: Server=sqlserver,1433;Database=UOM;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=True;Encrypt=False
       Database__AutoMigrate: "true"
       Health__AccessKey: ${HEALTH_ACCESS_KEY:-}
-      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
-      GoogleMaps__ApiKey: ${GOOGLE_MAPS_API_KEY:-}
+      # Maps key is only env_file (.env → GOOGLE_MAPS_API_KEY). Do not redeclare
+      # it here: an empty interpolation overrides env_file and the page shows
+      # the missing-key notice. The app reads that process variable at runtime.
     ports:
       - "8080:8080"
     volumes:
