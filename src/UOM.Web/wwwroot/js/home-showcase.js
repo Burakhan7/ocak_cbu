@@ -164,8 +164,8 @@
             if (replay) step(replay);
         }
 
-        function scrollToSlide(index, fromMarker) {
-            userActivated = true;
+        function scrollToSlide(index, fromMarker, announceMove) {
+            if (announceMove !== false) userActivated = true;
             var current = pendingIndex === null ? nearestIndex() : pendingIndex;
             pendingIndex = index;
             setMarker(index);
@@ -186,14 +186,20 @@
             track.scrollBy({ left: delta, behavior: motionBehavior() });
         }
 
-        function step(direction) {
+        function step(direction, announceMove) {
             var order = visualIndexes();
             var current = pendingIndex === null ? nearestIndex() : pendingIndex;
             var pos = order.indexOf(current);
             if (pos < 0) pos = 0;
             var nextPos = direction === "next" ? pos + 1 : pos - 1;
-            if (nextPos < 0 || nextPos >= order.length) return;
-            scrollToSlide(order[nextPos], false);
+            if (nextPos < 0 || nextPos >= order.length) {
+                if (announceMove === false && slides.length > 1) {
+                    var wrapped = direction === "next" ? order[0] : order[order.length - 1];
+                    if (wrapped !== current) scrollToSlide(wrapped, false, false);
+                }
+                return;
+            }
+            scrollToSlide(order[nextPos], false, announceMove);
         }
 
         function onControl(direction) {
@@ -253,5 +259,75 @@
         setMarker(0);
         updateDisabled(0);
         booting = false;
+
+        var autoplayMs = 6000;
+        var autoplayId = 0;
+        var hoverPaused = false;
+        var focusPaused = false;
+
+        function controlFocused() {
+            var active = document.activeElement;
+            return !!active && active !== document.body && root.contains(active);
+        }
+
+        function autoplayBlocked() {
+            return motionQuery.matches || hoverPaused || focusPaused || controlFocused();
+        }
+
+        function stopAutoplay() {
+            if (!autoplayId) return;
+            window.clearInterval(autoplayId);
+            autoplayId = 0;
+        }
+
+        function startAutoplay() {
+            stopAutoplay();
+            if (autoplayBlocked()) return;
+            autoplayId = window.setInterval(function () {
+                if (autoplayBlocked() || pendingIndex !== null || settling || compensating || trip) return;
+                step("next", false);
+            }, autoplayMs);
+        }
+
+        function setHoverPaused(event, paused) {
+            if (event.pointerType === "touch") return;
+            hoverPaused = paused;
+            if (paused) stopAutoplay();
+            else startAutoplay();
+        }
+
+        root.addEventListener("pointerenter", function (event) { setHoverPaused(event, true); });
+        root.addEventListener("pointerleave", function (event) { setHoverPaused(event, false); });
+        root.addEventListener("pointerdown", function (event) {
+            if (event.pointerType !== "touch") return;
+            hoverPaused = true;
+            stopAutoplay();
+        });
+        root.addEventListener("pointerup", endTouch);
+        root.addEventListener("pointercancel", endTouch);
+
+        function endTouch(event) {
+            if (event.pointerType !== "touch") return;
+            hoverPaused = false;
+            startAutoplay();
+        }
+
+        root.addEventListener("focusin", function () {
+            focusPaused = true;
+            stopAutoplay();
+        });
+        root.addEventListener("focusout", function (event) {
+            if (event.relatedTarget && root.contains(event.relatedTarget)) return;
+            focusPaused = false;
+            startAutoplay();
+        });
+
+        if (typeof motionQuery.addEventListener === "function") {
+            motionQuery.addEventListener("change", startAutoplay);
+        } else if (typeof motionQuery.addListener === "function") {
+            motionQuery.addListener(startAutoplay);
+        }
+
+        startAutoplay();
     });
 })();

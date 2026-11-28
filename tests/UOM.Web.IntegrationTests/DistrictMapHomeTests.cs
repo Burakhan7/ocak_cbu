@@ -39,7 +39,8 @@ public class DistrictMapHomeTests
 
         var html = await factory.CreateClient().GetStringAsync("/");
 
-        html.Should().Contain("Ocağa uğra");
+        html.Should().NotContain("Ocağa uğra");
+        html.Should().Contain("Ocağa Uğra");
         html.Should().NotContain("data-district-explorer");
         html.Should().NotContain("Bilgilerini görmek için haritadan bir ilçe seçin.");
     }
@@ -52,12 +53,15 @@ public class DistrictMapHomeTests
         var client = withKey.CreateClient();
         var html = await client.GetStringAsync("/");
 
-        var titleAt = html.IndexOf("Ocağa uğra", StringComparison.Ordinal);
+        var parentAt = html.IndexOf("Genel Merkez'den", StringComparison.Ordinal);
         var mapAt = html.IndexOf("data-district-explorer", StringComparison.Ordinal);
         var footerAt = html.IndexOf("<footer", StringComparison.Ordinal);
-        titleAt.Should().BeGreaterThanOrEqualTo(0);
-        mapAt.Should().BeGreaterThan(titleAt);
+        parentAt.Should().BeGreaterThanOrEqualTo(0);
+        mapAt.Should().BeGreaterThan(parentAt);
         footerAt.Should().BeGreaterThan(mapAt);
+        html.Should().NotContain("Ocağa uğra");
+        html.Should().NotContain("Yol tarifi al");
+        html.Should().NotContain("Adres bilgisi yakında eklenecek.");
 
         html.Should().Contain("Bilgilerini görmek için haritadan bir ilçe seçin.");
         html.Should().Contain("Manisa ilçeleri");
@@ -104,6 +108,7 @@ public class DistrictMapHomeTests
         html.Should().NotContain("data-mode=");
 
         var css = await client.GetStringAsync("/css/site.css");
+        css.Should().Contain("overflow-x: clip");
         css.Should().Contain("backdrop-filter: none");
         css.Should().NotContain("backdrop-filter: blur");
         css.Should().Contain(".home-page .site-main .card:hover");

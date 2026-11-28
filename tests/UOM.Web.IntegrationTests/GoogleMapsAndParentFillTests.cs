@@ -136,6 +136,11 @@ public class GoogleMapsAndParentFillTests
         showcase.Should().Contain("Önceki slayt");
         showcase.Should().Contain("Sonraki slayt");
         showcase.Should().Contain("aria-roledescription=\"carousel\"");
+        var showcaseScript = await client.GetStringAsync("/js/home-showcase.js");
+        showcaseScript.Should().Contain("prefers-reduced-motion: reduce");
+        showcaseScript.Should().Contain("6000");
+        showcaseScript.Should().Contain("pointerenter");
+        showcaseScript.Should().Contain("focusin");
 
         var newsHeading = home.IndexOf("<h2 class=\"h4 mb-0\">Haberler</h2>", StringComparison.Ordinal);
         var parentHeading = home.IndexOf("Genel Merkez'den", newsHeading, StringComparison.Ordinal);
