@@ -38,6 +38,15 @@ public sealed class PublicParentHubService(AppDbContext db, IParentSiteFeed pare
             .ThenByDescending(v => v.PublishedDate)
             .ToListAsync(cancellationToken);
 
+        var extras = await parentFeed.GetHubExtrasAsync(cancellationToken);
+        string? archive = null;
+        if (videos.Count == 0
+            && ParentSiteText.SafeImageUrl(extras.VideoGalleryUrl) is { } gallery
+            && gallery.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            archive = gallery;
+        }
+
         return new ParentHubPageDto(
             new PagedResult<ParentNewsCardDto>
             {
@@ -47,8 +56,9 @@ public sealed class PublicParentHubService(AppDbContext db, IParentSiteFeed pare
                 TotalCount = total,
             },
             projects.Select(MapProject).ToList(),
-            magazines.Select(MapMagazine).ToList(),
-            videos.Select(MapVideo).ToList());
+            HomeSlotComposer.MergeHubMagazines(magazines.Select(MapMagazine).ToList(), extras.Magazines),
+            HomeSlotComposer.MergeHubVideos(videos.Select(MapVideo).ToList(), extras.Videos),
+            archive);
     }
 
     public async Task<IReadOnlyList<ParentNewsCardDto>> GetNewsStripForHomeAsync(int count, CancellationToken cancellationToken = default)

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using UOM.Application.Features.Public;
 using UOM.Application.Features.Public.Models;
+using UOM.Domain.Enums;
 using UOM.Infrastructure.Features.Public;
 
 namespace UOM.Application.Tests.Features.Public;
@@ -332,6 +333,169 @@ public class ParentSiteFillTests
         var merged = HomeSlotComposer.MergeHubNews(admin, fetched);
 
         merged.Select(card => card.Title).Should().Equal("Elle Eklenen GM", "GM Haber 1");
+    }
+
+    [Fact]
+    public void Magazine_feed_reads_issue_cards_and_skips_unsafe_rows()
+    {
+        const string json = """
+            {"ok":true,"html":"<article class=\"yp-card\"><a class=\"openPdf\" data-type=\"dergi\" data-loadr=\"20260814023752-kapak.pdf\" href=\"javascript:void(0);\"><img src=\"https://ulkuocaklari.org.tr/uploads/dergiler/haziran.jpg\" alt=\"Haziran 2026\"></a><span class=\"yp-card-title\">Haziran 2026</span></article><article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"eski.pdf\" href=\"javascript:void(0);\"><img src=\"https://ulkuocaklari.org.tr/uploads/dergiler/aralik.jpg\"></a><span class=\"yp-card-title\">Aralik 2020</span></article><article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"subat.pdf\" href=\"javascript:void(0);\"><img src=\"https://evil.example/uploads/dergiler/x.jpg\"></a><span class=\"yp-card-title\">Şubat 2026</span></article><article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"../gizli.pdf\" href=\"javascript:void(0);\"></a><span class=\"yp-card-title\">Mart 2024</span></article><article class=\"yp-card\"><a data-type=\"yayin\" data-loadr=\"rapor.pdf\" href=\"javascript:void(0);\"></a><span class=\"yp-card-title\">Nisan 2024</span></article><article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"ozel.pdf\" href=\"javascript:void(0);\"></a><span class=\"yp-card-title\">Özel Sayı</span></article><article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"20260814023752-kapak.pdf\" href=\"javascript:void(0);\"></a><span class=\"yp-card-title\">Haziran 2026</span></article>"}
+            """;
+
+        var items = ParentSiteListingParser.ParseMagazineFeed(json, "https://ulkuocaklari.org.tr/dergi_sayilar?page=1");
+
+        items.Select(item => item.Title).Should().Equal("Haziran 2026", "Aralik 2020", "Şubat 2026");
+        items[0].IssueDate.Should().Be(new DateOnly(2026, 6, 1));
+        items[1].IssueDate.Should().Be(new DateOnly(2020, 12, 1));
+        items[2].IssueDate.Should().Be(new DateOnly(2026, 2, 1));
+        items[0].ExternalUrl.Should().Be("https://ulkuocaklari.org.tr/uploads/dergiler/20260814023752-kapak.pdf");
+        items[0].CoverUrl.Should().Be("https://ulkuocaklari.org.tr/uploads/dergiler/haziran.jpg");
+        items[2].CoverUrl.Should().BeNull();
+        ParentSiteListingParser.ParseMagazineFeed("<html><title>Ülkü Ocakları</title></html>", "https://ulkuocaklari.org.tr/dergi_sayilar")
+            .Should().BeEmpty();
+        ParentSiteListingParser.ParseMagazineFeed("{\"ok\":false,\"html\":\"<article></article>\"}", "https://ulkuocaklari.org.tr/dergi_sayilar")
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Video_gallery_reads_youtube_ids_from_the_same_card_list_as_news()
+    {
+        const string html = """
+            <div class="blogs-item">
+              <a target="_blank" href="https://youtube.com/shorts/7o0k4pht1XI?si=abc">
+                <div class="blogs-img" style="background:url(https://i.ytimg.com/vi/7o0k4pht1XI/hqdefault.jpg);"></div>
+              </a>
+              <h5><a href="https://youtube.com/shorts/7o0k4pht1XI?si=abc">Kısa video</a></h5>
+            </div>
+            <div class="blogs-item">
+              <a href="https://youtu.be/ZSNrQ4c0oqc?si=abc"></a>
+              <h5>Teknocak</h5>
+            </div>
+            <div class="blogs-item">
+              <a href="https://www.youtube.com/watch?v=D6qe1RP-LkI"></a>
+              <h5>Kurultay</h5>
+            </div>
+            <div class="blogs-item">
+              <a href="https://www.youtube.com/watch?v=https://youtube.com/shorts/ImUK539LVqw?si=abc"></a>
+              <h5>Bozuk kısa</h5>
+            </div>
+            <div class="blogs-item">
+              <a href="https://youtu.be/ZSNrQ4c0oqc"></a>
+              <h5>Aynı video</h5>
+            </div>
+            <div class="blogs-item">
+              <a href="https://ulkuocaklari.org.tr/blog/i/haber"></a>
+              <h5>Haber kartı</h5>
+            </div>
+            """;
+
+        var items = ParentSiteListingParser.ParseVideoGalleryHtml(html);
+
+        items.Select(item => item.YouTubeVideoId).Should().Equal("7o0k4pht1XI", "ZSNrQ4c0oqc", "D6qe1RP-LkI", "ImUK539LVqw");
+        items[0].Title.Should().Be("Kısa video");
+        items[3].Title.Should().Be("Bozuk kısa");
+    }
+
+    [Fact]
+    public void Hub_magazines_and_videos_keep_admin_rows_ahead_of_the_parent_list()
+    {
+        var magazines = HomeSlotComposer.MergeHubMagazines(
+            [new MagazineCardDto(4, "Panel Dergisi", new DateOnly(2026, 6, 1), "https://ulkuocaklari.org.tr/uploads/dergiler/haziran.pdf", null, "Panel")],
+            [
+                new ParentSiteMagazine("Haziran 2026", "https://ulkuocaklari.org.tr/uploads/dergiler/haziran.pdf", null, new DateOnly(2026, 6, 1)),
+                new ParentSiteMagazine("Mayıs 2026", "https://ulkuocaklari.org.tr/uploads/dergiler/mayis.pdf", "https://ulkuocaklari.org.tr/uploads/dergiler/mayis.jpg", new DateOnly(2026, 5, 1)),
+            ]);
+        magazines.Select(item => item.Title).Should().Equal("Panel Dergisi", "Mayıs 2026");
+
+        var videos = HomeSlotComposer.MergeHubVideos(
+            [new VideoListItemDto(2, "Panel Video", "abcdefghijk", VideoSource.OcakTV, new DateOnly(2026, 11, 1), true)],
+            [new ParentSiteVideo("Aynı", "abcdefghijk"), new ParentSiteVideo("Kurultay", "qwertyuiopa")]);
+        videos.Select(item => item.Title).Should().Equal("Panel Video", "Kurultay");
+        videos[0].Id.Should().Be(2);
+        videos[1].Id.Should().Be(0);
+        videos[1].Source.Should().Be(VideoSource.OcakTV);
+    }
+
+    [Fact]
+    public async Task Hub_extras_read_the_magazine_endpoint_and_video_gallery()
+    {
+        var handler = new ParentPageHandler();
+        handler.Pages["https://ulkuocaklari.org.tr/dergi_sayilar"] = """
+            {"ok":true,"html":"<article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"haziran.pdf\" href=\"javascript:void(0);\"><img src=\"https://ulkuocaklari.org.tr/uploads/dergiler/haziran.jpg\"></a><span class=\"yp-card-title\">Haziran 2026</span></article>"}
+            """;
+        handler.Pages["https://ulkuocaklari.org.tr/video_galeri"] = """
+            <div class="blogs-item"><a href="https://youtu.be/ZSNrQ4c0oqc"></a><h5>Teknocak</h5></div>
+            """;
+        handler.Pages["https://ulkuocaklari.org.tr/blog"] = """
+            <div class="blogs-item"><a href="https://ulkuocaklari.org.tr/blog/i/haber"></a><h5>Haber</h5></div>
+            """;
+
+        var feed = new ParentSiteFeed(
+            new ParentClientFactory(handler),
+            new MemoryCache(new MemoryCacheOptions()),
+            Options.Create(new ParentSiteOptions { Enabled = true, Origins = ["https://ulkuocaklari.org.tr"] }),
+            NullLogger<ParentSiteFeed>.Instance);
+
+        var extras = await feed.GetHubExtrasAsync();
+
+        extras.Magazines.Should().ContainSingle();
+        extras.Magazines[0].Title.Should().Be("Haziran 2026");
+        extras.Videos.Should().ContainSingle();
+        extras.Videos[0].YouTubeVideoId.Should().Be("ZSNrQ4c0oqc");
+        extras.VideoGalleryUrl.Should().Be("https://ulkuocaklari.org.tr/video_galeri");
+        handler.Requests.Should().Contain("https://ulkuocaklari.org.tr/dergi_sayilar");
+        handler.Requests.Should().Contain("https://ulkuocaklari.org.tr/video_galeri");
+        handler.Requests.Should().NotContain("https://ulkuocaklari.org.tr/blog");
+
+        handler.Requests.Clear();
+        var news = await feed.GetAsync();
+        news.Items.Should().ContainSingle();
+        handler.Requests.Should().NotContain("https://ulkuocaklari.org.tr/dergi_sayilar");
+        handler.Requests.Should().NotContain("https://ulkuocaklari.org.tr/video_galeri");
+    }
+
+    [Fact]
+    public async Task Hub_extras_use_the_next_origin_when_the_first_has_no_list()
+    {
+        var handler = new ParentPageHandler();
+        handler.Pages["https://ulkuocaklari.gov.tr/dergi_sayilar"] = """
+            {"ok":true,"html":"<article class=\"yp-card\"><a data-type=\"dergi\" data-loadr=\"ocak.pdf\" href=\"javascript:void(0);\"></a><span class=\"yp-card-title\">Ocak 2021</span></article>"}
+            """;
+
+        var feed = new ParentSiteFeed(
+            new ParentClientFactory(handler),
+            new MemoryCache(new MemoryCacheOptions()),
+            Options.Create(new ParentSiteOptions
+            {
+                Enabled = true,
+                Origins = ["https://ulkuocaklari.org.tr", "https://ulkuocaklari.gov.tr"],
+            }),
+            NullLogger<ParentSiteFeed>.Instance);
+
+        var extras = await feed.GetHubExtrasAsync();
+
+        extras.Magazines.Select(item => item.Title).Should().Equal("Ocak 2021");
+        extras.Magazines[0].ExternalUrl.Should().Be("https://ulkuocaklari.gov.tr/uploads/dergiler/ocak.pdf");
+        extras.Videos.Should().BeEmpty();
+        extras.VideoGalleryUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Disabled_hub_extras_do_not_call_the_parent_site()
+    {
+        var handler = new ParentPageHandler();
+        var feed = new ParentSiteFeed(
+            new ParentClientFactory(handler),
+            new MemoryCache(new MemoryCacheOptions()),
+            Options.Create(new ParentSiteOptions { Enabled = false, Origins = ["https://ulkuocaklari.org.tr"] }),
+            NullLogger<ParentSiteFeed>.Instance);
+
+        var extras = await feed.GetHubExtrasAsync();
+
+        extras.Magazines.Should().BeEmpty();
+        extras.Videos.Should().BeEmpty();
+        extras.VideoGalleryUrl.Should().BeNull();
+        handler.Requests.Should().BeEmpty();
     }
 
     private static ParentSiteItem Item(string title, string url, ParentSiteItemKind kind = ParentSiteItemKind.News) =>

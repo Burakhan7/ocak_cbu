@@ -15,6 +15,7 @@ public sealed class ParentSiteFeed(
 {
     public const string HttpClientName = "ParentSite";
     public const string CacheKey = "parent-site-feed:v2";
+    public const string HubCacheKey = "parent-site-hub-extras:v1";
     private const int MaxDetailImageLookups = 4;
 
     private static readonly string[] RssPaths = ["/feed", "/rss"];
@@ -38,6 +39,27 @@ public sealed class ParentSiteFeed(
         });
 
         return snapshot ?? ParentSiteSnapshot.Empty;
+    }
+
+    public async Task<ParentSiteHubExtras> GetHubExtrasAsync(CancellationToken cancellationToken = default)
+    {
+        var current = options.Value;
+        if (!current.Enabled)
+        {
+            return ParentSiteHubExtras.Empty;
+        }
+
+        var snapshot = await cache.GetOrCreateAsync(HubCacheKey, async entry =>
+        {
+            var loaded = await FetchHubAsync(current, cancellationToken);
+            var minutes = Math.Clamp(current.CacheMinutes <= 0 ? 30 : current.CacheMinutes, 5, 180);
+            entry.AbsoluteExpirationRelativeToNow = loaded.Magazines.Count + loaded.Videos.Count > 0
+                ? TimeSpan.FromMinutes(minutes)
+                : TimeSpan.FromMinutes(5);
+            return loaded;
+        });
+
+        return snapshot ?? ParentSiteHubExtras.Empty;
     }
 
     private async Task<ParentSiteSnapshot> FetchAsync(ParentSiteOptions current, CancellationToken cancellationToken)
@@ -65,6 +87,81 @@ public sealed class ParentSiteFeed(
         }
 
         return snapshot;
+    }
+
+    private async Task<ParentSiteHubExtras> FetchHubAsync(ParentSiteOptions current, CancellationToken cancellationToken)
+    {
+        var origins = (current.Origins is { Length: > 0 } ? current.Origins : ParentSiteOptions.DefaultOrigins)
+            .Where(ParentSiteText.IsHttp)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(2)
+            .ToArray();
+
+        if (origins.Length == 0)
+        {
+            return ParentSiteHubExtras.Empty;
+        }
+
+        var probes = await Task.WhenAll(origins.Select(origin => ProbeHubAsync(origin, cancellationToken)));
+        var extras = ParentSiteFeedSelector.ChooseHub(probes);
+        if (extras.Magazines.Count == 0 && extras.Videos.Count == 0)
+        {
+            logger.LogWarning("Ana site dergi ve video listesi alınamadı.");
+        }
+        else
+        {
+            logger.LogInformation(
+                "Ana site dergi/video kaynağı kullanıldı: {Magazines} dergi, {Videos} video.",
+                extras.Magazines.Count,
+                extras.Videos.Count);
+        }
+
+        return extras;
+    }
+
+    private async Task<HubOriginProbe> ProbeHubAsync(string origin, CancellationToken cancellationToken)
+    {
+        var root = origin.TrimEnd('/');
+        var host = HostOf(root);
+        var magazineUrl = root + "/dergi_sayilar?page=1";
+        var videoUrl = root + "/video_galeri";
+        try
+        {
+            var magazineBody = await ReadHubPageAsync(magazineUrl, host, cancellationToken);
+            var videoBody = await ReadHubPageAsync(videoUrl, host, cancellationToken);
+            var magazines = ParentSiteListingParser.ParseMagazineFeed(magazineBody, magazineUrl);
+            var videos = ParentSiteListingParser.ParseVideoGalleryHtml(videoBody);
+            var gallery = videos.Count > 0 && videoUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                ? videoUrl
+                : null;
+            return new HubOriginProbe(root, magazines, videos, gallery);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Ana site dergi veya video listesi alınamadı: {Origin}", root);
+            return new HubOriginProbe(root, [], [], null);
+        }
+    }
+
+    private async Task<string?> ReadHubPageAsync(string url, string expectedHost, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetStringAsync(url, expectedHost, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Ana site sayfası okunamadı.");
+            return null;
+        }
     }
 
     private async Task<OriginProbe> ProbeAsync(string origin, CancellationToken cancellationToken)

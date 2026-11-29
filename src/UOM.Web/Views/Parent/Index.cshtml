@@ -35,14 +35,10 @@
     }
 </section>
 
-<section class="mb-5">
-    <h2 class="h4">Projeler</h2>
-    @if (Model.Projects.Count == 0)
-    {
-        <p class="text-muted small mb-0"><!-- TODO(spec): projeler --></p>
-    }
-    else
-    {
+@if (Model.Projects.Count > 0)
+{
+    <section class="mb-5">
+        <h2 class="h4">Projeler</h2>
         <div class="row row-cols-2 row-cols-md-4 g-3">
             @foreach (var p in Model.Projects)
             {
@@ -57,17 +53,13 @@
                 </div>
             }
         </div>
-    }
-</section>
+    </section>
+}
 
-<section class="mb-5">
-    <h2 class="h4">Dergiler</h2>
-    @if (Model.Magazines.Count == 0)
-    {
-        <p class="text-muted small mb-0"><!-- TODO(spec): dergi kapakları --></p>
-    }
-    else
-    {
+@if (Model.Magazines.Count > 0)
+{
+    <section class="mb-5">
+        <h2 class="h4">Dergiler</h2>
         <div class="row g-3">
             @foreach (var m in Model.Magazines)
             {
@@ -82,18 +74,23 @@
                 </div>
             }
         </div>
-    }
-</section>
+    </section>
+}
 
-<section>
-    <h2 class="h4">OCAK TV</h2>
-    <p class="small"><a asp-controller="Video" asp-action="Index">Tüm videolar</a></p>
-    @if (Model.Videos.Count == 0)
-    {
-        <p class="text-muted small mb-0"><!-- TODO(spec): YouTube videoları --></p>
-    }
-    else
-    {
+@if (Model.Videos.Count > 0)
+{
+    <section>
+        <h2 class="h4">OCAK TV</h2>
+        <p class="small">
+            @if (!string.IsNullOrWhiteSpace(Model.VideoArchiveUrl))
+            {
+                <a href="@Model.VideoArchiveUrl" rel="noopener noreferrer" target="_blank">Tüm videolar</a>
+            }
+            else
+            {
+                <a asp-controller="Video" asp-action="Index">Tüm videolar</a>
+            }
+        </p>
         <div class="row g-3">
             @foreach (var v in Model.Videos.Take(6))
             {
@@ -102,5 +99,5 @@
                 </div>
             }
         </div>
-    }
-</section>
+    </section>
+}

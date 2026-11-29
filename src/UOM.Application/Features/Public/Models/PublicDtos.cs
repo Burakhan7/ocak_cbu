@@ -283,7 +283,8 @@ public sealed record ParentHubPageDto(
     PagedResult<ParentNewsCardDto> News,
     IReadOnlyList<ParentProjectCardDto> Projects,
     IReadOnlyList<MagazineCardDto> Magazines,
-    IReadOnlyList<VideoListItemDto> Videos);
+    IReadOnlyList<VideoListItemDto> Videos,
+    string? VideoArchiveUrl = null);
 
 public sealed record BoardMemberPublicDto(
     int Id,
