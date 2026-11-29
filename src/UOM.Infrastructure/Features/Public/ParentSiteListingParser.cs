@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
 using UOM.Application.Features.Public;
@@ -252,6 +253,248 @@ public static partial class ParentSiteListingParser
         }
     }
 
+    public static IReadOnlyList<ParentSiteMagazine> ParseMagazineFeed(string? json, string endpointUrl)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        var head = json.Length > 800 ? json[..800] : json;
+        if (!head.Contains("\"html\"", StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
+            {
+                MaxDepth = 16,
+                CommentHandling = JsonCommentHandling.Skip,
+            });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return [];
+            }
+
+            if (doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False)
+            {
+                return [];
+            }
+
+            if (!doc.RootElement.TryGetProperty("html", out var htmlNode) || htmlNode.ValueKind != JsonValueKind.String)
+            {
+                return [];
+            }
+
+            return ParseMagazineCards(htmlNode.GetString(), endpointUrl);
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return [];
+        }
+    }
+
+    public static IReadOnlyList<ParentSiteVideo> ParseVideoGalleryHtml(string? html)
+    {
+        if (string.IsNullOrWhiteSpace(html) || !html.Contains("blogs-item", StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        try
+        {
+            var parts = html.Split("blogs-item", StringSplitOptions.None);
+            var items = new List<ParentSiteVideo>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 1; i < parts.Length && items.Count < MaxItems; i++)
+            {
+                var chunk = parts[i].Length > 12000 ? parts[i][..12000] : parts[i];
+                var id = YouTubeId(FirstHref(chunk));
+                var title = ParentSiteText.Plain(InnerText(H5Pattern().Match(chunk)));
+                if (id is null || string.IsNullOrWhiteSpace(title))
+                {
+                    continue;
+                }
+
+                if (!seen.Add(id))
+                {
+                    continue;
+                }
+
+                if (title.Length > 300)
+                {
+                    title = title[..300].TrimEnd() + "\u2026";
+                }
+
+                items.Add(new ParentSiteVideo(title, id));
+            }
+
+            return items;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return [];
+        }
+    }
+
+    private static IReadOnlyList<ParentSiteMagazine> ParseMagazineCards(string? html, string endpointUrl)
+    {
+        if (string.IsNullOrWhiteSpace(html) || !html.Contains("yp-card", StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        var origin = OriginOf(endpointUrl);
+        if (!origin.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        var parts = html.Split("<article", StringSplitOptions.None);
+        var items = new List<ParentSiteMagazine>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 1; i < parts.Length && items.Count < MaxItems; i++)
+        {
+            var chunk = parts[i].Length > 12000 ? parts[i][..12000] : parts[i];
+            if (!chunk.Contains("yp-card", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var pdf = MagazinePdfUrl(chunk, origin);
+            var title = ParentSiteText.Plain(InnerText(MagazineTitlePattern().Match(chunk)));
+            var issueDate = title is null ? null : IssueDateFromTitle(title);
+            if (pdf is null || title is null || issueDate is null)
+            {
+                continue;
+            }
+
+            var key = ParentSiteText.NormalizeUrl(pdf);
+            if (key is null || !seen.Add(key))
+            {
+                continue;
+            }
+
+            items.Add(new ParentSiteMagazine(title, pdf, MagazineCover(chunk, origin), issueDate.Value));
+        }
+
+        return items;
+    }
+
+    private static string? MagazinePdfUrl(string chunk, string origin)
+    {
+        var type = Attribute(DataTypePattern().Match(chunk));
+        if (!string.Equals(type, "dergi", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var loadr = Attribute(DataLoadrPattern().Match(chunk));
+        if (string.IsNullOrWhiteSpace(loadr))
+        {
+            return null;
+        }
+
+        var file = WebUtility.HtmlDecode(loadr).Trim();
+        if (!IsSafePdfName(file))
+        {
+            return null;
+        }
+
+        return origin.TrimEnd('/') + "/uploads/dergiler/" + file;
+    }
+
+    private static string? MagazineCover(string chunk, string origin)
+    {
+        foreach (Match match in ImgSrcPattern().Matches(chunk))
+        {
+            var src = WebUtility.HtmlDecode(match.Groups[1].Value.Trim());
+            if (IsDecorative(src) || !src.Contains("/uploads/dergiler/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var absolute = Absolute(src, origin);
+            if (absolute is null || !SameHost(absolute, origin))
+            {
+                continue;
+            }
+
+            return ParentSiteText.SafeImageUrl(absolute);
+        }
+
+        return null;
+    }
+
+    private static bool IsSafePdfName(string name)
+    {
+        if (name.Length is < 5 or > 180 || name.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !char.IsAsciiLetterOrDigit(name[0]))
+        {
+            return false;
+        }
+
+        for (var i = 0; i < name.Length - 4; i++)
+        {
+            var c = name[i];
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static DateOnly? IssueDateFromTitle(string title)
+    {
+        var match = IssueTitlePattern().Match(title.ToLower(CultureInfo.GetCultureInfo("tr-TR")));
+        if (!match.Success || !IssueMonths.TryGetValue(match.Groups["month"].Value, out var month))
+        {
+            return null;
+        }
+
+        if (!int.TryParse(match.Groups["year"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var year))
+        {
+            return null;
+        }
+
+        return new DateOnly(year, month, 1);
+    }
+
+    private static string? YouTubeId(string? href)
+    {
+        if (string.IsNullOrWhiteSpace(href))
+        {
+            return null;
+        }
+
+        var match = YouTubeIdPattern().Match(WebUtility.HtmlDecode(href));
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private static bool SameHost(string absoluteUrl, string origin)
+    {
+        if (!Uri.TryCreate(absoluteUrl, UriKind.Absolute, out var left)
+            || !Uri.TryCreate(origin, UriKind.Absolute, out var right))
+        {
+            return false;
+        }
+
+        return left.Scheme == Uri.UriSchemeHttps
+            && left.IdnHost.Equals(right.IdnHost, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static ParentSiteItem? Build(
         string? title,
         string? href,
@@ -446,4 +689,41 @@ public static partial class ParentSiteListingParser
 
     [GeneratedRegex("href\\s*=\\s*[\"']([^\"']+)[\"']", RegexOptions.IgnoreCase, 1000)]
     private static partial Regex HrefPattern();
+
+    [GeneratedRegex("class\\s*=\\s*[\"']yp-card-title[\"']\\s*>([^<]+)", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex MagazineTitlePattern();
+
+    [GeneratedRegex("data-loadr\\s*=\\s*[\"']([^\"']+)[\"']", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex DataLoadrPattern();
+
+    [GeneratedRegex("data-type\\s*=\\s*[\"']([^\"']+)[\"']", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex DataTypePattern();
+
+    [GeneratedRegex("^(?<month>ocak|şubat|subat|mart|nisan|mayıs|mayis|haziran|temmuz|ağustos|agustos|eylül|eylul|ekim|kasım|kasim|aralık|aralik)\\s+(?<year>(?:19|20)\\d{2})$", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex IssueTitlePattern();
+
+    [GeneratedRegex("(?:youtu\\.be/|youtube(?:-nocookie)?\\.com/(?:shorts/|embed/|live/|v/|watch\\?(?:[^\"'#]*&)?v=))([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex YouTubeIdPattern();
+
+    private static readonly Dictionary<string, int> IssueMonths = new(StringComparer.Ordinal)
+    {
+        ["ocak"] = 1,
+        ["şubat"] = 2,
+        ["subat"] = 2,
+        ["mart"] = 3,
+        ["nisan"] = 4,
+        ["mayıs"] = 5,
+        ["mayis"] = 5,
+        ["haziran"] = 6,
+        ["temmuz"] = 7,
+        ["ağustos"] = 8,
+        ["agustos"] = 8,
+        ["eylül"] = 9,
+        ["eylul"] = 9,
+        ["ekim"] = 10,
+        ["kasım"] = 11,
+        ["kasim"] = 11,
+        ["aralık"] = 12,
+        ["aralik"] = 12,
+    };
 }

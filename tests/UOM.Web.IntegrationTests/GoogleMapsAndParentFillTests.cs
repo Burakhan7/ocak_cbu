@@ -339,9 +339,129 @@ public class GoogleMapsAndParentFillTests
         await db.SaveChangesAsync();
     }
 
-    private sealed class StubParentSiteFeed(IReadOnlyList<ParentSiteItem> items) : IParentSiteFeed
+    [Fact]
+    public async Task Genel_merkez_hides_blocks_that_have_no_admin_or_parent_list()
+    {
+        using var factory = CreateFactory(Guid.NewGuid().ToString(), feed: new StubParentSiteFeed([]));
+        await SeedEmptySiteAsync(factory.Services);
+        var hub = await factory.CreateClient().GetStringAsync("/genel-merkez");
+
+        hub.Should().NotContain("<h2 class=\"h4\">Projeler</h2>");
+        hub.Should().NotContain("<h2 class=\"h4\">Dergiler</h2>");
+        hub.Should().NotContain("<h2 class=\"h4\">OCAK TV</h2>");
+        hub.Should().Contain("Genel Merkez haberleri");
+    }
+
+    [Fact]
+    public async Task Genel_merkez_fills_magazines_and_ocak_tv_without_touching_the_homepage()
+    {
+        var extras = new ParentSiteHubExtras(
+            [
+                new ParentSiteMagazine(
+                    "Mayıs 2026",
+                    "https://ulkuocaklari.org.tr/uploads/dergiler/mayis.pdf",
+                    "https://ulkuocaklari.org.tr/uploads/dergiler/mayis.jpg",
+                    new DateOnly(2026, 5, 1)),
+            ],
+            [new ParentSiteVideo("Kurultay Filmi", "qwertyuiopa")],
+            "https://ulkuocaklari.org.tr/video_galeri");
+
+        using var factory = CreateFactory(Guid.NewGuid().ToString(), feed: new StubParentSiteFeed([], extras));
+        await SeedEmptySiteAsync(factory.Services);
+        var client = factory.CreateClient();
+        var hub = WebUtility.HtmlDecode(await client.GetStringAsync("/genel-merkez"));
+        var home = WebUtility.HtmlDecode(await client.GetStringAsync("/"));
+
+        hub.Should().Contain("<h2 class=\"h4\">Dergiler</h2>");
+        hub.Should().Contain("Mayıs 2026");
+        hub.Should().Contain("https://ulkuocaklari.org.tr/uploads/dergiler/mayis.pdf");
+        hub.Should().Contain("https://ulkuocaklari.org.tr/uploads/dergiler/mayis.jpg");
+        hub.Should().Contain("<h2 class=\"h4\">OCAK TV</h2>");
+        hub.Should().Contain("Kurultay Filmi");
+        hub.Should().Contain("data-video-id=\"qwertyuiopa\"");
+        hub.Should().Contain("https://ulkuocaklari.org.tr/video_galeri");
+        hub.Should().NotContain("<h2 class=\"h4\">Projeler</h2>");
+        home.Should().NotContain("Mayıs 2026");
+        home.Should().NotContain("Kurultay Filmi");
+        home.Should().NotContain("mayis.pdf");
+    }
+
+    [Fact]
+    public async Task Genel_merkez_keeps_admin_rows_ahead_of_the_parent_list()
+    {
+        const string pdf = "https://ulkuocaklari.org.tr/uploads/dergiler/haziran.pdf";
+        var extras = new ParentSiteHubExtras(
+            [
+                new ParentSiteMagazine("Haziran 2026", pdf, null, new DateOnly(2026, 6, 1)),
+                new ParentSiteMagazine(
+                    "Mayıs 2026",
+                    "https://ulkuocaklari.org.tr/uploads/dergiler/mayis.pdf",
+                    null,
+                    new DateOnly(2026, 5, 1)),
+            ],
+            [
+                new ParentSiteVideo("Aynı video", "abcdefghijk"),
+                new ParentSiteVideo("Kurultay Filmi", "qwertyuiopa"),
+            ],
+            "https://ulkuocaklari.org.tr/video_galeri");
+
+        using var factory = CreateFactory(Guid.NewGuid().ToString(), feed: new StubParentSiteFeed([], extras));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.SiteSettings.Add(new SiteSettings { SiteName = "Test" });
+            db.ParentProjects.Add(new ParentProject
+            {
+                Name = "Bilgi Akını",
+                ExternalUrl = "https://ulkuocaklari.org.tr/bilgiakini",
+                IsActive = true,
+            });
+            db.MagazineIssues.Add(new MagazineIssue
+            {
+                Title = "Panel Dergisi",
+                ExternalUrl = pdf,
+                IssueDate = new DateOnly(2026, 6, 1),
+                IsActive = true,
+            });
+            db.Videos.Add(new Video
+            {
+                Title = "Panel Video",
+                YouTubeVideoId = "abcdefghijk",
+                Source = VideoSource.OcakTV,
+                PublishedDate = new DateOnly(2026, 11, 1),
+            });
+            db.Videos.Add(new Video
+            {
+                Title = "Manisa Il Videosu",
+                YouTubeVideoId = "zzzzzzzzzzz",
+                Source = VideoSource.Province,
+                PublishedDate = new DateOnly(2026, 11, 1),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var hub = WebUtility.HtmlDecode(await factory.CreateClient().GetStringAsync("/genel-merkez"));
+
+        hub.Should().Contain("<h2 class=\"h4\">Projeler</h2>");
+        hub.Should().Contain("Bilgi Akını");
+        hub.Should().NotContain("Haziran 2026");
+        hub.IndexOf("Panel Dergisi", StringComparison.Ordinal)
+            .Should().BeLessThan(hub.IndexOf("Mayıs 2026", StringComparison.Ordinal));
+        hub.Should().NotContain("Aynı video");
+        hub.IndexOf("Panel Video", StringComparison.Ordinal)
+            .Should().BeLessThan(hub.IndexOf("Kurultay Filmi", StringComparison.Ordinal));
+        hub.Should().NotContain("Manisa Il Videosu");
+        hub.Should().Contain("href=\"/videolar\"");
+        hub.Should().NotContain("https://ulkuocaklari.org.tr/video_galeri");
+    }
+
+    private sealed class StubParentSiteFeed(IReadOnlyList<ParentSiteItem> items, ParentSiteHubExtras? extras = null) : IParentSiteFeed
     {
         public Task<ParentSiteSnapshot> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new ParentSiteSnapshot(items, "https://ulkuocaklari.org.tr/blog"));
+
+        public Task<ParentSiteHubExtras> GetHubExtrasAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(extras ?? ParentSiteHubExtras.Empty);
     }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using UOM.Application.Features.Public.Models;
+using UOM.Domain.Enums;
 
 namespace UOM.Application.Features.Public;
 
@@ -169,6 +170,77 @@ public static class HomeSlotComposer
             {
                 result.Add(card);
             }
+        }
+
+        return result;
+    }
+
+    public static IReadOnlyList<MagazineCardDto> MergeHubMagazines(
+        IReadOnlyList<MagazineCardDto> admin,
+        IReadOnlyList<ParentSiteMagazine> fetched)
+    {
+        var result = new List<MagazineCardDto>(admin.Count + fetched.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var card in admin)
+        {
+            result.Add(card);
+            var key = ParentSiteText.NormalizeUrl(card.ExternalUrl);
+            if (key is not null)
+            {
+                seen.Add(key);
+            }
+        }
+
+        foreach (var item in fetched)
+        {
+            var key = ParentSiteText.NormalizeUrl(item.ExternalUrl);
+            if (key is null || !seen.Add(key) || string.IsNullOrWhiteSpace(item.Title))
+            {
+                continue;
+            }
+
+            var title = item.Title.Trim();
+            result.Add(new MagazineCardDto(
+                0,
+                title,
+                item.IssueDate,
+                item.ExternalUrl.Trim(),
+                ParentSiteText.SafeImageUrl(item.CoverUrl),
+                title));
+        }
+
+        return result;
+    }
+
+    public static IReadOnlyList<VideoListItemDto> MergeHubVideos(
+        IReadOnlyList<VideoListItemDto> admin,
+        IReadOnlyList<ParentSiteVideo> fetched)
+    {
+        var result = new List<VideoListItemDto>(admin.Count + fetched.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var card in admin)
+        {
+            result.Add(card);
+            if (!string.IsNullOrWhiteSpace(card.YouTubeVideoId))
+            {
+                seen.Add(card.YouTubeVideoId.Trim());
+            }
+        }
+
+        foreach (var item in fetched)
+        {
+            if (string.IsNullOrWhiteSpace(item.Title) || string.IsNullOrWhiteSpace(item.YouTubeVideoId))
+            {
+                continue;
+            }
+
+            var id = item.YouTubeVideoId.Trim();
+            if (!seen.Add(id))
+            {
+                continue;
+            }
+
+            result.Add(new VideoListItemDto(0, item.Title.Trim(), id, VideoSource.OcakTV, DateOnly.MinValue, false));
         }
 
         return result;
