@@ -1,0 +1,80 @@
+@model UOM.Application.Features.Public.Models.PublicFooterDto
+<footer class="site-footer border-top mt-auto@(Model.HasVisibleContent ? "" : " site-footer--quiet")">
+@if (Model.HasVisibleContent)
+{
+    <div class="container py-4 site-footer__inner" style="max-width: var(--container-max);">
+        <div class="site-footer__layout">
+            @if (!string.IsNullOrWhiteSpace(Model.IntroText))
+            {
+                <p class="site-footer__intro">@Model.IntroText</p>
+            }
+            @if (Model.Links.Count > 0)
+            {
+                <div class="site-footer__group">
+                    <strong class="site-footer__heading">Hızlı erişim</strong>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var link in Model.Links)
+                        {
+                            <li>
+                                @if (link.External)
+                                {
+                                    <a href="@link.Href" rel="noopener noreferrer" target="_blank">@link.Label</a>
+                                }
+                                else
+                                {
+                                    <a href="@link.Href">@link.Label</a>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+            @if (Model.HasContact)
+            {
+                <div class="site-footer__group">
+                    <strong class="site-footer__heading">İletişim</strong>
+                    @if (!string.IsNullOrWhiteSpace(Model.Address))
+                    {
+                        <p class="site-footer__address mb-2">@Model.Address</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Phone))
+                    {
+                        <p class="mb-1">
+                            @if (Model.PhoneHref is not null)
+                            {
+                                <a href="@Model.PhoneHref">@Model.Phone</a>
+                            }
+                            else
+                            {
+                                @Model.Phone
+                            }
+                        </p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Email))
+                    {
+                        <p class="mb-1">
+                            @if (Model.EmailHref is not null)
+                            {
+                                <a href="@Model.EmailHref">@Model.Email</a>
+                            }
+                            else
+                            {
+                                @Model.Email
+                            }
+                        </p>
+                    }
+                    @if (Model.SocialLinks.Count > 0)
+                    {
+                        <ul class="site-footer__social">
+                            @foreach (var social in Model.SocialLinks)
+                            {
+                                <li><a href="@social.Href" rel="noopener noreferrer" target="_blank">@social.Label</a></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+</footer>

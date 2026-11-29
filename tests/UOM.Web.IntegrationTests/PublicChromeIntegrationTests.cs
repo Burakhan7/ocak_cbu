@@ -31,6 +31,9 @@ public class PublicChromeIntegrationTests
         iletisim.Should().BeGreaterThan(mcbu);
         var anchorStart = nav.LastIndexOf("<a", mcbu, StringComparison.Ordinal);
         nav[anchorStart..(mcbu + ">MCBÜ<".Length)].Should().Contain("href=\"/cbu\"");
+        AnchorIsCurrent(nav, ">Haberler<").Should().BeTrue();
+        AnchorIsCurrent(nav, ">Ana Sayfa<").Should().BeFalse();
+        AnchorIsCurrent(nav, ">Teşkilat<").Should().BeFalse();
 
         news.Should().Contain("/lib/lenis/dist/lenis.min.js");
         news.Should().Contain("/lib/lenis/dist/lenis.css");
@@ -41,6 +44,16 @@ public class PublicChromeIntegrationTests
         var home = await client.GetStringAsync("/");
         home.Should().Contain("home-page");
         home.Should().Contain("/js/smooth-scroll.js");
+        var homeNav = SliceNav(home);
+        SliceLabels(homeNav).Should().Equal(SliceLabels(nav));
+        AnchorIsCurrent(homeNav, ">Ana Sayfa<").Should().BeTrue();
+        AnchorIsCurrent(homeNav, ">Haberler<").Should().BeFalse();
+
+        var teskilatPage = await client.GetStringAsync("/teskilat");
+        AnchorIsCurrent(SliceNav(teskilatPage), ">Teşkilat<").Should().BeTrue();
+        var guide = await client.GetStringAsync("/cbu/rehber");
+        AnchorIsCurrent(SliceNav(guide), ">MCBÜ<").Should().BeTrue();
+        AnchorIsCurrent(SliceNav(guide), ">Teşkilat<").Should().BeFalse();
 
         var script = await client.GetStringAsync("/js/smooth-scroll.js");
         script.Should().Contain("prefers-reduced-motion: reduce");
@@ -56,6 +69,10 @@ public class PublicChromeIntegrationTests
         css.Should().NotContain("backdrop-filter: blur");
         css.Should().Contain("#fbf8f4");
         css.Should().Contain("#241c16");
+        css.Should().Contain("body.public-site .site-header");
+        css.Should().Contain("#1c1814");
+        css.Should().Contain("#c4a574");
+        css.Should().Contain("[aria-current=\"page\"]");
     }
 
     [Fact]
@@ -69,6 +86,43 @@ public class PublicChromeIntegrationTests
         html.Should().NotContain("lenis");
         html.Should().NotContain("smooth-scroll.js");
         html.Should().NotContain("public-site");
+    }
+
+    private static string SliceNav(string html)
+    {
+        var navStart = html.IndexOf("aria-label=\"Ana menü\"", StringComparison.Ordinal);
+        navStart.Should().BeGreaterThanOrEqualTo(0);
+        var navEnd = html.IndexOf("</nav>", navStart, StringComparison.Ordinal);
+        return html[navStart..navEnd];
+    }
+
+    private static bool AnchorIsCurrent(string nav, string label)
+    {
+        var at = nav.IndexOf(label, StringComparison.Ordinal);
+        at.Should().BeGreaterThanOrEqualTo(0);
+        var anchorStart = nav.LastIndexOf("<a", at, StringComparison.Ordinal);
+        return nav[anchorStart..at].Contains("aria-current=\"page\"", StringComparison.Ordinal);
+    }
+
+    private static IReadOnlyList<string> SliceLabels(string nav)
+    {
+        var labels = new List<string>();
+        var cursor = 0;
+        while (true)
+        {
+            var open = nav.IndexOf("<a", cursor, StringComparison.Ordinal);
+            if (open < 0)
+            {
+                break;
+            }
+
+            var contentStart = nav.IndexOf('>', open);
+            var contentEnd = nav.IndexOf("</a>", contentStart, StringComparison.Ordinal);
+            labels.Add(nav[(contentStart + 1)..contentEnd]);
+            cursor = contentEnd + 4;
+        }
+
+        return labels;
     }
 
     private static WebApplicationFactory<Program> CreateFactory() =>

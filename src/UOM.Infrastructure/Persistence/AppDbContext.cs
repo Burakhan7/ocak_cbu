@@ -40,6 +40,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<District> Districts => Set<District>();
     public DbSet<BoardMember> BoardMembers => Set<BoardMember>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
+    public DbSet<FooterContent> FooterContents => Set<FooterContent>();
+    public DbSet<FooterLink> FooterLinks => Set<FooterLink>();
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
     public DbSet<GalleryAlbum> GalleryAlbums => Set<GalleryAlbum>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();

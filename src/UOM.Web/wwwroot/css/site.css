@@ -675,30 +675,32 @@ a.card:hover .card-body strong {
   color: var(--home-on-light);
 }
 
-.home-page .site-header {
-  background-color: var(--home-ink-0);
+/* Ana sayfa başlığı herkese açık sayfalarda da aynı düz banttır. */
+body.public-site .site-header {
+  background-color: #1c1814;
   border-bottom: 1px solid rgba(232, 214, 190, 0.16) !important;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.home-page .site-brand-title {
+body.public-site .site-brand-title {
   background: none;
-  color: var(--home-on-dark);
-  -webkit-text-fill-color: var(--home-on-dark);
+  color: #f6f0e6;
+  -webkit-text-fill-color: #f6f0e6;
 }
 
-.home-page .public-nav a {
-  color: var(--home-on-dark);
+body.public-site .public-nav a,
+body.public-site .site-header .btn-link {
+  color: #f6f0e6;
 }
 
-.home-page .public-nav a:hover {
+body.public-site .public-nav a:hover {
   color: #fff;
   border-bottom-color: #c4a574;
 }
 
-.home-page .site-header .btn-link {
-  color: var(--home-on-dark);
+body.public-site .public-nav a[aria-current="page"] {
+  border-bottom-color: #c4a574;
 }
 
 .home-page .site-main--bleed {
@@ -1150,7 +1152,7 @@ a.card:hover .card-body strong {
 }
 
 /* Diğer herkese açık sayfalar: ana sayfadaki sepya paletinin açık ucu.
-   Başlık düz, opak bir banttır; buzlu cam yok. Ana sayfa kendi renklerinde kalır. */
+   Başlık ana sayfayla aynı düz, opak banttır; buzlu cam yok. Sayfa gövdesi açık sepyada kalır. */
 body.public-site:not(.home-page) {
   --color-bg: #fbf8f4;
   --color-surface: #f4eee6;
@@ -1186,29 +1188,6 @@ body.public-site:not(.home-page) h4,
 body.public-site:not(.home-page) h5,
 body.public-site:not(.home-page) h6 {
   color: #241c16;
-}
-
-body.public-site:not(.home-page) .site-header {
-  background-color: #f3eadf;
-  border-bottom: 3px solid var(--color-brand-accent) !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-body.public-site:not(.home-page) .site-brand-title {
-  background: none;
-  color: #241c16;
-  -webkit-text-fill-color: #241c16;
-}
-
-body.public-site:not(.home-page) .public-nav a,
-body.public-site:not(.home-page) .site-header .btn-link {
-  color: #241c16;
-}
-
-body.public-site:not(.home-page) .public-nav a:hover {
-  color: #6b4e32;
-  border-bottom-color: var(--color-brand-accent);
 }
 
 body.public-site:not(.home-page) .page-banner {
@@ -1308,4 +1287,49 @@ body.public-site:not(.home-page) .mobile-tabbar a:active {
 
 body.public-site:not(.home-page) .card-cover__placeholder {
   background: linear-gradient(145deg, #e6d9c8 0%, #f4eee6 55%, rgba(196, 30, 58, 0.1) 100%);
+}
+
+.site-footer__layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.75rem 2.5rem;
+  align-items: flex-start;
+}
+
+.site-footer__intro {
+  flex: 1 1 16rem;
+  max-width: 36rem;
+  margin: 0;
+  white-space: pre-line;
+  color: #241c16;
+}
+
+.site-footer__group {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+.site-footer__heading {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #241c16;
+}
+
+.site-footer__address {
+  margin: 0;
+  white-space: pre-line;
+  color: #241c16;
+}
+
+.site-footer__social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer--quiet {
+  min-height: 0.75rem;
 }

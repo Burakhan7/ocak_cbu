@@ -1,0 +1,22 @@
+@model UOM.Domain.Entities.FooterLink
+@{ ViewData["Title"] = Model.Id == 0 ? "Yeni bağlantı" : "Bağlantıyı düzenle"; }
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+<form method="post" asp-action="SaveLink">
+    <input type="hidden" asp-for="Id" />
+    <div class="mb-3">
+        <label class="form-label" asp-for="Label">Etiket</label>
+        <input class="form-control" asp-for="Label" maxlength="120" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Href">Adres</label>
+        <input class="form-control" asp-for="Href" maxlength="500" placeholder="/haberler veya https://ornek.com" />
+        <div class="form-text">Site içi bir yol (/ ile) veya http(s) bağlantısı.</div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="SortOrder">Sıra</label>
+        <input class="form-control" asp-for="SortOrder" type="number" />
+    </div>
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+    <a class="btn btn-link" asp-action="Index">Vazgeç</a>
+</form>

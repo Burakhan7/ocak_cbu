@@ -1,4 +1,14 @@
-﻿<!DOCTYPE html>
+﻿@{
+    var navController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var navAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    bool NavIs(string controller) =>
+        string.Equals(navController, controller, StringComparison.OrdinalIgnoreCase);
+    string? NavHere(params string[] controllers) =>
+        controllers.Any(NavIs) ? "page" : null;
+    string? HomeHere() =>
+        NavIs("Home") && string.Equals(navAction, "Index", StringComparison.OrdinalIgnoreCase) ? "page" : null;
+}
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
@@ -27,16 +37,16 @@
                 }
             </a>
             <nav class="d-none d-md-flex gap-3 align-items-center public-nav" aria-label="Ana menü" data-lenis-prevent-horizontal>
-                <a asp-controller="Home" asp-action="Index">Ana Sayfa</a>
-                <a asp-controller="Event" asp-action="Index">Etkinlikler</a>
-                <a asp-controller="News" asp-action="Index">Haberler</a>
-                <a asp-controller="Parent" asp-action="Index">Genel Merkez</a>
-                <a asp-controller="Organization" asp-action="Index">Teşkilat</a>
-                <a asp-controller="Campus" asp-action="Index">MCBÜ</a>
-                <a asp-controller="Contact" asp-action="Index">İletişim</a>
+                <a asp-controller="Home" asp-action="Index" aria-current="@HomeHere()">Ana Sayfa</a>
+                <a asp-controller="Event" asp-action="Index" aria-current="@NavHere("Event")">Etkinlikler</a>
+                <a asp-controller="News" asp-action="Index" aria-current="@NavHere("News")">Haberler</a>
+                <a asp-controller="Parent" asp-action="Index" aria-current="@NavHere("Parent")">Genel Merkez</a>
+                <a asp-controller="Organization" asp-action="Index" aria-current="@NavHere("Organization")">Teşkilat</a>
+                <a asp-controller="Campus" asp-action="Index" aria-current="@NavHere("Campus", "Guide", "Resource")">MCBÜ</a>
+                <a asp-controller="Contact" asp-action="Index" aria-current="@NavHere("Contact")">İletişim</a>
                 @if (ViewBag.SearchEnabled is not false)
                 {
-                    <a href="/ara">Ara</a>
+                    <a href="/ara" aria-current="@NavHere("Search")">Ara</a>
                 }
             </nav>
             @if (ViewBag.SearchEnabled is not false)
@@ -61,34 +71,7 @@
         }
     </main>
 
-    <footer class="site-footer border-top mt-auto">
-        <div class="container py-4" style="max-width: var(--container-max);">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <strong>@(ViewBag.SiteName ?? "Ülkü Ocakları Manisa")</strong>
-                    <p class="small text-muted mb-0">@(ViewBag.SiteAddress)</p>
-                </div>
-                <div class="col-md-4">
-                    <strong>Hızlı bağlantılar</strong>
-                    <ul class="list-unstyled small mb-0">
-                        @if (ViewBag.FooterPages is IEnumerable<UOM.Application.Features.Public.Models.StaticPageLinkDto> footerPages)
-                        {
-                            foreach (var link in footerPages)
-                            {
-                                <li><a asp-controller="Page" asp-action="Detail" asp-route-slug="@link.Slug">@link.Title</a></li>
-                            }
-                        }
-                    </ul>
-                </div>
-                <div class="col-md-4">
-                    <strong>Genel Merkez</strong>
-                    <p class="small mb-0"><a href="https://ulkuocaklari.org.tr" rel="noopener" target="_blank">ulkuocaklari.org.tr ↗</a></p>
-                    <p class="small text-muted mb-0">Ülkü Ocakları Eğitim ve Kültür Vakfı</p>
-                </div>
-            </div>
-            <p class="small text-muted mb-0 mt-3">© @DateTime.UtcNow.Year Ülkü Ocakları Manisa İl Başkanlığı</p>
-        </div>
-    </footer>
+    @await Component.InvokeAsync("PublicFooter")
 
     <nav class="mobile-tabbar d-md-none" aria-label="Mobil kısayollar">
         <a asp-controller="Home" asp-action="Index">Ana Sayfa</a>
