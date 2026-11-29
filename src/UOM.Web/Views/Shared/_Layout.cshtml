@@ -7,6 +7,7 @@
     <json-ld />
     <link rel="alternate" type="application/rss+xml" title="Haberler" href="/feed.xml" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/lenis/dist/lenis.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/UOM.Web.styles.css" asp-append-version="true" />
@@ -25,13 +26,13 @@
                     <span class="site-brand-title">@(ViewBag.SiteName ?? "Ülkü Ocakları Manisa")</span>
                 }
             </a>
-            <nav class="d-none d-md-flex gap-3 align-items-center public-nav" aria-label="Ana menü">
+            <nav class="d-none d-md-flex gap-3 align-items-center public-nav" aria-label="Ana menü" data-lenis-prevent-horizontal>
                 <a asp-controller="Home" asp-action="Index">Ana Sayfa</a>
-                <a asp-controller="Campus" asp-action="Index">CBÜ</a>
                 <a asp-controller="Event" asp-action="Index">Etkinlikler</a>
                 <a asp-controller="News" asp-action="Index">Haberler</a>
                 <a asp-controller="Parent" asp-action="Index">Genel Merkez</a>
                 <a asp-controller="Organization" asp-action="Index">Teşkilat</a>
+                <a asp-controller="Campus" asp-action="Index">MCBÜ</a>
                 <a asp-controller="Contact" asp-action="Index">İletişim</a>
                 @if (ViewBag.SearchEnabled is not false)
                 {
@@ -96,6 +97,8 @@
         <a asp-controller="Contact" asp-action="Index" asp-fragment="harita">Ocağa Uğra</a>
     </nav>
 
+    <script src="~/lib/lenis/dist/lenis.min.js" asp-append-version="true"></script>
+    <script src="~/js/smooth-scroll.js" asp-append-version="true"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/quote-band.js" asp-append-version="true"></script>

@@ -14,11 +14,15 @@
         @if (slides > 1)
         {
             <div class="home-showcase__controls">
-                <button type="button" data-direction="previous" aria-label="Önceki slayt">Önceki</button>
-                <button type="button" data-direction="next" aria-label="Sonraki slayt">Sonraki</button>
+                <button type="button" data-direction="previous" aria-label="Önceki slayt">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5 8.5 12l6 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" data-direction="next" aria-label="Sonraki slayt">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 6.5 15.5 12l-6 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
             </div>
         }
-        <div class="home-showcase__track" id="home-showcase-track" tabindex="0" role="group" aria-label="Slaytlar" data-home-showcase-track@(loop ? " data-loop" : "")>
+        <div class="home-showcase__track" id="home-showcase-track" tabindex="0" role="group" aria-label="Slaytlar" data-home-showcase-track data-lenis-prevent-horizontal@(loop ? " data-loop" : "")>
             @for (var i = 0; i < slides; i++)
             {
                 var item = Model[i];

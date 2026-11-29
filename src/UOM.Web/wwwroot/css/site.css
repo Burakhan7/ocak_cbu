@@ -463,17 +463,26 @@ a.card:hover .card-body strong {
 .home-showcase__controls button {
   pointer-events: auto;
   touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.45rem 0.9rem;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: #1c1814;
   color: #f6f0e6;
   font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.2;
+  line-height: 1;
   cursor: pointer;
+}
+
+.home-showcase__controls svg {
+  display: block;
+  width: 1.35rem;
+  height: 1.35rem;
 }
 
 .home-showcase__controls button:hover {
@@ -1138,4 +1147,165 @@ a.card:hover .card-body strong {
   .manisa-map__label {
     transition: none;
   }
+}
+
+/* Diğer herkese açık sayfalar: ana sayfadaki sepya paletinin açık ucu.
+   Başlık düz, opak bir banttır; buzlu cam yok. Ana sayfa kendi renklerinde kalır. */
+body.public-site:not(.home-page) {
+  --color-bg: #fbf8f4;
+  --color-surface: #f4eee6;
+  --color-text: #241c16;
+  --color-text-muted: #5c5348;
+  --color-border: #e6d9c8;
+  --color-brand-primary: #241c16;
+  --color-brand-secondary: #6e5742;
+  --bs-body-color: #241c16;
+  --bs-body-bg: #fbf8f4;
+  --bs-secondary-color: #5c5348;
+  --bs-border-color: #e6d9c8;
+  --bs-primary: #6e5742;
+  --bs-primary-rgb: 110, 87, 66;
+  --bs-link-color: #6b4e32;
+  --bs-link-color-rgb: 107, 78, 50;
+  --bs-link-hover-color: #3d2918;
+  --bs-link-hover-color-rgb: 61, 41, 24;
+  --bs-tertiary-bg: #f4eee6;
+  --bs-secondary-bg: #f7f1e8;
+  background-color: #fbf8f4;
+  color: #241c16;
+}
+
+html:has(body.public-site:not(.home-page)) {
+  background-color: #fbf8f4;
+}
+
+body.public-site:not(.home-page) h1,
+body.public-site:not(.home-page) h2,
+body.public-site:not(.home-page) h3,
+body.public-site:not(.home-page) h4,
+body.public-site:not(.home-page) h5,
+body.public-site:not(.home-page) h6 {
+  color: #241c16;
+}
+
+body.public-site:not(.home-page) .site-header {
+  background-color: #f3eadf;
+  border-bottom: 3px solid var(--color-brand-accent) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.public-site:not(.home-page) .site-brand-title {
+  background: none;
+  color: #241c16;
+  -webkit-text-fill-color: #241c16;
+}
+
+body.public-site:not(.home-page) .public-nav a,
+body.public-site:not(.home-page) .site-header .btn-link {
+  color: #241c16;
+}
+
+body.public-site:not(.home-page) .public-nav a:hover {
+  color: #6b4e32;
+  border-bottom-color: var(--color-brand-accent);
+}
+
+body.public-site:not(.home-page) .page-banner {
+  background: linear-gradient(180deg, #f6eadb 0%, #efe4d4 52%, #f4eee6 100%);
+  color: #241c16;
+  border-bottom: 3px solid var(--color-brand-accent);
+}
+
+body.public-site:not(.home-page) .page-banner__title {
+  color: #241c16;
+}
+
+body.public-site:not(.home-page) .page-banner__subtitle {
+  color: #4a4036;
+}
+
+body.public-site:not(.home-page) .page-banner--has-cover::before {
+  background-image: linear-gradient(
+      180deg,
+      rgba(243, 234, 223, 0.94) 0%,
+      rgba(239, 228, 212, 0.9) 100%
+    ),
+    var(--page-banner-cover);
+}
+
+body.public-site:not(.home-page) .card,
+body.public-site:not(.home-page) .list-group-item {
+  background-color: #fffdfb;
+  color: #241c16;
+  border-color: #e6d9c8;
+}
+
+body.public-site:not(.home-page) .form-control,
+body.public-site:not(.home-page) .form-select {
+  background-color: #fffdfb;
+  border-color: #e0d2c2;
+  color: #241c16;
+}
+
+body.public-site:not(.home-page) .text-bg-light,
+body.public-site:not(.home-page) .badge.bg-light {
+  background-color: #efe4d4 !important;
+  color: #241c16 !important;
+}
+
+body.public-site:not(.home-page) .page-link {
+  color: #6e5742;
+  background-color: #fffdfb;
+  border-color: #e6d9c8;
+}
+
+body.public-site:not(.home-page) .page-link:hover {
+  color: #241c16;
+  background-color: #f4eee6;
+  border-color: #e0d2c2;
+}
+
+body.public-site:not(.home-page) .active > .page-link,
+body.public-site:not(.home-page) .page-link.active {
+  color: #fffdfb;
+  background-color: #6e5742;
+  border-color: #6e5742;
+}
+
+body.public-site:not(.home-page) .site-footer {
+  background-color: #f4eee6;
+  color: #4a4036;
+  border-color: #e6d9c8 !important;
+}
+
+body.public-site:not(.home-page) .site-footer strong {
+  color: #241c16;
+}
+
+body.public-site:not(.home-page) .site-footer a {
+  color: #6b4e32;
+}
+
+body.public-site:not(.home-page) .site-footer a:hover {
+  color: #3d2918;
+}
+
+body.public-site:not(.home-page) .mobile-tabbar {
+  background-color: #f3eadf;
+  border-top: 2px solid var(--color-brand-accent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.public-site:not(.home-page) .mobile-tabbar a {
+  color: #241c16;
+}
+
+body.public-site:not(.home-page) .mobile-tabbar a:active {
+  color: #6b4e32;
+}
+
+body.public-site:not(.home-page) .card-cover__placeholder {
+  background: linear-gradient(145deg, #e6d9c8 0%, #f4eee6 55%, rgba(196, 30, 58, 0.1) 100%);
 }

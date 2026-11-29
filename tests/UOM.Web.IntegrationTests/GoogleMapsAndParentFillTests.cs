@@ -135,6 +135,9 @@ public class GoogleMapsAndParentFillTests
             .Should().BeLessThan(showcase.IndexOf("GM Haber 1", StringComparison.Ordinal));
         showcase.Should().Contain("Önceki slayt");
         showcase.Should().Contain("Sonraki slayt");
+        showcase.Should().Contain("<svg");
+        showcase.Should().NotContain(">Önceki<");
+        showcase.Should().NotContain(">Sonraki<");
         showcase.Should().Contain("aria-roledescription=\"carousel\"");
         var showcaseScript = await client.GetStringAsync("/js/home-showcase.js");
         showcaseScript.Should().Contain("prefers-reduced-motion: reduce");
