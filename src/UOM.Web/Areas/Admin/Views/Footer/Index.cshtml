@@ -1,0 +1,66 @@
+@model UOM.Web.Areas.Admin.Models.FooterAdminPageModel
+@{ ViewData["Title"] = "Footer"; }
+<h1 class="h3 mb-3">Footer</h1>
+<p class="text-muted">Boş bırakılan alanlar sitede gösterilmez. Site ayarlarındaki adres ve telefon buraya kopyalanmaz.</p>
+<form method="post">
+    <input type="hidden" asp-for="Content.Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    <div class="row g-3">
+        <div class="col-12">
+            <label class="form-label" asp-for="Content.IntroText">Kısa tanıtım metni</label>
+            <textarea class="form-control" asp-for="Content.IntroText" rows="3" maxlength="400"></textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label" asp-for="Content.Address">Adres</label>
+            <textarea class="form-control" asp-for="Content.Address" rows="2" maxlength="500"></textarea>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Content.Phone">Telefon</label>
+            <input class="form-control" asp-for="Content.Phone" maxlength="40" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Content.Email">E-posta</label>
+            <input class="form-control" asp-for="Content.Email" maxlength="200" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Content.XUrl">X</label>
+            <input class="form-control" asp-for="Content.XUrl" maxlength="500" placeholder="https://x.com/hesap" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Content.InstagramUrl">Instagram</label>
+            <input class="form-control" asp-for="Content.InstagramUrl" maxlength="500" placeholder="https://instagram.com/hesap" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Content.YouTubeUrl">YouTube</label>
+            <input class="form-control" asp-for="Content.YouTubeUrl" maxlength="500" placeholder="https://youtube.com/@@hesap" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Content.FacebookUrl">Facebook</label>
+            <input class="form-control" asp-for="Content.FacebookUrl" maxlength="500" placeholder="https://facebook.com/hesap" />
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary mt-3">Kaydet</button>
+</form>
+
+<h2 class="h4 mt-5 mb-3">Hızlı erişim</h2>
+<a class="btn btn-primary mb-3" asp-action="CreateLink">Yeni bağlantı</a>
+<ul class="list-group">
+@foreach (var link in Model.Links)
+{
+    <li class="list-group-item d-flex justify-content-between align-items-center gap-3">
+        <span>
+            @link.Label
+            <code class="ms-2">@link.Href</code>
+            <small class="text-muted">Sıra @link.SortOrder</small>
+        </span>
+        <span class="text-nowrap">
+            <a asp-action="EditLink" asp-route-id="@link.Id">Düzenle</a>
+            <partial name="_AdminDeleteForm" model="link.Id" />
+        </span>
+    </li>
+}
+</ul>
+@if (Model.Links.Count == 0)
+{
+    <p class="text-muted">Henüz bağlantı yok.</p>
+}

@@ -67,6 +67,12 @@ internal sealed class EmptyPublicEventService : IPublicEventService
         Task.FromResult(Array.Empty<byte>());
 }
 
+internal sealed class EmptyPublicFooterService : IPublicFooterService
+{
+    public Task<PublicFooterDto> GetAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(PublicFooterDto.Empty);
+}
+
 internal sealed class EmptyPublicPageService : IPublicPageService
 {
     public Task<StaticPageDto?> GetPublishedBySlugAsync(string slug, CancellationToken cancellationToken = default) =>

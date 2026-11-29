@@ -61,6 +61,7 @@ public sealed class ContentCacheInvalidationInterceptor(ICacheInvalidator cacheI
         var clearSettings = false;
         var clearQuotes = false;
         var clearRedirects = false;
+        var clearFooter = false;
         var mediaIds = new List<int>();
 
         foreach (var entry in context.ChangeTracker.Entries())
@@ -153,10 +154,19 @@ public sealed class ContentCacheInvalidationInterceptor(ICacheInvalidator cacheI
                 case Redirect:
                     clearRedirects = true;
                     break;
+                case FooterContent or FooterLink:
+                    clearFooter = true;
+                    foreach (var tag in CacheTags.AllPublic)
+                    {
+                        tags.Add(tag);
+                    }
+
+                    break;
             }
         }
 
-        _pending.GetOrCreateValue(context).Flush = new CacheFlush(tags, clearSettings, clearQuotes, clearRedirects, mediaIds);
+        _pending.GetOrCreateValue(context).Flush = new CacheFlush(
+            tags, clearSettings, clearQuotes, clearRedirects, clearFooter, mediaIds);
     }
 
     private async Task FlushAsync(DbContext? context, CancellationToken cancellationToken)
@@ -180,6 +190,11 @@ public sealed class ContentCacheInvalidationInterceptor(ICacheInvalidator cacheI
         if (flush.ClearRedirects)
         {
             memoryCache.Remove(PublicCacheKeys.Redirects);
+        }
+
+        if (flush.ClearFooter)
+        {
+            memoryCache.Remove(PublicCacheKeys.Footer);
         }
 
         foreach (var id in flush.MediaIds)
@@ -212,5 +227,6 @@ public sealed class ContentCacheInvalidationInterceptor(ICacheInvalidator cacheI
         bool ClearSettings,
         bool ClearQuotes,
         bool ClearRedirects,
+        bool ClearFooter,
         List<int> MediaIds);
 }

@@ -70,6 +70,7 @@ public static class DependencyInjection
             services.AddSingleton<IFeedService, EmptyFeedService>();
             services.AddSingleton<IMediaAssetReader, EmptyMediaAssetReader>();
             services.AddSingleton<IPublicRedirectService, EmptyPublicRedirectService>();
+            services.AddSingleton<IPublicFooterService, EmptyPublicFooterService>();
             services.AddSingleton<IHomeFeedService, EmptyHomeFeedService>();
             return services;
         }
@@ -144,6 +145,7 @@ public static class DependencyInjection
         services.AddScoped<IPublicResourceService, PublicResourceService>();
         services.AddScoped<IPublicAnnouncementService, PublicAnnouncementService>();
         services.AddScoped<ISiteSettingsProvider, SiteSettingsProvider>();
+        services.AddScoped<IPublicFooterService, PublicFooterService>();
         services.AddScoped<RedirectService>();
         services.AddScoped<IRedirectRecorder>(sp => sp.GetRequiredService<RedirectService>());
         services.AddScoped<IPublicRedirectService>(sp => sp.GetRequiredService<RedirectService>());
@@ -152,6 +154,7 @@ public static class DependencyInjection
         services.AddScoped<IFeedService, FeedService>();
         services.AddScoped<IMediaAssetReader, MediaAssetReader>();
         services.AddScoped<RedirectAdminService>();
+        services.AddScoped<FooterAdminService>();
         services.AddScoped<KvkkRetentionService>();
         services.AddScoped<DataSubjectRequestService>();
         services.AddHostedService<KvkkRetentionHostedService>();
