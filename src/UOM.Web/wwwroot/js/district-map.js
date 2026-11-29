@@ -100,6 +100,7 @@
         var map = document.createElement("div");
         map.className = "uom-map uom-map--mini";
         map.setAttribute("data-uom-map", "");
+        map.setAttribute("data-lenis-prevent-wheel", "");
         map.setAttribute("data-mode", "display");
         map.setAttribute("data-api-key", key);
         map.setAttribute("data-lat", String(lat));
