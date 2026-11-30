@@ -229,7 +229,22 @@
         if (nextBtn) nextBtn.addEventListener("click", function () { onControl("next"); });
 
         track.addEventListener("pointerdown", function () { userActivated = true; });
-        track.addEventListener("wheel", function () { userActivated = true; }, { passive: true });
+        track.addEventListener("wheel", function (event) {
+            if (event.ctrlKey) return;
+            if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
+                userActivated = true;
+                return;
+            }
+            if (!event.cancelable) return;
+            event.preventDefault();
+            var rootHtml = document.documentElement;
+            var lenisActive = rootHtml.classList.contains("lenis") && !rootHtml.classList.contains("lenis-stopped");
+            if (lenisActive) return;
+            var dy = event.deltaY;
+            if (event.deltaMode === 1) dy *= 16;
+            else if (event.deltaMode === 2) dy *= window.innerHeight;
+            window.scrollBy(0, dy);
+        }, { passive: false });
         track.addEventListener("keydown", function () { userActivated = true; });
 
         track.addEventListener("scroll", function () {

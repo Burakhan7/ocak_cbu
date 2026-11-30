@@ -22,7 +22,7 @@
                 </button>
             </div>
         }
-        <div class="home-showcase__track" id="home-showcase-track" tabindex="0" role="group" aria-label="Slaytlar" data-home-showcase-track data-lenis-prevent-horizontal@(loop ? " data-loop" : "")>
+        <div class="home-showcase__track" id="home-showcase-track" tabindex="0" role="group" aria-label="Slaytlar" data-home-showcase-track@(loop ? " data-loop" : "")>
             @for (var i = 0; i < slides; i++)
             {
                 var item = Model[i];

@@ -14,6 +14,12 @@
     }
 
     buttons.forEach(function (button) {
+        var path = button.querySelector("path");
+        if (path) {
+            path.addEventListener("pointerleave", function () {
+                button.classList.add("is-labeled");
+            });
+        }
         button.addEventListener("click", function () {
             buttons.forEach(function (other) {
                 var selected = other === button;
@@ -27,8 +33,31 @@
             showFact("address", button.getAttribute("data-address"));
             showFact("phone", button.getAttribute("data-phone"));
             showMap(button);
+            var note = body.querySelector("[data-district-missing]");
+            if (note) note.hidden = hasDistrictDetails(button);
         });
     });
+
+    function attrText(button, name) {
+        var value = button.getAttribute(name);
+        return value ? String(value).trim() : "";
+    }
+
+    function hasMapLocation(button) {
+        if (!button.hasAttribute("data-lat") || !button.hasAttribute("data-lng")) {
+            return false;
+        }
+        var lat = Number(button.getAttribute("data-lat"));
+        var lng = Number(button.getAttribute("data-lng"));
+        return Number.isFinite(lat) && Number.isFinite(lng);
+    }
+
+    function hasDistrictDetails(button) {
+        return !!(attrText(button, "data-president")
+            || attrText(button, "data-address")
+            || attrText(button, "data-phone")
+            || hasMapLocation(button));
+    }
 
     function showFact(name, value) {
         var row = body.querySelector('[data-field="' + name + '"]');

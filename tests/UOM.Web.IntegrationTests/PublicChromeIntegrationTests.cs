@@ -60,11 +60,13 @@ public class PublicChromeIntegrationTests
         script.Should().Contain("public-site");
         script.Should().Contain("allowNestedScroll");
         script.Should().Contain("anchors: true");
+        script.Should().Contain("clientWidth");
         script.Should().NotContain("unpkg.com");
 
         var css = await client.GetStringAsync("/css/site.css");
         css.Should().Contain("overflow-x: clip");
         css.Should().Contain("public-site:not(.home-page)");
+        css.Should().Contain("100dvh");
         css.Should().Contain("backdrop-filter: none");
         css.Should().NotContain("backdrop-filter: blur");
         css.Should().Contain("#fbf8f4");

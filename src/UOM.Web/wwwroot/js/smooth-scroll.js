@@ -35,5 +35,11 @@
         motion.addListener(sync);
     }
 
+    window.addEventListener("pointerdown", function (event) {
+        if (!lenis || event.button !== 0) return;
+        var gutter = window.innerWidth - document.documentElement.clientWidth;
+        if (gutter > 1 && event.clientX >= document.documentElement.clientWidth) lenis.reset();
+    }, true);
+
     sync();
 })();

@@ -509,10 +509,12 @@ a.card:hover .card-body strong {
 .home-showcase__track {
   display: flex;
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
   scrollbar-width: none;
-  touch-action: manipulation;
+  touch-action: pan-y;
 }
 
 .home-showcase__track::-webkit-scrollbar {
@@ -1033,10 +1035,16 @@ body.public-site .public-nav a[aria-current="page"] {
     0 1px 0 #fff;
 }
 
+.manisa-map__district.is-labeled .manisa-map__label,
 .manisa-map__district:hover .manisa-map__label,
 .manisa-map__district:focus-visible .manisa-map__label,
 .manisa-map__district.is-selected .manisa-map__label {
   opacity: 1;
+}
+
+.manisa-map__district:hover .manisa-map__label,
+.manisa-map__district:focus-visible .manisa-map__label,
+.manisa-map__district.is-selected .manisa-map__label {
   transform: translate(-50%, calc(-50% - 6px));
 }
 
@@ -1092,6 +1100,11 @@ body.public-site .public-nav a[aria-current="page"] {
   background: #1c1814;
   color: #f6f0e6;
   font-weight: 700;
+}
+
+.district-card__missing {
+  margin: 0;
+  line-height: 1.45;
 }
 
 .district-card__facts {
@@ -1175,6 +1188,25 @@ body.public-site:not(.home-page) {
   --bs-secondary-bg: #f7f1e8;
   background-color: #fbf8f4;
   color: #241c16;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-bottom: 0;
+}
+
+body.public-site:not(.home-page) > .site-main {
+  flex: 1 0 auto;
+}
+
+body.public-site:not(.home-page) > .site-footer {
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  body.public-site:not(.home-page) {
+    padding-bottom: 0;
+  }
 }
 
 html:has(body.public-site:not(.home-page)) {
