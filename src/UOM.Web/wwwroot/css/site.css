@@ -341,6 +341,16 @@ a.card:hover .card-body strong {
   display: block;
 }
 
+/* Genel Merkez dergi kapağı: kart genişliğinin yarısı. Oran korununca boy da yarıya iner. */
+.parent-magazine-cover.card-img-top {
+  display: block;
+  align-self: center;
+  flex: 0 0 auto;
+  width: 50%;
+  max-width: 50%;
+  height: auto;
+}
+
 .board-member-photo {
   object-fit: cover;
   aspect-ratio: 3 / 4;
