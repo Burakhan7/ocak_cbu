@@ -139,8 +139,10 @@ public class GoogleMapsAndParentFillTests
         showcase.Should().NotContain(">Önceki<");
         showcase.Should().NotContain(">Sonraki<");
         showcase.Should().Contain("aria-roledescription=\"carousel\"");
+        showcase.Should().NotContain("data-lenis-prevent-horizontal");
         var showcaseScript = await client.GetStringAsync("/js/home-showcase.js");
         showcaseScript.Should().Contain("prefers-reduced-motion: reduce");
+        showcaseScript.Should().Contain("deltaY");
         showcaseScript.Should().Contain("6000");
         showcaseScript.Should().Contain("pointerenter");
         showcaseScript.Should().Contain("focusin");

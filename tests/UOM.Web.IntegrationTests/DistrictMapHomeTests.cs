@@ -102,6 +102,7 @@ public class DistrictMapHomeTests
         soma.Should().NotContain("data-phone");
 
         html.Should().Contain("data-uom-maps-key=\"test-key\"");
+        html.Should().Contain("Bu ilçeye ait bilgiler yüklenmedi.");
         html.Should().Contain("/js/district-map.js");
         html.Should().Contain("/js/google-maps.js");
         html.Should().Contain("/js/map-viewport.js");
@@ -113,6 +114,9 @@ public class DistrictMapHomeTests
         css.Should().NotContain("backdrop-filter: blur");
         css.Should().Contain(".home-page .site-main .card:hover");
         css.Should().Contain("transform: none");
+        css.Should().Contain(".manisa-map__district.is-labeled .manisa-map__label");
+        css.Should().NotContain(".manisa-map__district.is-labeled path");
+        css.Should().NotContain(".manisa-map__district.is-labeled .manisa-map__shape");
         html.Should().Contain("site-header");
 
         using var missingKey = CreateFactory(Guid.NewGuid().ToString());
@@ -124,6 +128,9 @@ public class DistrictMapHomeTests
         quiet.Should().Contain("/js/district-map.js");
         var script = await missingKey.CreateClient().GetStringAsync("/js/district-map.js");
         script.Should().Contain("Google Haritalar anahtarı tanımlı değil. Harita gösterilemiyor.");
+        script.Should().Contain("is-labeled");
+        script.Should().Contain("data-district-missing");
+        script.Should().Contain("hasDistrictDetails");
     }
 
     private static string Button(string html, string slug)
