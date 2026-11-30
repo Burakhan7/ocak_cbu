@@ -67,7 +67,7 @@
                     <a class="card h-100 text-decoration-none content-card" href="@m.ExternalUrl" rel="noopener noreferrer" target="_blank">
                         @if (!string.IsNullOrWhiteSpace(m.CoverUrl))
                         {
-                            <img src="@m.CoverUrl" alt="@(m.CoverAlt ?? m.Title)" class="card-img-top" loading="lazy" />
+                            <img src="@m.CoverUrl" alt="@(m.CoverAlt ?? m.Title)" class="card-img-top parent-magazine-cover" loading="lazy" />
                         }
                         <div class="card-body py-2"><strong class="small">@m.Title</strong></div>
                     </a>

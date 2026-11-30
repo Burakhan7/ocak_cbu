@@ -376,6 +376,8 @@ public class GoogleMapsAndParentFillTests
         hub.Should().Contain("Mayıs 2026");
         hub.Should().Contain("https://ulkuocaklari.org.tr/uploads/dergiler/mayis.pdf");
         hub.Should().Contain("https://ulkuocaklari.org.tr/uploads/dergiler/mayis.jpg");
+        hub.Should().Contain("parent-magazine-cover");
+        home.Should().NotContain("parent-magazine-cover");
         hub.Should().Contain("<h2 class=\"h4\">OCAK TV</h2>");
         hub.Should().Contain("Kurultay Filmi");
         hub.Should().Contain("data-video-id=\"qwertyuiopa\"");
