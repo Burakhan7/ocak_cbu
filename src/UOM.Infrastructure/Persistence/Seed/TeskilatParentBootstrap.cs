@@ -12,6 +12,7 @@ public sealed class TeskilatParentBootstrap(
     IPasswordHasher<TeskilatAccount> passwordHasher,
     ILogger<TeskilatParentBootstrap> logger)
 {
+    private const string PreviousParentName = "Manisa Yunusemre Merkez Teşkilatı";
     public async Task EnsureAsync(CancellationToken cancellationToken = default)
     {
         await EnsureChildAccountsAsync(cancellationToken);
@@ -21,24 +22,28 @@ public sealed class TeskilatParentBootstrap(
     private async Task EnsureParentAsync(CancellationToken cancellationToken)
     {
         var password = Environment.GetEnvironmentVariable(TeskilatAccounts.ParentPasswordEnvironmentVariable);
+        var account = await FindParentAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(password))
         {
+            if (account is not null && UseDistrictName(account))
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                logger.LogInformation("Teşkilat parent adı ilçe adına çekildi: {Name}.", account.Name);
+                return;
+            }
+
             logger.LogInformation(
                 "{Variable} is not set; teşkilat parent account was left unchanged.",
                 TeskilatAccounts.ParentPasswordEnvironmentVariable);
             return;
         }
 
-        var normalized = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName);
-        var account = await db.TeskilatAccounts.FirstOrDefaultAsync(
-            candidate => candidate.Rank == TeskilatRank.Parent || candidate.NormalizedName == normalized,
-            cancellationToken);
         if (account is null)
         {
             account = new TeskilatAccount
             {
                 Name = TeskilatAccounts.ParentName,
-                NormalizedName = normalized,
+                NormalizedName = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName),
                 Rank = TeskilatRank.Parent,
                 IsActive = true,
             };
@@ -49,14 +54,45 @@ public sealed class TeskilatParentBootstrap(
             return;
         }
 
+        var renamed = UseDistrictName(account);
         if (PasswordMatches(account, password))
         {
+            if (renamed)
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                logger.LogInformation("Teşkilat parent adı ilçe adına çekildi: {Name}.", account.Name);
+            }
+
             return;
         }
 
         account.PasswordHash = passwordHasher.HashPassword(account, password);
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Updated teşkilat parent password for {Name}.", account.Name);
+    }
+
+    private async Task<TeskilatAccount?> FindParentAsync(CancellationToken cancellationToken)
+    {
+        var normalized = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName);
+        var previous = TeskilatAccounts.NormalizeName(PreviousParentName);
+        return await db.TeskilatAccounts.FirstOrDefaultAsync(
+            candidate => candidate.Rank == TeskilatRank.Parent
+                || candidate.NormalizedName == normalized
+                || candidate.NormalizedName == previous,
+            cancellationToken);
+    }
+
+    private static bool UseDistrictName(TeskilatAccount account)
+    {
+        var normalized = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName);
+        if (account.Name == TeskilatAccounts.ParentName && account.NormalizedName == normalized)
+        {
+            return false;
+        }
+
+        account.Name = TeskilatAccounts.ParentName;
+        account.NormalizedName = normalized;
+        return true;
     }
 
     private bool PasswordMatches(TeskilatAccount account, string password)

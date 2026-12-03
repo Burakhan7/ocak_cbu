@@ -92,6 +92,9 @@ public class TeskilatParentBootstrapTests
         accounts.Select(account => account.Name).Should().BeEquivalentTo(
             ManisaDistrictCatalog.All.Where(district => district.Slug != TeskilatAccounts.ParentDistrictSlug).Select(district => district.Name));
         accounts.Should().NotContain(account => account.Name == yunusemre.Name);
+        TeskilatAccounts.ParentName.Should().Be("Yunusemre");
+        yunusemre.Name.Should().Be(TeskilatAccounts.ParentName);
+        accounts.Select(account => account.Name).Should().Contain(["Akhisar", "Şehzadeler"]);
     }
 
     [Fact]
@@ -113,6 +116,7 @@ public class TeskilatParentBootstrapTests
         account.Name.Should().Be(TeskilatAccounts.ParentName);
         account.PasswordHash.Should().NotBe(password);
         (await signIn.FindByPasswordAsync(TeskilatAccounts.ParentName, "baska-sifre")).Should().BeNull();
+        (await signIn.FindByPasswordAsync("Manisa Yunusemre Merkez Teşkilatı", password)).Should().BeNull();
     }
 
     [Fact]
@@ -179,6 +183,39 @@ public class TeskilatParentBootstrapTests
         stored.PasswordHash.Should().Be(hash);
         (await new TeskilatSignInService(db, hasher).FindByPasswordAsync(TeskilatAccounts.ParentName, password))
             .Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Former_parent_name_becomes_the_district_name_without_wiping_the_password()
+    {
+        const string password = "parent-kept-test";
+        const string formerName = "Manisa Yunusemre Merkez Teşkilatı";
+        await using var db = CreateDb();
+        var hasher = new PasswordHasher<TeskilatAccount>();
+        var account = new TeskilatAccount
+        {
+            Name = formerName,
+            NormalizedName = TeskilatAccounts.NormalizeName(formerName),
+            Rank = TeskilatRank.Parent,
+            IsActive = true,
+        };
+        account.PasswordHash = hasher.HashPassword(account, password);
+        db.TeskilatAccounts.Add(account);
+        await db.SaveChangesAsync();
+        var hash = account.PasswordHash;
+
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, null))
+        {
+            await CreateBootstrap(db).EnsureAsync();
+        }
+
+        var stored = await db.TeskilatAccounts.SingleAsync();
+        stored.Name.Should().Be("Yunusemre");
+        stored.NormalizedName.Should().Be(TeskilatAccounts.NormalizeName("Yunusemre"));
+        stored.PasswordHash.Should().Be(hash);
+        var signIn = new TeskilatSignInService(db, hasher);
+        (await signIn.FindByPasswordAsync("Yunusemre", password)).Should().NotBeNull();
+        (await signIn.FindByPasswordAsync(formerName, password)).Should().BeNull();
     }
 
     private static TeskilatParentBootstrap CreateBootstrap(AppDbContext db) =>

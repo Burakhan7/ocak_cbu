@@ -67,7 +67,7 @@ Seed, migration sonrası `DatabaseSeeder` ile çalışır (`DatabaseInitializer.
 
 Kullanıcı `MustChangePassword=true` ile oluşturulur (Faz 2 admin girişinde zorunlu şifre değişimi).
 
-**Teşkilat parent hesabı** admin hesabından ayrıdır. Sağ üstteki “Yönetici girişi” `/teskilat-alani/giris` ekranını açar; `/yonetim` değildir. `TESKILAT_PARENT_PASSWORD` süreç ortamında doluysa `Manisa Yunusemre Merkez Teşkilatı` (rütbe: parent) vardır ve şifresi bu değere uyar. Hesap daha önce oluşmuşsa şifre bu değerle güncellenir. Değişken yoksa mevcut hesap silinmez ve şifresi değişmez; hesap hiç yoksa açılmaz. Giriş sayfası durur. Şifre repoya, appsettings’e veya migration’a yazılmaz. Docker’da değişkeni `docker/.env` içine koyun; `docker-compose.yml` `environment` bloğuna boş `${TESKILAT_PARENT_PASSWORD:-}` eklemeyin.
+**Teşkilat parent hesabı** admin hesabından ayrıdır. Sağ üstteki “Yönetici girişi” `/teskilat-alani/giris` ekranını açar; `/yonetim` değildir. Giriş adı yalnız ilçe adıdır. Parent `Yunusemre`, diğer hesaplar haritadaki kendi ilçe adıdır. `TESKILAT_PARENT_PASSWORD` süreç ortamında doluysa Yunusemre hesabı vardır ve şifresi bu değere uyar. Hesap daha önce oluşmuşsa şifre bu değerle güncellenir; eski uzun ad `Yunusemre` olur. Değişken yoksa mevcut şifre silinmez; hesap hiç yoksa açılmaz. Giriş sayfası durur. Şifre repoya, appsettings’e veya migration’a yazılmaz. Docker’da değişkeni `docker/.env` içine koyun; `docker-compose.yml` `environment` bloğuna boş `${TESKILAT_PARENT_PASSWORD:-}` eklemeyin.
 
 Haritadaki ilçelerden Yunusemre dışındakiler child hesap olarak, kapalı ve şifresiz durur. Parent bu hesapları `/teskilat-alani/hesaplar` ekranından açar ve kapatır. Açarken yazdığı şifre yalnız hash olarak saklanır. Child oturumu bu ekranı görmez.
 
