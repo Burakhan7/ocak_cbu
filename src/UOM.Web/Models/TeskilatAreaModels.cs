@@ -62,3 +62,48 @@ public sealed class TeskilatPermissionRowModel
 
     public bool IsOpen { get; set; }
 }
+
+public sealed class TeskilatMessagesPageModel
+{
+    public string? Error { get; set; }
+
+    public IReadOnlyList<TeskilatRecipientOptionModel> Recipients { get; set; } = [];
+
+    public IReadOnlyList<TeskilatThreadListItemModel> Threads { get; set; } = [];
+}
+
+public sealed class TeskilatRecipientOptionModel
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class TeskilatThreadListItemModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string LastBody { get; set; } = string.Empty;
+}
+
+public sealed class TeskilatThreadPageModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public bool CanReply { get; set; }
+
+    public string? Error { get; set; }
+
+    public IReadOnlyList<TeskilatMessageLineModel> Messages { get; set; } = [];
+}
+
+public sealed class TeskilatMessageLineModel
+{
+    public string SenderName { get; set; } = string.Empty;
+
+    public string Body { get; set; } = string.Empty;
+}

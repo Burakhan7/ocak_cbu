@@ -73,6 +73,8 @@ Haritadaki ilçelerden Yunusemre dışındakiler child hesap olarak, kapalı ve 
 
 İlçe hesapları arasında her yön ayrı bir izin satırıdır ve ilk kurulumda açıktır. Parent bunları ve ilçeler arası anahtarı `/teskilat-alani/izinler` ekranından değiştirir. Anahtar child’tan child’a gönderimi topluca kapatır. Merkez teşkilatın gönderimi anahtardan ve satırlardan etkilenmez. Child bu ekranı görmez.
 
+Yazışma `/teskilat-alani/yazismalar` altındadır. Child yalnız gönderebildiği teşkilata yazar ve yalnız kendi yazışmasını görür. Parent her teşkilata yazar ve bütün yazışmaları okur.
+
 Docker örneği (`docker/.env`):
 
 ```env

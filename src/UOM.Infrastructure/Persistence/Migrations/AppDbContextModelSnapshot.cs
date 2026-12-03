@@ -2087,6 +2087,59 @@ namespace UOM.Infrastructure.Persistence.Migrations
                     b.ToTable("TeskilatCommunicationSettings", (string)null);
                 });
 
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SenderAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ThreadId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderAccountId");
+
+                    b.HasIndex("ThreadId");
+
+                    b.ToTable("TeskilatMessages", (string)null);
+                });
+
             modelBuilder.Entity("UOM.Domain.Entities.TeskilatSendPermission", b =>
                 {
                     b.Property<int>("Id")
@@ -2142,6 +2195,59 @@ namespace UOM.Infrastructure.Persistence.Migrations
                     b.ToTable("TeskilatSendPermissions", null, t =>
                         {
                             t.HasCheckConstraint("CK_TeskilatSendPermissions_DistinctPair", "[FromAccountId] <> [ToAccountId]");
+                        });
+                });
+
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatThread", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("HighAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("LowAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HighAccountId");
+
+                    b.HasIndex("LowAccountId", "HighAccountId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("TeskilatThreads", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TeskilatThreads_OrderedPair", "[LowAccountId] < [HighAccountId]");
                         });
                 });
 
@@ -2613,6 +2719,21 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatMessage", b =>
+                {
+                    b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
+                        .WithMany()
+                        .HasForeignKey("SenderAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UOM.Domain.Entities.TeskilatThread", null)
+                        .WithMany()
+                        .HasForeignKey("ThreadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UOM.Domain.Entities.TeskilatSendPermission", b =>
                 {
                     b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
@@ -2624,6 +2745,21 @@ namespace UOM.Infrastructure.Persistence.Migrations
                     b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
                         .WithMany()
                         .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatThread", b =>
+                {
+                    b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
+                        .WithMany()
+                        .HasForeignKey("HighAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LowAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
