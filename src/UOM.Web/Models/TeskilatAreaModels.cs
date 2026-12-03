@@ -19,4 +19,28 @@ public sealed class TeskilatHomeViewModel
     public string Name { get; set; } = string.Empty;
 
     public string Rank { get; set; } = string.Empty;
+
+    public bool CanManageAccounts { get; set; }
+}
+
+public sealed class TeskilatAccountsPageModel
+{
+    public IReadOnlyList<TeskilatAccountRowModel> Accounts { get; set; } = [];
+
+    public int? ErrorAccountId { get; set; }
+
+    public string? Error { get; set; }
+}
+
+public sealed class TeskilatAccountRowModel
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Rank { get; set; } = string.Empty;
+
+    public bool IsOpen { get; set; }
+
+    public bool CanToggle { get; set; }
 }

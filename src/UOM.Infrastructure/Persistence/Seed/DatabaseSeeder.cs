@@ -156,29 +156,8 @@ public sealed class DatabaseSeeder
             return;
         }
 
-        var districts = new (string Name, string Slug)[]
-        {
-            ("Ahmetli", "ahmetli"),
-            ("Akhisar", "akhisar"),
-            ("Alaşehir", "alasehir"),
-            ("Demirci", "demirci"),
-            ("Gölmarmara", "golmarmara"),
-            ("Gördes", "gordes"),
-            ("Kırkağaç", "kirkagac"),
-            ("Köprübaşı", "koprubasi"),
-            ("Kula", "kula"),
-            ("Salihli", "salihli"),
-            ("Sarıgöl", "sarigol"),
-            ("Saruhanlı", "saruhanli"),
-            ("Selendi", "selendi"),
-            ("Soma", "soma"),
-            ("Şehzadeler", "sehzadeler"),
-            ("Turgutlu", "turgutlu"),
-            ("Yunusemre", "yunusemre"),
-        };
-
         var order = 0;
-        foreach (var (name, slug) in districts)
+        foreach (var (name, slug) in ManisaDistrictCatalog.All)
         {
             order++;
             _db.Districts.Add(new District

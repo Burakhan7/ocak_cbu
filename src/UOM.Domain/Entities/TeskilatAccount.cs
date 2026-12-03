@@ -11,6 +11,8 @@ public class TeskilatAccount : BaseEntity
 
     public TeskilatRank Rank { get; set; }
 
+    public int? DistrictId { get; set; }
+
     public string PasswordHash { get; set; } = string.Empty;
 
     public bool IsActive { get; set; } = true;

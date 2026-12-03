@@ -17,6 +17,10 @@
     <h1 class="h3 mb-4">Teşkilat alanı</h1>
     <p class="mb-1">Giriş yapan: <strong>@Model.Name</strong></p>
     <p class="mb-4">Rütbe: <strong>@Model.Rank</strong></p>
+    @if (Model.CanManageAccounts)
+    {
+        <p class="mb-4"><a href="/teskilat-alani/hesaplar">Hesaplar</a></p>
+    }
     <form method="post" asp-action="Logout">
         <button type="submit" class="btn btn-outline-secondary">Çıkış yap</button>
     </form>

@@ -63,6 +63,37 @@ public class TeskilatParentBootstrapTests
             .Should().Be(PasswordVerificationResult.Success);
     }
 
+    [Fact]
+    public async Task District_catalog_becomes_closed_child_accounts_without_passwords_or_contact_fields()
+    {
+        await using var db = CreateDb();
+        foreach (var (name, slug) in ManisaDistrictCatalog.All)
+        {
+            db.Districts.Add(new District { Name = name, Slug = slug, IsActive = false });
+        }
+
+        await db.SaveChangesAsync();
+        var bootstrap = CreateBootstrap(db);
+        await bootstrap.EnsureAsync();
+        await bootstrap.EnsureAsync();
+
+        var districts = await db.Districts.ToListAsync();
+        districts.Should().OnlyContain(district =>
+            district.PresidentName == null && district.Address == null && district.Phone == null);
+
+        var yunusemre = districts.Single(district => district.Slug == TeskilatAccounts.ParentDistrictSlug);
+        var accounts = await db.TeskilatAccounts.ToListAsync();
+        accounts.Should().HaveCount(ManisaDistrictCatalog.All.Length - 1);
+        accounts.Should().OnlyContain(account =>
+            account.Rank == TeskilatRank.Child
+            && account.IsActive == false
+            && account.PasswordHash == string.Empty
+            && account.DistrictId != yunusemre.Id);
+        accounts.Select(account => account.Name).Should().BeEquivalentTo(
+            ManisaDistrictCatalog.All.Where(district => district.Slug != TeskilatAccounts.ParentDistrictSlug).Select(district => district.Name));
+        accounts.Should().NotContain(account => account.Name == yunusemre.Name);
+    }
+
     private static TeskilatParentBootstrap CreateBootstrap(AppDbContext db) =>
         new(db, new PasswordHasher<TeskilatAccount>(), NullLogger<TeskilatParentBootstrap>.Instance);
 

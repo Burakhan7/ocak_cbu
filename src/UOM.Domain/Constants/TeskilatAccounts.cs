@@ -8,6 +8,8 @@ public static class TeskilatAccounts
 
     public const string ParentName = "Manisa Yunusemre Merkez Teşkilatı";
 
+    public const string ParentDistrictSlug = "yunusemre";
+
     public static string NormalizeName(string name) =>
         name.Trim().ToUpper(CultureInfo.GetCultureInfo("tr-TR"));
 }

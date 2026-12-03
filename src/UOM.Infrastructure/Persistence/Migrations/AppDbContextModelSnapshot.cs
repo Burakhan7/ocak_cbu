@@ -1982,6 +1982,9 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<int?>("DistrictId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -2027,13 +2030,17 @@ namespace UOM.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DistrictId")
+                        .IsUnique()
+                        .HasFilter("[DistrictId] IS NOT NULL AND [IsDeleted] = 0");
+
                     b.HasIndex("NormalizedName")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("TeskilatAccounts", null, t =>
                         {
-                            t.HasCheckConstraint("CK_TeskilatAccounts_Rank", "[Rank] IN (N'Parent')");
+                            t.HasCheckConstraint("CK_TeskilatAccounts_Rank", "[Rank] IN (N'Parent', N'Child')");
                         });
                 });
 
@@ -2495,6 +2502,14 @@ namespace UOM.Infrastructure.Persistence.Migrations
                     b.Navigation("CbuHubCoverImage");
 
                     b.Navigation("LogoImage");
+                });
+
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatAccount", b =>
+                {
+                    b.HasOne("UOM.Domain.Entities.District", null)
+                        .WithMany()
+                        .HasForeignKey("DistrictId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("UOM.Domain.Entities.Venue", b =>
