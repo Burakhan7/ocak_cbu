@@ -94,6 +94,93 @@ public class TeskilatParentBootstrapTests
         accounts.Should().NotContain(account => account.Name == yunusemre.Name);
     }
 
+    [Fact]
+    public async Task Env_password_signs_the_parent_in()
+    {
+        const string password = "parent-signin-test";
+        await using var db = CreateDb();
+        var bootstrap = CreateBootstrap(db);
+        var signIn = new TeskilatSignInService(db, new PasswordHasher<TeskilatAccount>());
+
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, password))
+        {
+            await bootstrap.EnsureAsync();
+        }
+
+        var account = await signIn.FindByPasswordAsync(TeskilatAccounts.ParentName, password);
+        account.Should().NotBeNull();
+        account!.Rank.Should().Be(TeskilatRank.Parent);
+        account.Name.Should().Be(TeskilatAccounts.ParentName);
+        account.PasswordHash.Should().NotBe(password);
+        (await signIn.FindByPasswordAsync(TeskilatAccounts.ParentName, "baska-sifre")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Changing_the_env_password_changes_the_accepted_password()
+    {
+        const string first = "parent-first-test";
+        const string second = "parent-second-test";
+        await using var db = CreateDb();
+        var bootstrap = CreateBootstrap(db);
+        var signIn = new TeskilatSignInService(db, new PasswordHasher<TeskilatAccount>());
+
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, first))
+        {
+            await bootstrap.EnsureAsync();
+        }
+
+        (await signIn.FindByPasswordAsync(TeskilatAccounts.ParentName, first)).Should().NotBeNull();
+
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, second))
+        {
+            await bootstrap.EnsureAsync();
+        }
+
+        (await db.TeskilatAccounts.CountAsync(account => account.Rank == TeskilatRank.Parent)).Should().Be(1);
+        (await signIn.FindByPasswordAsync(TeskilatAccounts.ParentName, first)).Should().BeNull();
+        var signedIn = await signIn.FindByPasswordAsync(TeskilatAccounts.ParentName, second);
+        signedIn.Should().NotBeNull();
+        signedIn!.PasswordHash.Should().NotBe(second);
+        signedIn.PasswordHash.Should().NotContain(second);
+    }
+
+    [Fact]
+    public async Task Missing_env_does_not_wipe_an_existing_parent()
+    {
+        const string password = "parent-kept-test";
+        await using var db = CreateDb();
+        var hasher = new PasswordHasher<TeskilatAccount>();
+        var account = new TeskilatAccount
+        {
+            Name = TeskilatAccounts.ParentName,
+            NormalizedName = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName),
+            Rank = TeskilatRank.Parent,
+            IsActive = true,
+        };
+        account.PasswordHash = hasher.HashPassword(account, password);
+        db.TeskilatAccounts.Add(account);
+        await db.SaveChangesAsync();
+        var hash = account.PasswordHash;
+
+        var bootstrap = CreateBootstrap(db);
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, null))
+        {
+            await bootstrap.EnsureAsync();
+        }
+
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, "   "))
+        {
+            await bootstrap.EnsureAsync();
+        }
+
+        var stored = await db.TeskilatAccounts.SingleAsync();
+        stored.Id.Should().Be(account.Id);
+        stored.IsActive.Should().BeTrue();
+        stored.PasswordHash.Should().Be(hash);
+        (await new TeskilatSignInService(db, hasher).FindByPasswordAsync(TeskilatAccounts.ParentName, password))
+            .Should().NotBeNull();
+    }
+
     private static TeskilatParentBootstrap CreateBootstrap(AppDbContext db) =>
         new(db, new PasswordHasher<TeskilatAccount>(), NullLogger<TeskilatParentBootstrap>.Instance);
 

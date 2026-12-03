@@ -48,6 +48,7 @@ public class TeskilatGateIntegrationTests
         var loginHtml = await loginPage.Content.ReadAsStringAsync();
         loginHtml.Should().Contain("Yönetici girişi");
         loginHtml.Should().Contain("Teşkilat hesabı");
+        Text(loginHtml).Should().Contain($"Teşkilat adı: {TeskilatAccounts.ParentName}");
         loginHtml.Should().NotContain("/yonetim");
 
         var wrong = await client.PostAsync("/teskilat-alani/giris", Form(loginHtml, TeskilatAccounts.ParentName, "yanlis-sifre"));

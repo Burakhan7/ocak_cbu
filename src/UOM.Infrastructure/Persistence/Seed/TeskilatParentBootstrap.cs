@@ -24,31 +24,50 @@ public sealed class TeskilatParentBootstrap(
         if (string.IsNullOrWhiteSpace(password))
         {
             logger.LogInformation(
-                "{Variable} is not set; teşkilat parent account was not created.",
+                "{Variable} is not set; teşkilat parent account was left unchanged.",
                 TeskilatAccounts.ParentPasswordEnvironmentVariable);
             return;
         }
 
         var normalized = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName);
-        var exists = await db.TeskilatAccounts.AnyAsync(
-            account => account.Rank == TeskilatRank.Parent || account.NormalizedName == normalized,
+        var account = await db.TeskilatAccounts.FirstOrDefaultAsync(
+            candidate => candidate.Rank == TeskilatRank.Parent || candidate.NormalizedName == normalized,
             cancellationToken);
-        if (exists)
+        if (account is null)
+        {
+            account = new TeskilatAccount
+            {
+                Name = TeskilatAccounts.ParentName,
+                NormalizedName = normalized,
+                Rank = TeskilatRank.Parent,
+                IsActive = true,
+            };
+            account.PasswordHash = passwordHasher.HashPassword(account, password);
+            db.TeskilatAccounts.Add(account);
+            await db.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Bootstrapped teşkilat parent account {Name}.", account.Name);
+            return;
+        }
+
+        if (PasswordMatches(account, password))
         {
             return;
         }
 
-        var account = new TeskilatAccount
-        {
-            Name = TeskilatAccounts.ParentName,
-            NormalizedName = normalized,
-            Rank = TeskilatRank.Parent,
-            IsActive = true,
-        };
         account.PasswordHash = passwordHasher.HashPassword(account, password);
-        db.TeskilatAccounts.Add(account);
         await db.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Bootstrapped teşkilat parent account {Name}.", account.Name);
+        logger.LogInformation("Updated teşkilat parent password for {Name}.", account.Name);
+    }
+
+    private bool PasswordMatches(TeskilatAccount account, string password)
+    {
+        if (string.IsNullOrEmpty(account.PasswordHash))
+        {
+            return false;
+        }
+
+        return passwordHasher.VerifyHashedPassword(account, account.PasswordHash, password)
+            == PasswordVerificationResult.Success;
     }
 
     private async Task EnsureChildAccountsAsync(CancellationToken cancellationToken)
