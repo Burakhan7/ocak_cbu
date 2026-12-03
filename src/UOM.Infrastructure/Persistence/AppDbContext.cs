@@ -39,6 +39,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Video> Videos => Set<Video>();
     public DbSet<District> Districts => Set<District>();
     public DbSet<TeskilatAccount> TeskilatAccounts => Set<TeskilatAccount>();
+    public DbSet<TeskilatSendPermission> TeskilatSendPermissions => Set<TeskilatSendPermission>();
+    public DbSet<TeskilatCommunicationSetting> TeskilatCommunicationSettings => Set<TeskilatCommunicationSetting>();
     public DbSet<BoardMember> BoardMembers => Set<BoardMember>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
     public DbSet<FooterContent> FooterContents => Set<FooterContent>();

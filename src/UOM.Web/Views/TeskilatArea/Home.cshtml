@@ -19,7 +19,10 @@
     <p class="mb-4">Rütbe: <strong>@Model.Rank</strong></p>
     @if (Model.CanManageAccounts)
     {
-        <p class="mb-4"><a href="/teskilat-alani/hesaplar">Hesaplar</a></p>
+        <p class="mb-4">
+            <a href="/teskilat-alani/hesaplar">Hesaplar</a>
+            <a class="ms-3" href="/teskilat-alani/izinler">İzinler</a>
+        </p>
     }
     <form method="post" asp-action="Logout">
         <button type="submit" class="btn btn-outline-secondary">Çıkış yap</button>

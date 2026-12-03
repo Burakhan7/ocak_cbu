@@ -14,6 +14,7 @@ namespace UOM.Web.Controllers;
 public sealed class TeskilatAreaController(
     TeskilatSignInService signIn,
     TeskilatAccountService accounts,
+    TeskilatPermissionService permissions,
     ILogger<TeskilatAreaController> logger) : Controller
 {
     [AllowAnonymous]
@@ -158,6 +159,69 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("izinler")]
+    public async Task<IActionResult> Permissions(CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        return View(await PermissionPageAsync(cancellationToken));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("izinler/anahtar")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetChildToChild(bool enabled, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        await permissions.SetChildToChildAsync(enabled, cancellationToken);
+        logger.LogInformation("İlçeler arası iletişim anahtarı: {Enabled}", enabled);
+        return RedirectToAction(nameof(Permissions));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("izinler/{id:int}/ac")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpenPermission(int id, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await permissions.SetPairAsync(id, isOpen: true, cancellationToken))
+        {
+            logger.LogInformation("Teşkilat izin satırı açıldı: {PermissionId}", id);
+        }
+
+        return RedirectToAction(nameof(Permissions));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("izinler/{id:int}/kapat")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClosePermission(int id, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await permissions.SetPairAsync(id, isOpen: false, cancellationToken))
+        {
+            logger.LogInformation("Teşkilat izin satırı kapatıldı: {PermissionId}", id);
+        }
+
+        return RedirectToAction(nameof(Permissions));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("cikis")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
@@ -180,6 +244,39 @@ public sealed class TeskilatAreaController(
                 CanToggle = row.Rank == TeskilatRank.Child,
             }).ToList(),
         };
+    }
+
+    private async Task<TeskilatPermissionsPageModel> PermissionPageAsync(CancellationToken cancellationToken)
+    {
+        var pairs = await permissions.ListAsync(cancellationToken);
+        return new TeskilatPermissionsPageModel
+        {
+            ChildToChildEnabled = await permissions.ChildToChildEnabledAsync(cancellationToken),
+            Pairs = pairs.Select(pair => new TeskilatPermissionRowModel
+            {
+                Id = pair.Id,
+                FromName = pair.FromName,
+                ToName = pair.ToName,
+                IsOpen = pair.IsOpen,
+            }).ToList(),
+        };
+    }
+
+    private async Task<IActionResult?> ParentOnlyAsync(CancellationToken cancellationToken)
+    {
+        var account = await CurrentAccountAsync(cancellationToken);
+        if (account is null)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        if (account.Rank != TeskilatRank.Parent)
+        {
+            return RedirectToAction(nameof(Home));
+        }
+
+        return null;
     }
 
     private async Task<TeskilatAccount?> CurrentAccountAsync(CancellationToken cancellationToken)

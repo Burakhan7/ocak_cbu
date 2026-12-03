@@ -1,0 +1,74 @@
+@model TeskilatPermissionsPageModel
+@{
+    ViewData["Title"] = "İzinler";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>İzinler</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" />
+</head>
+<body class="bg-light">
+<div class="container py-5" style="max-width:760px;">
+    <h1 class="h3 mb-3">İzinler</h1>
+    <p class="mb-4"><a href="/teskilat-alani">Teşkilat alanı</a></p>
+    <section class="card card-body mb-4">
+        <h2 class="h6">İlçeler arası iletişim</h2>
+        <p class="mb-2">Durum: <strong>@(Model.ChildToChildEnabled ? "Açık" : "Kapalı")</strong></p>
+        <p class="text-muted small">Kapalıyken ilçe teşkilatları birbirine yazamaz. Merkez teşkilatın gönderimi bu anahtardan ve satırlardan etkilenmez.</p>
+        @if (Model.ChildToChildEnabled)
+        {
+            <form method="post" asp-action="SetChildToChild">
+                <input type="hidden" name="enabled" value="false" />
+                <button type="submit" class="btn btn-outline-secondary">İlçeler arası iletişimi kapat</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" asp-action="SetChildToChild">
+                <input type="hidden" name="enabled" value="true" />
+                <button type="submit" class="btn btn-primary">İlçeler arası iletişimi aç</button>
+            </form>
+        }
+    </section>
+    <table class="table align-middle">
+        <thead>
+        <tr>
+            <th>Kimden</th>
+            <th>Kime</th>
+            <th>Durum</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var pair in Model.Pairs)
+        {
+            <tr>
+                <td>@pair.FromName</td>
+                <td>@pair.ToName</td>
+                <td>@(pair.IsOpen ? "Açık" : "Kapalı")</td>
+                <td>
+                    @if (pair.IsOpen)
+                    {
+                        <form method="post" asp-action="ClosePermission" asp-route-id="@pair.Id">
+                            <button type="submit" class="btn btn-outline-secondary">Kapat</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form method="post" asp-action="OpenPermission" asp-route-id="@pair.Id">
+                            <button type="submit" class="btn btn-primary">Aç</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

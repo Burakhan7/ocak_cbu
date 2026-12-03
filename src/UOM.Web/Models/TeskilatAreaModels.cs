@@ -44,3 +44,21 @@ public sealed class TeskilatAccountRowModel
 
     public bool CanToggle { get; set; }
 }
+
+public sealed class TeskilatPermissionsPageModel
+{
+    public bool ChildToChildEnabled { get; set; }
+
+    public IReadOnlyList<TeskilatPermissionRowModel> Pairs { get; set; } = [];
+}
+
+public sealed class TeskilatPermissionRowModel
+{
+    public int Id { get; set; }
+
+    public string FromName { get; set; } = string.Empty;
+
+    public string ToName { get; set; } = string.Empty;
+
+    public bool IsOpen { get; set; }
+}
