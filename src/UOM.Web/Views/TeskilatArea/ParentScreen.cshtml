@@ -1,0 +1,201 @@
+@model TeskilatParentScreenModel
+@{
+    ViewData["Title"] = "Merkez";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Merkez</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" />
+</head>
+<body class="bg-light">
+<div class="container py-5" style="max-width:960px;">
+    <h1 class="h3 mb-3">Merkez</h1>
+    <p class="mb-4"><a href="/teskilat-alani">Teşkilat alanı</a></p>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="text-danger">@Model.Error</p>
+    }
+
+    <section class="mb-5">
+        <h2 class="h5">Hesaplar</h2>
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th>Teşkilat</th>
+                <th>Rütbe</th>
+                <th>Durum</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var account in Model.Accounts)
+            {
+                <tr>
+                    <td>@account.Name</td>
+                    <td>@account.Rank</td>
+                    <td>@(account.IsOpen ? "Açık" : "Kapalı")</td>
+                    <td>
+                        @if (account.CanToggle && !account.IsOpen)
+                        {
+                            <form method="post" asp-action="OpenOnScreen" asp-route-id="@account.Id" class="d-flex gap-2">
+                                <label class="visually-hidden" for="sifre-@account.Id">Şifre</label>
+                                <input id="sifre-@account.Id" class="form-control" type="password" name="password" autocomplete="new-password" maxlength="200" placeholder="Şifre" />
+                                <button type="submit" class="btn btn-primary text-nowrap">Hesabı aç</button>
+                            </form>
+                        }
+                        else if (account.CanToggle && account.IsOpen)
+                        {
+                            <form method="post" asp-action="CloseOnScreen" asp-route-id="@account.Id">
+                                <button type="submit" class="btn btn-outline-secondary">Hesabı kapat</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="mb-5">
+        <h2 class="h5">İzinler</h2>
+        <p class="mb-2">İlçeler arası iletişim: <strong>@(Model.ChildToChildEnabled ? "Açık" : "Kapalı")</strong></p>
+        @if (Model.ChildToChildEnabled)
+        {
+            <form method="post" asp-action="SwitchOnScreen" class="mb-3">
+                <input type="hidden" name="enabled" value="false" />
+                <button type="submit" class="btn btn-outline-secondary">İlçeler arası iletişimi kapat</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" asp-action="SwitchOnScreen" class="mb-3">
+                <input type="hidden" name="enabled" value="true" />
+                <button type="submit" class="btn btn-primary">İlçeler arası iletişimi aç</button>
+            </form>
+        }
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th>Kimden</th>
+                <th>Kime</th>
+                <th>Durum</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var pair in Model.Pairs)
+            {
+                <tr>
+                    <td>@pair.FromName</td>
+                    <td>@pair.ToName</td>
+                    <td>@(pair.IsOpen ? "Açık" : "Kapalı")</td>
+                    <td>
+                        @if (pair.IsOpen)
+                        {
+                            <form method="post" asp-action="ClosePairOnScreen" asp-route-id="@pair.Id">
+                                <button type="submit" class="btn btn-outline-secondary">Kapat</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form method="post" asp-action="OpenPairOnScreen" asp-route-id="@pair.Id">
+                                <button type="submit" class="btn btn-primary">Aç</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="mb-5">
+        <h2 class="h5">Yazışmalar</h2>
+        @if (Model.Recipients.Count > 0)
+        {
+            <form method="post" asp-action="SendOnScreen" class="card card-body mb-4">
+                <div class="mb-3">
+                    <label class="form-label" for="recipientId">Kime</label>
+                    <select class="form-select" id="recipientId" name="recipientId">
+                        @foreach (var recipient in Model.Recipients)
+                        {
+                            <option value="@recipient.Id">@recipient.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="messageBody">İleti</label>
+                    <textarea class="form-control" id="messageBody" name="body" rows="3" maxlength="2000"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Gönder</button>
+            </form>
+        }
+        @if (Model.Threads.Count == 0)
+        {
+            <p class="text-muted">Yazışma yok.</p>
+        }
+        else
+        {
+            @foreach (var thread in Model.Threads)
+            {
+                <article class="mb-3">
+                    <h3 class="h6">@thread.Title</h3>
+                    @foreach (var message in thread.Messages)
+                    {
+                        <p class="mb-1"><strong>@message.SenderName</strong> @message.Body</p>
+                    }
+                </article>
+            }
+        }
+    </section>
+
+    <section>
+        <h2 class="h5">Görevler</h2>
+        @if (Model.Children.Count > 0)
+        {
+            <form method="post" asp-action="AssignOnScreen" class="card card-body mb-4">
+                <div class="mb-3">
+                    <label class="form-label" for="assigneeId">İlçe</label>
+                    <select class="form-select" id="assigneeId" name="assigneeId">
+                        @foreach (var child in Model.Children)
+                        {
+                            <option value="@child.Id">@child.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="taskTitle">Başlık</label>
+                    <input class="form-control" id="taskTitle" name="title" maxlength="200" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="taskBody">Metin</label>
+                    <textarea class="form-control" id="taskBody" name="body" rows="3" maxlength="2000"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Görevi ver</button>
+            </form>
+        }
+        @if (Model.Tasks.Count == 0)
+        {
+            <p class="text-muted">Görev yok.</p>
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (var task in Model.Tasks)
+                {
+                    <li class="list-group-item">
+                        <div>@task.Title <span class="text-muted">@task.AssigneeName</span></div>
+                        <p class="mb-0">@task.Body</p>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+</body>
+</html>

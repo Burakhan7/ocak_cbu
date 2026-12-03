@@ -372,6 +372,167 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("merkez")]
+    public async Task<IActionResult> ParentScreen(CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        return View(await ParentScreenAsync(cancellationToken));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/hesaplar/{id:int}/ac")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpenOnScreen(int id, string? password, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var result = await accounts.OpenChildAsync(id, password ?? string.Empty, cancellationToken);
+        if (!result.Succeeded)
+        {
+            var page = await ParentScreenAsync(cancellationToken);
+            page.Error = result.Error;
+            return View(nameof(ParentScreen), page);
+        }
+
+        logger.LogInformation("Teşkilat child hesabı merkezden açıldı: {AccountId}", id);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/hesaplar/{id:int}/kapat")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CloseOnScreen(int id, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await accounts.CloseChildAsync(id, cancellationToken))
+        {
+            logger.LogInformation("Teşkilat child hesabı merkezden kapatıldı: {AccountId}", id);
+        }
+
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/izinler/anahtar")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SwitchOnScreen(bool enabled, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        await permissions.SetChildToChildAsync(enabled, cancellationToken);
+        logger.LogInformation("İlçeler arası iletişim anahtarı merkezden: {Enabled}", enabled);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/izinler/{id:int}/ac")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpenPairOnScreen(int id, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await permissions.SetPairAsync(id, isOpen: true, cancellationToken))
+        {
+            logger.LogInformation("Teşkilat izin satırı merkezden açıldı: {PermissionId}", id);
+        }
+
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/izinler/{id:int}/kapat")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClosePairOnScreen(int id, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await permissions.SetPairAsync(id, isOpen: false, cancellationToken))
+        {
+            logger.LogInformation("Teşkilat izin satırı merkezden kapatıldı: {PermissionId}", id);
+        }
+
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/yazismalar")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendOnScreen(int recipientId, string? body, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var account = await CurrentAccountAsync(cancellationToken);
+        if (account is null)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        var result = await messages.SendAsync(account, recipientId, body, cancellationToken);
+        if (!result.Succeeded)
+        {
+            var page = await ParentScreenAsync(cancellationToken);
+            page.Error = result.Error;
+            return View(nameof(ParentScreen), page);
+        }
+
+        logger.LogInformation("Teşkilat iletisi merkezden: {SenderId} -> {RecipientId}", account.Id, recipientId);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/gorevler")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AssignOnScreen(int assigneeId, string? title, string? body, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var account = await CurrentAccountAsync(cancellationToken);
+        if (account is null)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
+        if (result.Forbidden || !result.Succeeded)
+        {
+            var page = await ParentScreenAsync(cancellationToken);
+            page.Error = result.Error;
+            return View(nameof(ParentScreen), page);
+        }
+
+        logger.LogInformation("Teşkilat görevi merkezden: {AssignerId} -> {AssigneeId}", account.Id, assigneeId);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("cikis")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
@@ -445,6 +606,79 @@ public sealed class TeskilatAreaController(
             }).ToList(),
         };
 
+    private async Task<TeskilatParentScreenModel> ParentScreenAsync(CancellationToken cancellationToken)
+    {
+        var account = await CurrentAccountAsync(cancellationToken);
+        var rows = await accounts.ListAsync(cancellationToken);
+        var pairs = await permissions.ListAsync(cancellationToken);
+        var threads = account is null
+            ? []
+            : await messages.ListAsync(account, cancellationToken);
+        var opened = new List<TeskilatParentThreadModel>();
+        if (account is not null)
+        {
+            foreach (var thread in threads)
+            {
+                var detail = await messages.OpenAsync(account, thread.Id, cancellationToken);
+                if (detail is null)
+                {
+                    continue;
+                }
+
+                opened.Add(new TeskilatParentThreadModel
+                {
+                    Title = detail.Title,
+                    Messages = detail.Messages.Select(message => new TeskilatMessageLineModel
+                    {
+                        SenderName = message.SenderName,
+                        Body = message.Body,
+                    }).ToList(),
+                });
+            }
+        }
+
+        var children = await tasks.ChildrenAsync(cancellationToken);
+        var taskRows = account is null ? [] : await tasks.ListAsync(account, cancellationToken);
+        var recipients = account is null ? [] : await messages.RecipientsAsync(account, cancellationToken);
+        return new TeskilatParentScreenModel
+        {
+            ChildToChildEnabled = await permissions.ChildToChildEnabledAsync(cancellationToken),
+            Accounts = rows.Select(row => new TeskilatAccountRowModel
+            {
+                Id = row.Id,
+                Name = row.Name,
+                Rank = RankName(row.Rank),
+                IsOpen = row.IsOpen,
+                CanToggle = row.Rank == TeskilatRank.Child,
+            }).ToList(),
+            Pairs = pairs.Select(pair => new TeskilatPermissionRowModel
+            {
+                Id = pair.Id,
+                FromName = pair.FromName,
+                ToName = pair.ToName,
+                IsOpen = pair.IsOpen,
+            }).ToList(),
+            Recipients = recipients.Select(recipient => new TeskilatRecipientOptionModel
+            {
+                Id = recipient.Id,
+                Name = recipient.Name,
+            }).ToList(),
+            Threads = opened,
+            Children = children.Select(child => new TeskilatTaskChildModel
+            {
+                Id = child.Id,
+                Name = child.Name,
+            }).ToList(),
+            Tasks = taskRows.Select(task => new TeskilatTaskListItemModel
+            {
+                Id = task.Id,
+                Title = task.Title,
+                Body = task.Body,
+                AssigneeName = task.AssigneeName,
+            }).ToList(),
+        };
+    }
+
     private async Task<TeskilatTasksPageModel> TaskListAsync(TeskilatAccount account, CancellationToken cancellationToken)
     {
         var items = await tasks.ListAsync(account, cancellationToken);
@@ -463,6 +697,7 @@ public sealed class TeskilatAreaController(
             {
                 Id = task.Id,
                 Title = task.Title,
+                Body = task.Body,
                 AssigneeName = task.AssigneeName,
             }).ToList(),
         };
