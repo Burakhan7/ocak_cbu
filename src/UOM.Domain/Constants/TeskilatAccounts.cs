@@ -6,7 +6,7 @@ public static class TeskilatAccounts
 {
     public const string ParentPasswordEnvironmentVariable = "TESKILAT_PARENT_PASSWORD";
 
-    public const string ParentName = "Manisa Yunusemre Merkez Teşkilatı";
+    public const string ParentName = "Yunusemre";
 
     public const string ParentDistrictSlug = "yunusemre";
 

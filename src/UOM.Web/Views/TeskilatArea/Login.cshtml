@@ -1,4 +1,5 @@
 @model TeskilatLoginViewModel
+@using UOM.Domain.Constants
 @{
     ViewData["Title"] = "Yönetici girişi";
     Layout = null;
@@ -15,7 +16,7 @@
 <body class="bg-light d-flex align-items-center min-vh-100">
 <div class="container" style="max-width:420px;">
     <h1 class="h4 mb-1 text-center">Yönetici girişi</h1>
-    <p class="text-center text-muted mb-4">Teşkilat hesabı</p>
+    <p class="text-center text-muted mb-4">Teşkilat hesabı<br />Teşkilat adı: @TeskilatAccounts.ParentName</p>
     <form method="post" class="card card-body shadow-sm">
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
         <div class="mb-3">

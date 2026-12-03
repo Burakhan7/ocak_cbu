@@ -30,7 +30,10 @@ public class TeskilatAccountIntegrationTests
         var accountsHtml = await OpenAccountsAsync(parent);
         Text(accountsHtml).Should().Contain(TeskilatAccounts.ParentName);
         Text(accountsHtml).Should().Contain(">parent<");
-        accountsHtml.Should().NotContain("<td>Yunusemre</td>");
+        Regex.Matches(accountsHtml, "<td>Yunusemre</td>").Should().HaveCount(1);
+        var parentRow = Row(accountsHtml, TeskilatAccounts.ParentName);
+        parentRow.Should().Contain(">parent<");
+        parentRow.Should().NotContain("/hesaplar/");
         accountsHtml.Should().Contain("Hesabı aç");
         var childId = RowId(accountsHtml, ChildName);
         Text(Row(accountsHtml, ChildName)).Should().Contain("Kapalı");
