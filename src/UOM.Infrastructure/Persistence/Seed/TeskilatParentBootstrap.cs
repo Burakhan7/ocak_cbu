@@ -16,6 +16,7 @@ public sealed class TeskilatParentBootstrap(
     {
         await EnsureChildAccountsAsync(cancellationToken);
         await EnsureParentAsync(cancellationToken);
+        await EnsurePermissionsAsync(cancellationToken);
     }
 
     private async Task EnsureParentAsync(CancellationToken cancellationToken)
@@ -95,5 +96,58 @@ public sealed class TeskilatParentBootstrap(
 
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Bootstrapped {Count} closed teşkilat child accounts.", districts.Count(district => !linkedIds.Contains(district.Id)));
+    }
+
+    private async Task EnsurePermissionsAsync(CancellationToken cancellationToken)
+    {
+        if (!await db.TeskilatCommunicationSettings.AnyAsync(cancellationToken))
+        {
+            db.TeskilatCommunicationSettings.Add(new TeskilatCommunicationSetting
+            {
+                ChildToChildEnabled = true,
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var childIds = await db.TeskilatAccounts
+            .Where(account => account.Rank == TeskilatRank.Child)
+            .Select(account => account.Id)
+            .ToListAsync(cancellationToken);
+        if (childIds.Count < 2)
+        {
+            return;
+        }
+
+        var existing = await db.TeskilatSendPermissions
+            .Select(permission => new { permission.FromAccountId, permission.ToAccountId })
+            .ToListAsync(cancellationToken);
+        var known = existing.Select(permission => (permission.FromAccountId, permission.ToAccountId)).ToHashSet();
+        var added = 0;
+        foreach (var fromId in childIds)
+        {
+            foreach (var toId in childIds)
+            {
+                if (fromId == toId || !known.Add((fromId, toId)))
+                {
+                    continue;
+                }
+
+                db.TeskilatSendPermissions.Add(new TeskilatSendPermission
+                {
+                    FromAccountId = fromId,
+                    ToAccountId = toId,
+                    IsOpen = true,
+                });
+                added++;
+            }
+        }
+
+        if (added == 0)
+        {
+            return;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Bootstrapped {Count} open teşkilat send permissions.", added);
     }
 }
