@@ -1,0 +1,67 @@
+@model TeskilatTasksPageModel
+@{
+    ViewData["Title"] = "Görevler";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Görevler</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" />
+</head>
+<body class="bg-light">
+<div class="container py-5" style="max-width:760px;">
+    <h1 class="h3 mb-3">Görevler</h1>
+    <p class="mb-4"><a href="/teskilat-alani">Teşkilat alanı</a></p>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="text-danger">@Model.Error</p>
+    }
+    @if (Model.CanAssign && Model.Children.Count > 0)
+    {
+        <form method="post" asp-action="Assign" class="card card-body mb-4">
+            <div class="mb-3">
+                <label class="form-label" for="assigneeId">İlçe</label>
+                <select class="form-select" id="assigneeId" name="assigneeId">
+                    @foreach (var child in Model.Children)
+                    {
+                        <option value="@child.Id">@child.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="title">Başlık</label>
+                <input class="form-control" id="title" name="title" maxlength="200" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="body">Metin</label>
+                <textarea class="form-control" id="body" name="body" rows="3" maxlength="2000"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Görevi ver</button>
+        </form>
+    }
+    @if (Model.Tasks.Count == 0)
+    {
+        <p class="text-muted">Görev yok.</p>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var task in Model.Tasks)
+            {
+                <li class="list-group-item">
+                    <a href="/teskilat-alani/gorevler/@task.Id">@task.Title</a>
+                    @if (Model.CanAssign)
+                    {
+                        <div>@task.AssigneeName</div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+</body>
+</html>

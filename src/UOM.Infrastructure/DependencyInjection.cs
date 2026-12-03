@@ -102,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<TeskilatSendPolicy>();
         services.AddScoped<TeskilatPermissionService>();
         services.AddScoped<TeskilatMessageService>();
+        services.AddScoped<TeskilatTaskService>();
         services.AddScoped<TeskilatParentBootstrap>();
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddScoped<DatabaseSeeder>();
