@@ -67,7 +67,9 @@ Seed, migration sonrası `DatabaseSeeder` ile çalışır (`DatabaseInitializer.
 
 Kullanıcı `MustChangePassword=true` ile oluşturulur (Faz 2 admin girişinde zorunlu şifre değişimi).
 
-**Teşkilat parent hesabı** admin hesabından ayrıdır. Sağ üstteki “Yönetici girişi” `/teskilat-alani/giris` ekranını açar; `/yonetim` değildir. `TESKILAT_PARENT_PASSWORD` süreç ortamında doluysa ve parent hesap yoksa bir kez `Manisa Yunusemre Merkez Teşkilatı` (rütbe: parent) oluşturulur. Değişken yoksa bootstrap atlanır, giriş sayfası açık kalır. Şifre repoya, appsettings’e veya migration’a yazılmaz. Docker’da değişkeni `docker/.env` içine koyun; `docker-compose.yml` `environment` bloğuna boş `${TESKILAT_PARENT_PASSWORD:-}` eklemeyin.
+**Teşkilat parent hesabı** admin hesabından ayrıdır. Sağ üstteki “Yönetici girişi” `/teskilat-alani/giris` ekranını açar; `/yonetim` değildir. `TESKILAT_PARENT_PASSWORD` süreç ortamında doluysa ve parent hesap yoksa bir kez `Manisa Yunusemre Merkez Teşkilatı` (rütbe: parent) oluşturulur. Değişken yoksa parent hesap açılmaz, giriş sayfası durur. Şifre repoya, appsettings’e veya migration’a yazılmaz. Docker’da değişkeni `docker/.env` içine koyun; `docker-compose.yml` `environment` bloğuna boş `${TESKILAT_PARENT_PASSWORD:-}` eklemeyin.
+
+Haritadaki ilçelerden Yunusemre dışındakiler child hesap olarak, kapalı ve şifresiz durur. Parent bu hesapları `/teskilat-alani/hesaplar` ekranından açar ve kapatır. Açarken yazdığı şifre yalnız hash olarak saklanır. Child oturumu bu ekranı görmez.
 
 Docker örneği (`docker/.env`):
 

@@ -1,0 +1,61 @@
+@model TeskilatAccountsPageModel
+@{
+    ViewData["Title"] = "Hesaplar";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hesaplar</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" />
+</head>
+<body class="bg-light">
+<div class="container py-5" style="max-width:760px;">
+    <h1 class="h3 mb-3">Hesaplar</h1>
+    <p class="mb-4"><a href="/teskilat-alani">Teşkilat alanı</a></p>
+    <table class="table align-middle">
+        <thead>
+        <tr>
+            <th>Teşkilat</th>
+            <th>Rütbe</th>
+            <th>Durum</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var account in Model.Accounts)
+        {
+            <tr>
+                <td>@account.Name</td>
+                <td>@account.Rank</td>
+                <td>@(account.IsOpen ? "Açık" : "Kapalı")</td>
+                <td>
+                    @if (account.CanToggle && !account.IsOpen)
+                    {
+                        <form method="post" asp-action="Open" asp-route-id="@account.Id" class="d-flex gap-2">
+                            <label class="visually-hidden" for="sifre-@account.Id">Şifre</label>
+                            <input id="sifre-@account.Id" class="form-control" type="password" name="password" autocomplete="new-password" maxlength="200" placeholder="Şifre" />
+                            <button type="submit" class="btn btn-primary text-nowrap">Hesabı aç</button>
+                        </form>
+                        @if (Model.ErrorAccountId == account.Id && !string.IsNullOrEmpty(Model.Error))
+                        {
+                            <div class="text-danger small mt-1">@Model.Error</div>
+                        }
+                    }
+                    else if (account.CanToggle && account.IsOpen)
+                    {
+                        <form method="post" asp-action="Close" asp-route-id="@account.Id">
+                            <button type="submit" class="btn btn-outline-secondary">Hesabı kapat</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

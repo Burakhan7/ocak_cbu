@@ -10,7 +10,7 @@ public class TeskilatAccountConfiguration : IEntityTypeConfiguration<TeskilatAcc
     {
         builder.ToTable("TeskilatAccounts", table => table.HasCheckConstraint(
             "CK_TeskilatAccounts_Rank",
-            "[Rank] IN (N'Parent')"));
+            "[Rank] IN (N'Parent', N'Child')"));
         builder.ConfigureAuditFields();
 
         builder.Property(e => e.Name).HasMaxLength(200).IsRequired();
@@ -25,5 +25,14 @@ public class TeskilatAccountConfiguration : IEntityTypeConfiguration<TeskilatAcc
         builder.HasIndex(e => e.NormalizedName)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        builder.HasIndex(e => e.DistrictId)
+            .IsUnique()
+            .HasFilter("[DistrictId] IS NOT NULL AND [IsDeleted] = 0");
+
+        builder.HasOne<District>()
+            .WithMany()
+            .HasForeignKey(e => e.DistrictId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

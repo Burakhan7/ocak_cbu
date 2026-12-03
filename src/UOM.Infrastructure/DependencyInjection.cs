@@ -98,6 +98,7 @@ public static class DependencyInjection
 
         services.AddScoped<IPasswordHasher<TeskilatAccount>, PasswordHasher<TeskilatAccount>>();
         services.AddScoped<TeskilatSignInService>();
+        services.AddScoped<TeskilatAccountService>();
         services.AddScoped<TeskilatParentBootstrap>();
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddScoped<DatabaseSeeder>();
