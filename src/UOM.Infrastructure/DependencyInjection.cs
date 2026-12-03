@@ -1,9 +1,11 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using UOM.Application.Abstractions;
+using UOM.Domain.Entities;
 using UOM.Application.Features.Public;
 using UOM.Infrastructure.Caching;
 using UOM.Infrastructure.Features.Admin;
@@ -94,6 +96,9 @@ public static class DependencyInjection
 
         services.AddDataProtection();
 
+        services.AddScoped<IPasswordHasher<TeskilatAccount>, PasswordHasher<TeskilatAccount>>();
+        services.AddScoped<TeskilatSignInService>();
+        services.AddScoped<TeskilatParentBootstrap>();
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<NewsPostAdminService>();

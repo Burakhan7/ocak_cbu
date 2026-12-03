@@ -6,7 +6,7 @@ public static class ReservedPublicSlugs
     {
         "cbu", "duyurular", "haberler", "etkinlikler", "genel-merkez", "teskilat",
         "galeri", "videolar", "iletisim", "ara", "sitemap.xml", "robots.txt", "feed.xml",
-        "health", "yonetim", "onizleme", "bulunamadi", "hata",
+        "health", "yonetim", "onizleme", "bulunamadi", "hata", "teskilat-alani",
         "home", "contact", "news", "event",
     };
 

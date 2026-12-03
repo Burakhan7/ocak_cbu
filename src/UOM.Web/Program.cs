@@ -58,6 +58,7 @@ try
     {
         builder.Services.AddUomAdminIdentity();
         builder.Services.ConfigureUomAdminCookies(builder.Environment);
+        builder.Services.AddTeskilatAuthentication(builder.Environment);
     }
 
     builder.Services.AddUomAuthorizationPolicies();
