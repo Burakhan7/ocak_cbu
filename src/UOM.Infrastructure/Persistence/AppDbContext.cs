@@ -43,6 +43,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TeskilatCommunicationSetting> TeskilatCommunicationSettings => Set<TeskilatCommunicationSetting>();
     public DbSet<TeskilatThread> TeskilatThreads => Set<TeskilatThread>();
     public DbSet<TeskilatMessage> TeskilatMessages => Set<TeskilatMessage>();
+    public DbSet<TeskilatTask> TeskilatTasks => Set<TeskilatTask>();
     public DbSet<BoardMember> BoardMembers => Set<BoardMember>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
     public DbSet<FooterContent> FooterContents => Set<FooterContent>();

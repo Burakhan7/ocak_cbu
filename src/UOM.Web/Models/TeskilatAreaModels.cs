@@ -107,3 +107,41 @@ public sealed class TeskilatMessageLineModel
 
     public string Body { get; set; } = string.Empty;
 }
+
+public sealed class TeskilatTasksPageModel
+{
+    public bool CanAssign { get; set; }
+
+    public string? Error { get; set; }
+
+    public IReadOnlyList<TeskilatTaskChildModel> Children { get; set; } = [];
+
+    public IReadOnlyList<TeskilatTaskListItemModel> Tasks { get; set; } = [];
+}
+
+public sealed class TeskilatTaskChildModel
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class TeskilatTaskListItemModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string AssigneeName { get; set; } = string.Empty;
+}
+
+public sealed class TeskilatTaskPageModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Body { get; set; } = string.Empty;
+
+    public string AssigneeName { get; set; } = string.Empty;
+}

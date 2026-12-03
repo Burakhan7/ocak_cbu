@@ -75,6 +75,8 @@ Haritadaki ilçelerden Yunusemre dışındakiler child hesap olarak, kapalı ve 
 
 Yazışma `/teskilat-alani/yazismalar` altındadır. Child yalnız gönderebildiği teşkilata yazar ve yalnız kendi yazışmasını görür. Parent her teşkilata yazar ve bütün yazışmaları okur.
 
+Görev `/teskilat-alani/gorevler` altındadır. Parent bir ilçe teşkilatına başlık ve metinle görev verir ve hepsini görür. Child yalnız kendisine verilen görevi görür.
+
 Docker örneği (`docker/.env`):
 
 ```env

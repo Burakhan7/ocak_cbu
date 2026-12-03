@@ -16,6 +16,7 @@ public sealed class TeskilatAreaController(
     TeskilatAccountService accounts,
     TeskilatPermissionService permissions,
     TeskilatMessageService messages,
+    TeskilatTaskService tasks,
     ILogger<TeskilatAreaController> logger) : Controller
 {
     [AllowAnonymous]
@@ -308,6 +309,69 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("gorevler")]
+    public async Task<IActionResult> Tasks(CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        return View(await TaskListAsync(account, cancellationToken));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("gorevler")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Assign(int assigneeId, string? title, string? body, CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
+        if (result.Forbidden)
+        {
+            return RedirectToAction(nameof(Tasks));
+        }
+
+        if (!result.Succeeded)
+        {
+            var page = await TaskListAsync(account, cancellationToken);
+            page.Error = result.Error;
+            return View(nameof(Tasks), page);
+        }
+
+        logger.LogInformation("Teşkilat görevi: {AssignerId} -> {AssigneeId}, görev {TaskId}", account.Id, assigneeId, result.TaskId);
+        return RedirectToAction(nameof(TaskDetail), new { id = result.TaskId });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("gorevler/{id:int}")]
+    public async Task<IActionResult> TaskDetail(int id, CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var task = await tasks.OpenAsync(account, id, cancellationToken);
+        if (task is null)
+        {
+            return RedirectToAction(nameof(Tasks));
+        }
+
+        return View(new TeskilatTaskPageModel
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Body = task.Body,
+            AssigneeName = task.AssigneeName,
+        });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("cikis")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
@@ -380,6 +444,29 @@ public sealed class TeskilatAreaController(
                 Body = message.Body,
             }).ToList(),
         };
+
+    private async Task<TeskilatTasksPageModel> TaskListAsync(TeskilatAccount account, CancellationToken cancellationToken)
+    {
+        var items = await tasks.ListAsync(account, cancellationToken);
+        var children = account.Rank == TeskilatRank.Parent
+            ? await tasks.ChildrenAsync(cancellationToken)
+            : [];
+        return new TeskilatTasksPageModel
+        {
+            CanAssign = account.Rank == TeskilatRank.Parent,
+            Children = children.Select(child => new TeskilatTaskChildModel
+            {
+                Id = child.Id,
+                Name = child.Name,
+            }).ToList(),
+            Tasks = items.Select(task => new TeskilatTaskListItemModel
+            {
+                Id = task.Id,
+                Title = task.Title,
+                AssigneeName = task.AssigneeName,
+            }).ToList(),
+        };
+    }
 
     private async Task<TeskilatAccount?> SignedInAsync(CancellationToken cancellationToken)
     {

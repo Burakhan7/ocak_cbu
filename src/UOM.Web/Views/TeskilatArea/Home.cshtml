@@ -17,7 +17,10 @@
     <h1 class="h3 mb-4">Teşkilat alanı</h1>
     <p class="mb-1">Giriş yapan: <strong>@Model.Name</strong></p>
     <p class="mb-4">Rütbe: <strong>@Model.Rank</strong></p>
-    <p class="mb-4"><a href="/teskilat-alani/yazismalar">Yazışmalar</a></p>
+    <p class="mb-4">
+        <a href="/teskilat-alani/yazismalar">Yazışmalar</a>
+        <a class="ms-3" href="/teskilat-alani/gorevler">Görevler</a>
+    </p>
     @if (Model.CanManageAccounts)
     {
         <p class="mb-4">

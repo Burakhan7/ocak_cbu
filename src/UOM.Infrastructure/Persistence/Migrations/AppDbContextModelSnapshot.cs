@@ -2198,6 +2198,59 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssigneeAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssigneeAccountId");
+
+                    b.ToTable("TeskilatTasks", (string)null);
+                });
+
             modelBuilder.Entity("UOM.Domain.Entities.TeskilatThread", b =>
                 {
                     b.Property<int>("Id")
@@ -2745,6 +2798,15 @@ namespace UOM.Infrastructure.Persistence.Migrations
                     b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
                         .WithMany()
                         .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UOM.Domain.Entities.TeskilatTask", b =>
+                {
+                    b.HasOne("UOM.Domain.Entities.TeskilatAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
