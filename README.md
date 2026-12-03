@@ -77,6 +77,8 @@ Yazışma `/teskilat-alani/yazismalar` altındadır. Child yalnız gönderebildi
 
 Görev `/teskilat-alani/gorevler` altındadır. Parent bir ilçe teşkilatına başlık ve metinle görev verir ve hepsini görür. Child yalnız kendisine verilen görevi görür.
 
+Parent aynı işleri tek ekranda `/teskilat-alani/merkez` altından yapar: ilçe hesabını açıp kapatır, izin satırını ve ilçeler arası anahtarı değiştirir, yazışmayı okuyup yazar, görev verir. Yeni yetki yoktur. Child bu ekranı açamaz.
+
 Docker örneği (`docker/.env`):
 
 ```env

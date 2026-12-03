@@ -6,7 +6,7 @@ using UOM.Infrastructure.Persistence;
 
 namespace UOM.Infrastructure.Identity;
 
-public sealed record TeskilatTaskListItem(int Id, string Title, string AssigneeName);
+public sealed record TeskilatTaskListItem(int Id, string Title, string Body, string AssigneeName);
 
 public sealed record TeskilatTaskView(int Id, string Title, string Body, string AssigneeName);
 
@@ -56,6 +56,7 @@ public sealed class TeskilatTaskService(AppDbContext db)
             .Select(task => new TeskilatTaskListItem(
                 task.Id,
                 task.Title,
+                task.Body,
                 names.GetValueOrDefault(task.AssigneeAccountId, string.Empty)))
             .ToList();
     }
