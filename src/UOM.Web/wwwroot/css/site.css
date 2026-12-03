@@ -31,8 +31,15 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .site-header .navbar-brand,
-.site-header .ocağa-ugra-btn {
+.site-header .ocağa-ugra-btn,
+.site-header .site-header-tools,
+.site-header .yonetici-girisi {
   flex-shrink: 0;
+}
+
+.site-header .yonetici-girisi {
+  white-space: nowrap;
+  text-decoration: none;
 }
 
 .site-header .public-nav {

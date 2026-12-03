@@ -19,19 +19,22 @@ public sealed class DatabaseSeeder
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IClock _clock;
     private readonly ILogger<DatabaseSeeder> _logger;
+    private readonly TeskilatParentBootstrap _teskilatParentBootstrap;
 
     public DatabaseSeeder(
         AppDbContext db,
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
         IClock clock,
-        ILogger<DatabaseSeeder> logger)
+        ILogger<DatabaseSeeder> logger,
+        TeskilatParentBootstrap teskilatParentBootstrap)
     {
         _db = db;
         _userManager = userManager;
         _roleManager = roleManager;
         _clock = clock;
         _logger = logger;
+        _teskilatParentBootstrap = teskilatParentBootstrap;
     }
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
@@ -54,6 +57,7 @@ public sealed class DatabaseSeeder
         await SeedStaticPagesAsync(cancellationToken);
         await SeedGuideArticleDraftsAsync(cancellationToken);
         await SeedSiteSettingsAsync(cancellationToken);
+        await _teskilatParentBootstrap.EnsureAsync(cancellationToken);
     }
 
     private async Task SeedRolesAsync(CancellationToken cancellationToken)

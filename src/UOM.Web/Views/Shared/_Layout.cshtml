@@ -49,11 +49,14 @@
                     <a href="/ara" aria-current="@NavHere("Search")">Ara</a>
                 }
             </nav>
-            @if (ViewBag.SearchEnabled is not false)
-            {
-                <a class="btn btn-link btn-sm d-md-none" href="/ara">Ara</a>
-            }
-            <a class="btn btn-primary btn-sm ocağa-ugra-btn" asp-controller="Contact" asp-action="Index" asp-fragment="harita">Ocağa Uğra</a>
+            <div class="d-flex align-items-center gap-2 ms-2 site-header-tools">
+                @if (ViewBag.SearchEnabled is not false)
+                {
+                    <a class="btn btn-link btn-sm d-md-none" href="/ara">Ara</a>
+                }
+                <a class="btn btn-primary btn-sm ocağa-ugra-btn" asp-controller="Contact" asp-action="Index" asp-fragment="harita">Ocağa Uğra</a>
+                <a class="btn btn-link btn-sm yonetici-girisi" asp-controller="TeskilatArea" asp-action="Login">Yönetici girişi</a>
+            </div>
         </div>
     </header>
 

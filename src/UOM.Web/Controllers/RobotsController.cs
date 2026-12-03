@@ -18,6 +18,7 @@ public sealed class RobotsController(IConfiguration configuration) : Controller
             User-agent: *
             Disallow: /yonetim
             Disallow: /onizleme
+            Disallow: /teskilat-alani
 
             Sitemap: {sitemap}
 

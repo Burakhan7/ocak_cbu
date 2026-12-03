@@ -50,6 +50,8 @@ services:
       # Maps key is only env_file (.env → GOOGLE_MAPS_API_KEY). Do not redeclare
       # it here: an empty interpolation overrides env_file and the page shows
       # the missing-key notice. The app reads that process variable at runtime.
+      # TESKILAT_PARENT_PASSWORD is the same: env_file only. An empty ${VAR:-}
+      # override would wipe docker/.env. The app reads the process environment.
     ports:
       - "8080:8080"
     volumes:
