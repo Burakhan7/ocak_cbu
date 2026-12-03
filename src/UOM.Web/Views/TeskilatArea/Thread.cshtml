@@ -1,0 +1,42 @@
+@model TeskilatThreadPageModel
+@{
+    ViewData["Title"] = "Yazışma";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yazışma</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" />
+</head>
+<body class="bg-light">
+<div class="container py-5" style="max-width:760px;">
+    <h1 class="h3 mb-3">@Model.Title</h1>
+    <p class="mb-4"><a href="/teskilat-alani/yazismalar">Yazışmalar</a></p>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="text-danger">@Model.Error</p>
+    }
+    <div class="mb-4">
+        @foreach (var message in Model.Messages)
+        {
+            <article class="card card-body mb-2">
+                <strong>@message.SenderName</strong>
+                <p class="mb-0">@message.Body</p>
+            </article>
+        }
+    </div>
+    @if (Model.CanReply)
+    {
+        <form method="post" asp-action="Reply" asp-route-id="@Model.Id">
+            <label class="form-label" for="body">İleti</label>
+            <textarea class="form-control mb-3" id="body" name="body" rows="3" maxlength="2000"></textarea>
+            <button type="submit" class="btn btn-primary">Gönder</button>
+        </form>
+    }
+</div>
+</body>
+</html>

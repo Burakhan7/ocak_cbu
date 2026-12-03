@@ -1,0 +1,228 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using UOM.Domain.Entities;
+using UOM.Domain.Enums;
+using UOM.Infrastructure.Persistence;
+
+namespace UOM.Infrastructure.Identity;
+
+public sealed record TeskilatThreadListItem(int Id, string Title, string LastBody);
+
+public sealed record TeskilatMessageLine(string SenderName, string Body);
+
+public sealed record TeskilatThreadView(
+    int Id,
+    string Title,
+    bool CanReply,
+    IReadOnlyList<TeskilatMessageLine> Messages);
+
+public sealed record TeskilatRecipientOption(int Id, string Name);
+
+public sealed record TeskilatMessageCommandResult(bool Succeeded, bool Hidden, int? ThreadId, string? Error)
+{
+    public static TeskilatMessageCommandResult Ok(int threadId) => new(true, false, threadId, null);
+
+    public static TeskilatMessageCommandResult Fail(string error) => new(false, false, null, error);
+
+    public static TeskilatMessageCommandResult NotVisible() => new(false, true, null, null);
+}
+
+public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy policy)
+{
+    public const int MaxBodyLength = 2000;
+
+    public async Task<IReadOnlyList<TeskilatRecipientOption>> RecipientsAsync(
+        TeskilatAccount sender,
+        CancellationToken cancellationToken = default)
+    {
+        var accounts = await db.TeskilatAccounts.AsNoTracking()
+            .Where(account => account.Id != sender.Id)
+            .Select(account => new { account.Id, account.Name })
+            .ToListAsync(cancellationToken);
+        var allowed = new List<TeskilatRecipientOption>();
+        foreach (var account in accounts)
+        {
+            if (await policy.CanSendAsync(sender.Id, account.Id, cancellationToken))
+            {
+                allowed.Add(new TeskilatRecipientOption(account.Id, account.Name));
+            }
+        }
+
+        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        return allowed.OrderBy(account => account.Name, compare).ToList();
+    }
+
+    public async Task<IReadOnlyList<TeskilatThreadListItem>> ListAsync(
+        TeskilatAccount viewer,
+        CancellationToken cancellationToken = default)
+    {
+        var threads = await VisibleThreads(viewer).ToListAsync(cancellationToken);
+        if (threads.Count == 0)
+        {
+            return [];
+        }
+
+        var names = await NamesAsync(cancellationToken);
+        var ids = threads.Select(thread => thread.Id).ToHashSet();
+        var messages = await db.TeskilatMessages.AsNoTracking()
+            .Where(message => ids.Contains(message.ThreadId))
+            .OrderByDescending(message => message.CreatedAtUtc)
+            .ThenByDescending(message => message.Id)
+            .ToListAsync(cancellationToken);
+        var latest = new Dictionary<int, string>();
+        var order = new Dictionary<int, DateTime>();
+        foreach (var message in messages)
+        {
+            if (latest.ContainsKey(message.ThreadId))
+            {
+                continue;
+            }
+
+            latest[message.ThreadId] = message.Body;
+            order[message.ThreadId] = message.CreatedAtUtc;
+        }
+
+        return threads
+            .OrderByDescending(thread => order.GetValueOrDefault(thread.Id))
+            .ThenByDescending(thread => thread.Id)
+            .Select(thread => new TeskilatThreadListItem(
+                thread.Id,
+                Title(thread, names, viewer),
+                latest.GetValueOrDefault(thread.Id, string.Empty)))
+            .ToList();
+    }
+
+    public async Task<TeskilatThreadView?> OpenAsync(
+        TeskilatAccount viewer,
+        int threadId,
+        CancellationToken cancellationToken = default)
+    {
+        var thread = await VisibleThreads(viewer).FirstOrDefaultAsync(item => item.Id == threadId, cancellationToken);
+        if (thread is null)
+        {
+            return null;
+        }
+
+        var names = await NamesAsync(cancellationToken);
+        var messages = await db.TeskilatMessages.AsNoTracking()
+            .Where(message => message.ThreadId == thread.Id)
+            .OrderBy(message => message.CreatedAtUtc)
+            .ThenBy(message => message.Id)
+            .ToListAsync(cancellationToken);
+        return new TeskilatThreadView(
+            thread.Id,
+            Title(thread, names, viewer),
+            CanParticipate(viewer, thread),
+            messages.Select(message => new TeskilatMessageLine(
+                names.GetValueOrDefault(message.SenderAccountId, string.Empty),
+                message.Body)).ToList());
+    }
+
+    public Task<TeskilatMessageCommandResult> SendAsync(
+        TeskilatAccount sender,
+        int recipientId,
+        string? body,
+        CancellationToken cancellationToken = default) =>
+        SendCoreAsync(sender, recipientId, body, cancellationToken);
+
+    public async Task<TeskilatMessageCommandResult> ReplyAsync(
+        TeskilatAccount sender,
+        int threadId,
+        string? body,
+        CancellationToken cancellationToken = default)
+    {
+        var thread = await db.TeskilatThreads.FirstOrDefaultAsync(item => item.Id == threadId, cancellationToken);
+        if (thread is null || !CanParticipate(sender, thread))
+        {
+            return TeskilatMessageCommandResult.NotVisible();
+        }
+
+        var recipientId = sender.Id == thread.LowAccountId ? thread.HighAccountId : thread.LowAccountId;
+        return await SendCoreAsync(sender, recipientId, body, cancellationToken);
+    }
+
+    private async Task<TeskilatMessageCommandResult> SendCoreAsync(
+        TeskilatAccount sender,
+        int recipientId,
+        string? body,
+        CancellationToken cancellationToken)
+    {
+        var text = body?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return TeskilatMessageCommandResult.Fail("İleti boş olamaz.");
+        }
+
+        if (text.Length > MaxBodyLength)
+        {
+            return TeskilatMessageCommandResult.Fail("İleti en fazla 2000 karakter olabilir.");
+        }
+
+        if (!await policy.CanSendAsync(sender.Id, recipientId, cancellationToken))
+        {
+            return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
+        }
+
+        var low = Math.Min(sender.Id, recipientId);
+        var high = Math.Max(sender.Id, recipientId);
+        var thread = await db.TeskilatThreads
+            .FirstOrDefaultAsync(item => item.LowAccountId == low && item.HighAccountId == high, cancellationToken);
+        if (thread is null)
+        {
+            thread = new TeskilatThread
+            {
+                LowAccountId = low,
+                HighAccountId = high,
+            };
+            db.TeskilatThreads.Add(thread);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        db.TeskilatMessages.Add(new TeskilatMessage
+        {
+            ThreadId = thread.Id,
+            SenderAccountId = sender.Id,
+            Body = text,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return TeskilatMessageCommandResult.Ok(thread.Id);
+    }
+
+    private IQueryable<TeskilatThread> VisibleThreads(TeskilatAccount viewer)
+    {
+        var query = db.TeskilatThreads.AsNoTracking();
+        if (viewer.Rank == TeskilatRank.Parent)
+        {
+            return query;
+        }
+
+        return query.Where(thread => thread.LowAccountId == viewer.Id || thread.HighAccountId == viewer.Id);
+    }
+
+    private static bool CanParticipate(TeskilatAccount account, TeskilatThread thread) =>
+        account.Id == thread.LowAccountId || account.Id == thread.HighAccountId;
+
+    private async Task<Dictionary<int, string>> NamesAsync(CancellationToken cancellationToken) =>
+        await db.TeskilatAccounts.AsNoTracking()
+            .ToDictionaryAsync(account => account.Id, account => account.Name, cancellationToken);
+
+    private static string Title(TeskilatThread thread, IReadOnlyDictionary<int, string> names, TeskilatAccount viewer)
+    {
+        names.TryGetValue(thread.LowAccountId, out var lowName);
+        names.TryGetValue(thread.HighAccountId, out var highName);
+        if (viewer.Id == thread.LowAccountId)
+        {
+            return highName ?? string.Empty;
+        }
+
+        if (viewer.Id == thread.HighAccountId)
+        {
+            return lowName ?? string.Empty;
+        }
+
+        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        return compare.Compare(lowName, highName) <= 0
+            ? $"{lowName} — {highName}"
+            : $"{highName} — {lowName}";
+    }
+}

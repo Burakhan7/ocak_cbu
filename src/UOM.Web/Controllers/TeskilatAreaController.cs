@@ -15,6 +15,7 @@ public sealed class TeskilatAreaController(
     TeskilatSignInService signIn,
     TeskilatAccountService accounts,
     TeskilatPermissionService permissions,
+    TeskilatMessageService messages,
     ILogger<TeskilatAreaController> logger) : Controller
 {
     [AllowAnonymous]
@@ -222,6 +223,91 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("yazismalar")]
+    public async Task<IActionResult> Messages(CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        return View(await MessageListAsync(account, cancellationToken));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("yazismalar")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Send(int recipientId, string? body, CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var result = await messages.SendAsync(account, recipientId, body, cancellationToken);
+        if (!result.Succeeded)
+        {
+            var page = await MessageListAsync(account, cancellationToken);
+            page.Error = result.Error;
+            return View(nameof(Messages), page);
+        }
+
+        logger.LogInformation("Teşkilat iletisi: {SenderId} -> {RecipientId}, yazışma {ThreadId}", account.Id, recipientId, result.ThreadId);
+        return RedirectToAction(nameof(Thread), new { id = result.ThreadId });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("yazismalar/{id:int}")]
+    public async Task<IActionResult> Thread(int id, CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var thread = await messages.OpenAsync(account, id, cancellationToken);
+        if (thread is null)
+        {
+            return RedirectToAction(nameof(Messages));
+        }
+
+        return View(ThreadPage(thread));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("yazismalar/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reply(int id, string? body, CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var result = await messages.ReplyAsync(account, id, body, cancellationToken);
+        if (result.Hidden)
+        {
+            return RedirectToAction(nameof(Messages));
+        }
+
+        if (!result.Succeeded)
+        {
+            var thread = await messages.OpenAsync(account, id, cancellationToken);
+            if (thread is null)
+            {
+                return RedirectToAction(nameof(Messages));
+            }
+
+            var page = ThreadPage(thread);
+            page.Error = result.Error;
+            return View(nameof(Thread), page);
+        }
+
+        logger.LogInformation("Teşkilat yanıtı: {SenderId}, yazışma {ThreadId}", account.Id, id);
+        return RedirectToAction(nameof(Thread), new { id });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("cikis")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
@@ -260,6 +346,50 @@ public sealed class TeskilatAreaController(
                 IsOpen = pair.IsOpen,
             }).ToList(),
         };
+    }
+
+    private async Task<TeskilatMessagesPageModel> MessageListAsync(TeskilatAccount account, CancellationToken cancellationToken)
+    {
+        var recipients = await messages.RecipientsAsync(account, cancellationToken);
+        var threads = await messages.ListAsync(account, cancellationToken);
+        return new TeskilatMessagesPageModel
+        {
+            Recipients = recipients.Select(recipient => new TeskilatRecipientOptionModel
+            {
+                Id = recipient.Id,
+                Name = recipient.Name,
+            }).ToList(),
+            Threads = threads.Select(thread => new TeskilatThreadListItemModel
+            {
+                Id = thread.Id,
+                Title = thread.Title,
+                LastBody = thread.LastBody,
+            }).ToList(),
+        };
+    }
+
+    private static TeskilatThreadPageModel ThreadPage(TeskilatThreadView thread) =>
+        new()
+        {
+            Id = thread.Id,
+            Title = thread.Title,
+            CanReply = thread.CanReply,
+            Messages = thread.Messages.Select(message => new TeskilatMessageLineModel
+            {
+                SenderName = message.SenderName,
+                Body = message.Body,
+            }).ToList(),
+        };
+
+    private async Task<TeskilatAccount?> SignedInAsync(CancellationToken cancellationToken)
+    {
+        var account = await CurrentAccountAsync(cancellationToken);
+        if (account is null)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+        }
+
+        return account;
     }
 
     private async Task<IActionResult?> ParentOnlyAsync(CancellationToken cancellationToken)

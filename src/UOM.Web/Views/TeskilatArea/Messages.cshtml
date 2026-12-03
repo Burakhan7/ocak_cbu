@@ -1,0 +1,60 @@
+@model TeskilatMessagesPageModel
+@{
+    ViewData["Title"] = "Yazışmalar";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yazışmalar</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" />
+</head>
+<body class="bg-light">
+<div class="container py-5" style="max-width:760px;">
+    <h1 class="h3 mb-3">Yazışmalar</h1>
+    <p class="mb-4"><a href="/teskilat-alani">Teşkilat alanı</a></p>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="text-danger">@Model.Error</p>
+    }
+    @if (Model.Recipients.Count > 0)
+    {
+        <form method="post" asp-action="Send" class="card card-body mb-4">
+            <div class="mb-3">
+                <label class="form-label" for="recipientId">Kime</label>
+                <select class="form-select" id="recipientId" name="recipientId">
+                    @foreach (var recipient in Model.Recipients)
+                    {
+                        <option value="@recipient.Id">@recipient.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="body">İleti</label>
+                <textarea class="form-control" id="body" name="body" rows="3" maxlength="2000"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Gönder</button>
+        </form>
+    }
+    @if (Model.Threads.Count == 0)
+    {
+        <p class="text-muted">Yazışma yok.</p>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var thread in Model.Threads)
+            {
+                <li class="list-group-item">
+                    <a href="/teskilat-alani/yazismalar/@thread.Id">@thread.Title</a>
+                    <div>@thread.LastBody</div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+</body>
+</html>
