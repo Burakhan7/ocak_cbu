@@ -460,6 +460,27 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("merkez/hesaplar/{id:int}/sifre")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditOnScreen(int id, string? password, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var result = await accounts.SetChildPasswordAsync(id, password ?? string.Empty, cancellationToken);
+        if (!result.Succeeded)
+        {
+            RememberBoardError(result.Error);
+            return RedirectToAction(nameof(ParentScreen));
+        }
+
+        logger.LogInformation("Teşkilat child şifresi merkezden yazıldı: {AccountId}", id);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("merkez/hesaplar/{id:int}/kapat")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CloseOnScreen(int id, CancellationToken cancellationToken)
@@ -684,6 +705,7 @@ public sealed class TeskilatAreaController(
             Name = district.Name,
             Slug = district.Slug,
             Monogram = TeskilatMonogram.From(district.Name),
+            AccountId = district.AccountId,
             Cables = district.Cables.Select(cable => new TeskilatBoardCableModel
             {
                 Title = cable.Title,

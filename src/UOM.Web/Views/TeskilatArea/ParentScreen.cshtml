@@ -78,9 +78,39 @@
         <div class="teskilat-board__grid">
             @foreach (var district in Model.Districts)
             {
-                <article class="teskilat-board__district" id="ilce-@district.Slug">
+                <article class="teskilat-board__district" id="ilce-@district.Slug" tabindex="0">
                     <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                     <h3>@district.Name</h3>
+                    @if (district.AccountId is int accountId)
+                    {
+                        <details class="teskilat-board__menu">
+                            <summary>İşlemler</summary>
+                            <div class="teskilat-board__menu-panel">
+                                <form method="post" action="/teskilat-alani/merkez/gorevler">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="assigneeId" value="@accountId" />
+                                    <label class="teskilat-board__field">Başlık
+                                        <input name="title" maxlength="200" autocomplete="off" />
+                                    </label>
+                                    <label class="teskilat-board__field">Metin
+                                        <textarea name="body" maxlength="2000" rows="1"></textarea>
+                                    </label>
+                                    <button type="submit">Yeni görev ver</button>
+                                </form>
+                                <form method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/sifre">
+                                    @Html.AntiForgeryToken()
+                                    <label class="teskilat-board__field">Şifre
+                                        <input type="password" name="password" maxlength="200" autocomplete="new-password" />
+                                    </label>
+                                    <button type="submit">İlçeyi Düzenle</button>
+                                </form>
+                                <form method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="teskilat-board__menu-close">İlçeyi Sil</button>
+                                </form>
+                            </div>
+                        </details>
+                    }
                 </article>
             }
         </div>

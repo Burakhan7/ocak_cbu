@@ -34,14 +34,9 @@ public sealed class TeskilatAccountService(AppDbContext db, IPasswordHasher<Tesk
         string password,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(password) || password.Length < MinimumPasswordLength)
+        if (InvalidPassword(password) is { } invalid)
         {
-            return new TeskilatAccountCommandResult(false, "Şifre en az 8 karakter olmalıdır.");
-        }
-
-        if (password.Length > 200)
-        {
-            return new TeskilatAccountCommandResult(false, "Şifre en fazla 200 karakter olabilir.");
+            return invalid;
         }
 
         var account = await db.TeskilatAccounts
@@ -54,6 +49,29 @@ public sealed class TeskilatAccountService(AppDbContext db, IPasswordHasher<Tesk
         if (account.IsActive)
         {
             return new TeskilatAccountCommandResult(false, "Bu hesap zaten açık.");
+        }
+
+        account.PasswordHash = passwordHasher.HashPassword(account, password);
+        account.IsActive = true;
+        await db.SaveChangesAsync(cancellationToken);
+        return new TeskilatAccountCommandResult(true, null);
+    }
+
+    public async Task<TeskilatAccountCommandResult> SetChildPasswordAsync(
+        int id,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        if (InvalidPassword(password) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var account = await db.TeskilatAccounts
+            .FirstOrDefaultAsync(candidate => candidate.Id == id && candidate.Rank == TeskilatRank.Child, cancellationToken);
+        if (account is null)
+        {
+            return new TeskilatAccountCommandResult(false, "Hesap bulunamadı.");
         }
 
         account.PasswordHash = passwordHasher.HashPassword(account, password);
@@ -75,5 +93,20 @@ public sealed class TeskilatAccountService(AppDbContext db, IPasswordHasher<Tesk
         account.PasswordHash = string.Empty;
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    private static TeskilatAccountCommandResult? InvalidPassword(string password)
+    {
+        if (string.IsNullOrWhiteSpace(password) || password.Length < MinimumPasswordLength)
+        {
+            return new TeskilatAccountCommandResult(false, "Şifre en az 8 karakter olmalıdır.");
+        }
+
+        if (password.Length > 200)
+        {
+            return new TeskilatAccountCommandResult(false, "Şifre en fazla 200 karakter olabilir.");
+        }
+
+        return null;
     }
 }
