@@ -348,6 +348,45 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("gorevler/{id:int}/ilerleme")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetProgress(int id, string? progress, CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        if (!TryParseProgress(progress, out var value))
+        {
+            if (account.Rank != TeskilatRank.Parent)
+            {
+                return RedirectToAction(nameof(Tasks));
+            }
+
+            var invalid = await TaskListAsync(account, cancellationToken);
+            invalid.Error = "İlerleme Verildi, Sürüyor veya Bitti olabilir.";
+            return View(nameof(Tasks), invalid);
+        }
+
+        var result = await tasks.SetProgressAsync(account, id, value, cancellationToken);
+        if (result.Forbidden)
+        {
+            return RedirectToAction(nameof(Tasks));
+        }
+
+        if (!result.Succeeded)
+        {
+            var page = await TaskListAsync(account, cancellationToken);
+            page.Error = result.Error;
+            return View(nameof(Tasks), page);
+        }
+
+        logger.LogInformation("Teşkilat görev ilerlemesi: {AccountId} görev {TaskId} {Progress}", account.Id, id, value);
+        return RedirectToAction(nameof(Tasks));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpGet("gorevler/{id:int}")]
     public async Task<IActionResult> TaskDetail(int id, CancellationToken cancellationToken)
     {
@@ -368,6 +407,7 @@ public sealed class TeskilatAreaController(
             Title = task.Title,
             Body = task.Body,
             AssigneeName = task.AssigneeName,
+            Progress = task.Progress,
         });
     }
 
@@ -618,12 +658,37 @@ public sealed class TeskilatAreaController(
             }).ToList(),
         };
 
+    private static bool TryParseProgress(string? value, out TeskilatTaskProgress progress)
+    {
+        switch (value?.Trim())
+        {
+            case "Verildi":
+                progress = TeskilatTaskProgress.Verildi;
+                return true;
+            case "Suruyor":
+            case "Sürüyor":
+                progress = TeskilatTaskProgress.Suruyor;
+                return true;
+            case "Bitti":
+                progress = TeskilatTaskProgress.Bitti;
+                return true;
+            default:
+                progress = TeskilatTaskProgress.Verildi;
+                return false;
+        }
+    }
+
     private static List<TeskilatBoardDistrictModel> MapDistricts(IReadOnlyList<TeskilatBoardDistrict> districts) =>
         districts.Select(district => new TeskilatBoardDistrictModel
         {
             Name = district.Name,
             Slug = district.Slug,
             Monogram = TeskilatMonogram.From(district.Name),
+            Cables = district.Cables.Select(cable => new TeskilatBoardCableModel
+            {
+                Title = cable.Title,
+                Progress = cable.Progress,
+            }).ToList(),
         }).ToList();
 
     private void RememberBoardError(string? error)
@@ -654,6 +719,7 @@ public sealed class TeskilatAreaController(
                 Title = task.Title,
                 Body = task.Body,
                 AssigneeName = task.AssigneeName,
+                Progress = task.Progress,
             }).ToList(),
         };
     }

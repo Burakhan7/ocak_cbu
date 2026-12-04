@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using UOM.Domain.Enums;
 
 namespace UOM.Web.Models;
 
@@ -135,6 +136,8 @@ public sealed class TeskilatTaskListItemModel
     public string Body { get; set; } = string.Empty;
 
     public string AssigneeName { get; set; } = string.Empty;
+
+    public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
 }
 
 public sealed class TeskilatTaskPageModel
@@ -146,6 +149,8 @@ public sealed class TeskilatTaskPageModel
     public string Body { get; set; } = string.Empty;
 
     public string AssigneeName { get; set; } = string.Empty;
+
+    public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
 }
 
 public sealed class TeskilatBoardPageModel
@@ -168,4 +173,13 @@ public sealed class TeskilatBoardDistrictModel
     public string Slug { get; set; } = string.Empty;
 
     public string Monogram { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatBoardCableModel> Cables { get; set; } = [];
+}
+
+public sealed class TeskilatBoardCableModel
+{
+    public string Title { get; set; } = string.Empty;
+
+    public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
 }

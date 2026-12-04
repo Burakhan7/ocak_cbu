@@ -45,12 +45,24 @@
         }
         else
         {
+            <ul class="teskilat-board__legend" aria-label="Kablo renkleri">
+                <li><span class="teskilat-board__swatch teskilat-board__cable--verildi" aria-hidden="true"></span> Verildi</li>
+                <li><span class="teskilat-board__swatch teskilat-board__cable--suruyor" aria-hidden="true"></span> Sürüyor</li>
+                <li><span class="teskilat-board__swatch teskilat-board__cable--bitti" aria-hidden="true"></span> Bitti</li>
+            </ul>
             <div class="teskilat-board__stem" aria-hidden="true"></div>
             <ul class="teskilat-board__nodes" aria-label="Görevi olan ilçeler">
                 @foreach (var district in Model.Connected)
                 {
                     <li class="teskilat-board__node">
-                        <span class="teskilat-board__cable" aria-hidden="true"></span>
+                        <div class="teskilat-board__cables">
+                            @foreach (var cable in district.Cables)
+                            {
+                                <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)">
+                                    <span class="teskilat-board__cable-title">@cable.Title</span>
+                                </div>
+                            }
+                        </div>
                         <article class="teskilat-board__node-card" id="bagli-@district.Slug">
                             <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                             <p class="teskilat-board__node-name">@district.Name</p>

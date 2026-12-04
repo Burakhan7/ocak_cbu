@@ -7,13 +7,28 @@ using UOM.Infrastructure.Persistence.Seed;
 
 namespace UOM.Infrastructure.Identity;
 
-public sealed record TeskilatTaskListItem(int Id, string Title, string Body, string AssigneeName);
+public sealed record TeskilatTaskListItem(
+    int Id,
+    string Title,
+    string Body,
+    string AssigneeName,
+    TeskilatTaskProgress Progress);
 
-public sealed record TeskilatTaskView(int Id, string Title, string Body, string AssigneeName);
+public sealed record TeskilatTaskView(
+    int Id,
+    string Title,
+    string Body,
+    string AssigneeName,
+    TeskilatTaskProgress Progress);
 
 public sealed record TeskilatTaskChildOption(int Id, string Name);
 
-public sealed record TeskilatBoardDistrict(string Name, string Slug);
+public sealed record TeskilatBoardCable(string Title, TeskilatTaskProgress Progress);
+
+public sealed record TeskilatBoardDistrict(
+    string Name,
+    string Slug,
+    IReadOnlyList<TeskilatBoardCable> Cables);
 
 public sealed record TeskilatBoardDistricts(
     IReadOnlyList<TeskilatBoardDistrict> Connected,
@@ -64,7 +79,8 @@ public sealed class TeskilatTaskService(AppDbContext db)
                 task.Id,
                 task.Title,
                 task.Body,
-                names.GetValueOrDefault(task.AssigneeAccountId, string.Empty)))
+                names.GetValueOrDefault(task.AssigneeAccountId, string.Empty),
+                task.Progress))
             .ToList();
     }
 
@@ -83,7 +99,7 @@ public sealed class TeskilatTaskService(AppDbContext db)
             .Where(account => account.Id == task.AssigneeAccountId)
             .Select(account => account.Name)
             .FirstOrDefaultAsync(cancellationToken);
-        return new TeskilatTaskView(task.Id, task.Title, task.Body, assigneeName ?? string.Empty);
+        return new TeskilatTaskView(task.Id, task.Title, task.Body, assigneeName ?? string.Empty, task.Progress);
     }
 
     public async Task<TeskilatTaskCommandResult> AssignAsync(
@@ -132,30 +148,67 @@ public sealed class TeskilatTaskService(AppDbContext db)
             AssigneeAccountId = assigneeId,
             Title = heading,
             Body = text,
+            Progress = TeskilatTaskProgress.Verildi,
         };
         db.TeskilatTasks.Add(task);
         await db.SaveChangesAsync(cancellationToken);
         return TeskilatTaskCommandResult.Ok(task.Id);
     }
 
-    // Görev kaydında bitiş alanı yok; silinmemiş her görev aktiftir.
+    public async Task<TeskilatTaskCommandResult> SetProgressAsync(
+        TeskilatAccount actor,
+        int taskId,
+        TeskilatTaskProgress progress,
+        CancellationToken cancellationToken = default)
+    {
+        if (actor.Rank != TeskilatRank.Parent)
+        {
+            return TeskilatTaskCommandResult.NotAllowed();
+        }
+
+        if (!Enum.IsDefined(progress))
+        {
+            return TeskilatTaskCommandResult.Fail("İlerleme Verildi, Sürüyor veya Bitti olabilir.");
+        }
+
+        var task = await db.TeskilatTasks.FirstOrDefaultAsync(item => item.Id == taskId, cancellationToken);
+        if (task is null)
+        {
+            return TeskilatTaskCommandResult.Fail("Görev bulunamadı.");
+        }
+
+        task.Progress = progress;
+        await db.SaveChangesAsync(cancellationToken);
+        return TeskilatTaskCommandResult.Ok(task.Id);
+    }
+
+    // Silinmemiş her görev bir kablodur. Bitti olanlar bu fazda panoda kalır.
     public async Task<TeskilatBoardDistricts> GetBoardDistrictsAsync(CancellationToken cancellationToken = default)
     {
         var districts = ManisaDistrictCatalog.All
-            .Select(entry => new TeskilatBoardDistrict(entry.Name, entry.Slug))
+            .Select(entry => new TeskilatBoardDistrict(entry.Name, entry.Slug, []))
             .ToList();
-        var assigneeIds = await db.TeskilatTasks.AsNoTracking()
-            .Select(task => task.AssigneeAccountId)
-            .Distinct()
+        var rows = await db.TeskilatTasks.AsNoTracking()
+            .OrderByDescending(task => task.CreatedAtUtc)
+            .ThenByDescending(task => task.Id)
+            .Select(task => new { task.Title, task.Progress, task.AssigneeAccountId })
             .ToListAsync(cancellationToken);
-        if (assigneeIds.Count == 0)
+        if (rows.Count == 0)
         {
             return new TeskilatBoardDistricts([], districts);
         }
 
+        var cablesByAccount = rows
+            .GroupBy(task => task.AssigneeAccountId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<TeskilatBoardCable>)group
+                    .Select(task => new TeskilatBoardCable(task.Title, task.Progress))
+                    .ToList());
+        var assigneeIds = cablesByAccount.Keys.ToArray();
         var accounts = await db.TeskilatAccounts.AsNoTracking()
             .Where(account => assigneeIds.Contains(account.Id))
-            .Select(account => new { account.Name, account.DistrictId })
+            .Select(account => new { account.Id, account.Name, account.DistrictId })
             .ToListAsync(cancellationToken);
         var districtIds = accounts
             .Where(account => account.DistrictId != null)
@@ -166,25 +219,58 @@ public sealed class TeskilatTaskService(AppDbContext db)
             .Where(district => districtIds.Contains(district.Id))
             .Select(district => new { district.Id, district.Name, district.Slug })
             .ToListAsync(cancellationToken);
-        var byId = linked.ToDictionary(district => district.Id);
+        var byId = linked.ToDictionary(
+            district => district.Id,
+            district => new DistrictMatch(district.Id, district.Name, district.Slug));
         var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
-        var connected = districts.Where(district => accounts.Any(account =>
+        var connected = new List<TeskilatBoardDistrict>();
+        foreach (var district in districts)
         {
-            if (compare.Equals(account.Name, district.Name))
+            var cables = new List<TeskilatBoardCable>();
+            foreach (var account in accounts)
             {
-                return true;
+                if (!Matches(account.Name, account.DistrictId, district, byId, compare))
+                {
+                    continue;
+                }
+
+                if (cablesByAccount.TryGetValue(account.Id, out var own))
+                {
+                    cables.AddRange(own);
+                }
             }
 
-            if (account.DistrictId is not int id || !byId.TryGetValue(id, out var match))
+            if (cables.Count > 0)
             {
-                return false;
+                connected.Add(district with { Cables = cables });
             }
+        }
 
-            return string.Equals(match.Slug, district.Slug, StringComparison.OrdinalIgnoreCase)
-                || compare.Equals(match.Name, district.Name);
-        })).ToList();
         return new TeskilatBoardDistricts(connected, districts);
     }
+
+    private static bool Matches(
+        string accountName,
+        int? districtId,
+        TeskilatBoardDistrict district,
+        IReadOnlyDictionary<int, DistrictMatch> byId,
+        StringComparer compare)
+    {
+        if (compare.Equals(accountName, district.Name))
+        {
+            return true;
+        }
+
+        if (districtId is not int id || !byId.TryGetValue(id, out var match))
+        {
+            return false;
+        }
+
+        return string.Equals(match.Slug, district.Slug, StringComparison.OrdinalIgnoreCase)
+            || compare.Equals(match.Name, district.Name);
+    }
+
+    private sealed record DistrictMatch(int Id, string Name, string Slug);
 
     private IQueryable<TeskilatTask> Visible(TeskilatAccount viewer)
     {

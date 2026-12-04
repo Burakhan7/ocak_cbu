@@ -1518,12 +1518,40 @@ body.teskilat-board {
   overflow-x: auto;
 }
 
+.teskilat-board__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem 1.25rem;
+  margin: 1.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.teskilat-board__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.teskilat-board__swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--teskilat-cable, #6b7280);
+}
+
 .teskilat-board__node {
   position: relative;
   display: flex;
-  flex: 0 0 12.5rem;
+  flex: 1 0 14rem;
   flex-direction: column;
   align-items: center;
+  min-width: 14rem;
+  max-width: 24rem;
   padding: 0 0.55rem;
 }
 
@@ -1549,12 +1577,88 @@ body.teskilat-board {
   display: none;
 }
 
+.teskilat-board__cables {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  width: 100%;
+}
+
 .teskilat-board__cable {
-  display: block;
-  flex: 0 0 auto;
-  width: 2px;
-  height: 1.65rem;
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 4.25rem;
+  padding: 0 0.35rem;
+}
+
+.teskilat-board__cable::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
   background: var(--color-brand-secondary);
+}
+
+.teskilat-board__cable:first-child::before {
+  left: 50%;
+}
+
+.teskilat-board__cable:last-child::before {
+  right: 50%;
+}
+
+.teskilat-board__cable:only-child::before {
+  display: none;
+}
+
+.teskilat-board__cable--verildi {
+  --teskilat-cable: #6b7280;
+}
+
+.teskilat-board__cable--suruyor {
+  --teskilat-cable: #c45c00;
+}
+
+.teskilat-board__cable--bitti {
+  --teskilat-cable: var(--color-success);
+}
+
+.teskilat-board__cable::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--teskilat-cable, #6b7280);
+}
+
+.teskilat-board__cable-title {
+  position: relative;
+  z-index: 1;
+  margin: 0.85rem 0.15rem;
+  padding: 0.12rem 0.28rem;
+  background: var(--color-surface);
+  color: var(--teskilat-cable, #6b7280);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.teskilat-board__cable,
+.teskilat-board__cable:hover {
+  transform: none;
 }
 
 .teskilat-board__node-card {

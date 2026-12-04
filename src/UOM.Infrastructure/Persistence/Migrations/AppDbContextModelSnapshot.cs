@@ -2226,6 +2226,11 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<int>("Progress")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2248,7 +2253,10 @@ namespace UOM.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AssigneeAccountId");
 
-                    b.ToTable("TeskilatTasks", (string)null);
+                    b.ToTable("TeskilatTasks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TeskilatTasks_Progress", "[Progress] IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("UOM.Domain.Entities.TeskilatThread", b =>

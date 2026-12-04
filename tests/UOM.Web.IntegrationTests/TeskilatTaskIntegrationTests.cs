@@ -43,7 +43,18 @@ public class TeskilatTaskIntegrationTests
         var parentView = Text(await parent.GetStringAsync($"/teskilat-alani/gorevler/{taskId}"));
         parentView.Should().Contain(TaskTitle);
         parentView.Should().Contain(TaskBody);
-        Text(await parent.GetStringAsync("/teskilat-alani/gorevler")).Should().Contain(TaskTitle);
+        parentView.Should().Contain("Verildi");
+        var list = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var decoded = Text(list);
+        decoded.Should().Contain(TaskTitle);
+        decoded.Should().Contain("Sürüyor");
+        decoded.Should().Contain("Bitti");
+        var saved = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{taskId}/ilerleme",
+            Fields(list, ("progress", "Sürüyor")));
+        saved.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(saved).Should().Be("/teskilat-alani/gorevler");
+        Text(await parent.GetStringAsync($"/teskilat-alani/gorevler/{taskId}")).Should().Contain("Sürüyor");
 
         var ahmetli = CreateClient(factory);
         var ahmetliHome = await SignInAsync(ahmetli, "Ahmetli", AhmetliPassword);
@@ -51,7 +62,17 @@ public class TeskilatTaskIntegrationTests
         ahmetliHome.Should().NotContain("İzinler");
         var ownList = Text(await ahmetli.GetStringAsync("/teskilat-alani/gorevler"));
         ownList.Should().Contain(TaskTitle);
+        ownList.Should().Contain("Sürüyor");
         ownList.Should().NotContain("Görevi ver");
+        ownList.Should().NotContain("name=\"progress\"");
+        var childChange = await ahmetli.PostAsync(
+            $"/teskilat-alani/gorevler/{taskId}/ilerleme",
+            Fields(ahmetliHome, ("progress", "Bitti")));
+        childChange.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(childChange).Should().Be("/teskilat-alani/gorevler");
+        var unchanged = Text(await parent.GetStringAsync($"/teskilat-alani/gorevler/{taskId}"));
+        unchanged.Should().Contain("Sürüyor");
+        unchanged.Should().NotContain("Bitti");
         var ownTask = Text(await ahmetli.GetStringAsync($"/teskilat-alani/gorevler/{taskId}"));
         ownTask.Should().Contain(TaskTitle);
         ownTask.Should().Contain(TaskBody);
