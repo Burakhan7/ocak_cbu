@@ -220,6 +220,26 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             .ToList();
     }
 
+    public async Task<IReadOnlyList<TeskilatArchiveRow>> ListArchiveForAssigneeAsync(
+        int assigneeId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureArchivedThreadsAsync(cancellationToken);
+        var tasks = await db.TeskilatTasks.AsNoTracking()
+            .Where(task => task.AssigneeAccountId == assigneeId && task.Progress == TeskilatTaskProgress.Bitti)
+            .OrderByDescending(task => task.UpdatedAtUtc)
+            .ThenByDescending(task => task.Id)
+            .Select(task => new { task.Id, task.Title, task.AssigneeAccountId })
+            .ToListAsync(cancellationToken);
+        var names = await NamesAsync(cancellationToken);
+        return tasks
+            .Select(task => new TeskilatArchiveRow(
+                task.Id,
+                names.GetValueOrDefault(task.AssigneeAccountId, string.Empty),
+                task.Title))
+            .ToList();
+    }
+
     public async Task<TeskilatArchiveThread?> OpenArchiveAsync(int taskId, CancellationToken cancellationToken = default)
     {
         var task = await db.TeskilatTasks.AsNoTracking()

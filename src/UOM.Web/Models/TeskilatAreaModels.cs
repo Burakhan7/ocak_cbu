@@ -196,6 +196,12 @@ public sealed class TeskilatDistrictPageModel
     public IReadOnlyList<TeskilatDistrictTaskModel> Tasks { get; set; } = [];
 
     public IReadOnlyList<TeskilatMessageLineModel> Messages { get; set; } = [];
+
+    public int? OpenArchiveId { get; set; }
+
+    public IReadOnlyList<TeskilatArchiveRowModel> Archives { get; set; } = [];
+
+    public IReadOnlyList<TeskilatMessageLineModel> ArchiveMessages { get; set; } = [];
 }
 
 public sealed class TeskilatDistrictTaskModel
