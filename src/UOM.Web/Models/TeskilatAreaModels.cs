@@ -204,6 +204,21 @@ public sealed class TeskilatDistrictPageModel
     public IReadOnlyList<TeskilatMessageLineModel> ArchiveMessages { get; set; } = [];
 }
 
+public sealed class TeskilatDistrictFormPageModel
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Slug { get; set; } = string.Empty;
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public string? Error { get; set; }
+
+    public string? Title { get; set; }
+
+    public string? Body { get; set; }
+}
+
 public sealed class TeskilatDistrictTaskModel
 {
     public int Id { get; set; }

@@ -94,12 +94,17 @@ public class TeskilatParentScreenIntegrationTests
         var ahmetliCard = Card(catalog, "id=\"ilce-ahmetli\"");
         ahmetliCard.IndexOf("<form", StringComparison.Ordinal)
             .Should().BeGreaterThan(ahmetliCard.IndexOf("</a>", StringComparison.Ordinal));
+        ahmetliCard.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/gorev\"");
+        ahmetliCard.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
         ahmetliCard.Should().Contain("Görev ekle");
         ahmetliCard.Should().Contain("Düzenle");
         ahmetliCard.Should().Contain(">Sil<");
-        ahmetliCard.Should().Contain("name=\"password\"");
+        ahmetliCard.Should().Contain("confirm('Bu teşkilat hesabı kapatılsın mı?')");
+        ahmetliCard.Should().NotContain("name=\"title\"");
+        ahmetliCard.Should().NotContain("name=\"password\"");
         ahmetliCard.Should().Contain($"/merkez/hesaplar/{ahmetliId}/kapat");
         Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain(">Sil<");
+        Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain("Görev ekle");
         Card(catalog, "id=\"ilce-sehzadeler\"").Should().NotContain("Görev ekle");
 
         var css = await parent.GetStringAsync("/css/site.css");
@@ -266,35 +271,55 @@ public class TeskilatParentScreenIntegrationTests
         var parent = CreateClient(factory);
         await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
 
-        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var board = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        Card(Section(board, "teskilat-board__catalog"), "id=\"ilce-ahmetli\"")
+            .Should().Contain("confirm('Bu teşkilat hesabı kapatılsın mı?')");
+        (await parent.GetAsync("/teskilat-alani/ilce/yunusemre/gorev")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await parent.GetAsync("/teskilat-alani/ilce/yunusemre/duzenle")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var editPage = Text(await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/duzenle"));
+        editPage.Should().Contain("name=\"password\"");
+        editPage.Should().Contain("Şifre kapalı hesabı da açar.");
+        editPage.Should().Contain(">Ahmetli<");
+        editPage.Should().NotContain("Başkan");
+        editPage.Should().NotContain("Adres");
+        editPage.Should().NotContain("Telefon");
+        editPage.Should().NotContain("name=\"title\"");
         var tooShort = await parent.PostAsync(
-            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
-            Fields(board, ("password", "kisa")));
-        tooShort.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        Location(tooShort).Should().Be("/teskilat-alani/merkez");
-        Text(await parent.GetStringAsync("/teskilat-alani/merkez")).Should().Contain("Şifre en az 8 karakter olmalıdır.");
+            "/teskilat-alani/ilce/ahmetli/duzenle",
+            Fields(editPage, ("password", "kisa")));
+        tooShort.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await tooShort.Content.ReadAsStringAsync()).Should().Contain("Şifre en az 8 karakter olmalıdır.");
         (await ActiveAsync(factory.Services, ahmetliId)).Should().BeFalse();
 
-        var openPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var openPage = await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/duzenle");
         var opened = await parent.PostAsync(
-            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            "/teskilat-alani/ilce/ahmetli/duzenle",
             Fields(openPage, ("password", menuPassword)));
         opened.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(opened).Should().Be("/teskilat-alani/merkez");
         (await ActiveAsync(factory.Services, ahmetliId)).Should().BeTrue();
 
         await AssignAsync(parent, ahmetliId, TaskTitle, TaskBody);
-        var menuPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var taskPage = Text(await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/gorev"));
+        taskPage.Should().Contain("name=\"title\"");
+        taskPage.Should().Contain("name=\"body\"");
+        taskPage.Should().Contain(">Ahmetli<");
+        taskPage.Should().NotContain("Başkan");
+        taskPage.Should().NotContain("Adres");
+        taskPage.Should().NotContain("Telefon");
+        taskPage.Should().NotContain("name=\"password\"");
         var emptyTitle = await parent.PostAsync(
-            "/teskilat-alani/merkez/gorevler",
-            Fields(menuPage, ("assigneeId", ahmetliId.ToString()), ("title", ""), ("body", menuBody)));
-        Location(emptyTitle).Should().Be("/teskilat-alani/merkez");
-        Text(await parent.GetStringAsync("/teskilat-alani/merkez")).Should().Contain("Başlık zorunludur.");
+            "/teskilat-alani/ilce/ahmetli/gorev",
+            Fields(taskPage, ("title", ""), ("body", menuBody)));
+        emptyTitle.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await emptyTitle.Content.ReadAsStringAsync()).Should().Contain("Başlık zorunludur.");
+        (await TitleExistsAsync(factory.Services, menuTitle)).Should().BeFalse();
 
-        var assignPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var assignPage = await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/gorev");
         var added = await parent.PostAsync(
-            "/teskilat-alani/merkez/gorevler",
-            Fields(assignPage, ("assigneeId", ahmetliId.ToString()), ("title", menuTitle), ("body", menuBody)));
+            "/teskilat-alani/ilce/ahmetli/gorev",
+            Fields(assignPage, ("title", menuTitle), ("body", menuBody)));
         added.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(added).Should().Be("/teskilat-alani/merkez");
         var nodes = Between(
@@ -310,14 +335,20 @@ public class TeskilatParentScreenIntegrationTests
 
         var child = CreateClient(factory);
         var childHome = await SignInAsync(child, "Ahmetli", menuPassword);
+        var blockedTaskPage = await child.GetAsync("/teskilat-alani/ilce/ahmetli/gorev");
+        blockedTaskPage.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(blockedTaskPage).Should().Be("/teskilat-alani");
+        var blockedEditPage = await child.GetAsync("/teskilat-alani/ilce/ahmetli/duzenle");
+        blockedEditPage.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(blockedEditPage).Should().Be("/teskilat-alani");
         var blockedPassword = await child.PostAsync(
-            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            "/teskilat-alani/ilce/ahmetli/duzenle",
             Fields(childHome, ("password", "Baskasifre!2026")));
         blockedPassword.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(blockedPassword).Should().Be("/teskilat-alani");
         var blockedTask = await child.PostAsync(
-            "/teskilat-alani/merkez/gorevler",
-            Fields(childHome, ("assigneeId", ahmetliId.ToString()), ("title", "Gizli gorev"), ("body", "Gizli metin")));
+            "/teskilat-alani/ilce/ahmetli/gorev",
+            Fields(childHome, ("title", "Gizli gorev"), ("body", "Gizli metin")));
         Location(blockedTask).Should().Be("/teskilat-alani");
         (await TitleExistsAsync(factory.Services, "Gizli gorev")).Should().BeFalse();
         var blockedClose = await child.PostAsync(
@@ -326,9 +357,9 @@ public class TeskilatParentScreenIntegrationTests
         Location(blockedClose).Should().Be("/teskilat-alani");
         (await ActiveAsync(factory.Services, ahmetliId)).Should().BeTrue();
 
-        var changePage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var changePage = await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/duzenle");
         var changed = await parent.PostAsync(
-            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            "/teskilat-alani/ilce/ahmetli/duzenle",
             Fields(changePage, ("password", nextPassword)));
         changed.StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await ActiveAsync(factory.Services, ahmetliId)).Should().BeTrue();
