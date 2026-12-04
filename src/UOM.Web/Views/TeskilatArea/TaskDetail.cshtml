@@ -17,6 +17,7 @@
     <h1 class="h3 mb-3">@Model.Title</h1>
     <p class="mb-4"><a href="/teskilat-alani/gorevler">Görevler</a></p>
     <p class="mb-2">İlçe: <strong>@Model.AssigneeName</strong></p>
+    <p class="mb-2">İlerleme: <strong>@TeskilatTaskProgressText.Label(Model.Progress)</strong></p>
     <p class="mb-0">@Model.Body</p>
 </div>
 </body>

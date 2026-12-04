@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using UOM.Domain.Entities;
+using UOM.Domain.Enums;
 
 namespace UOM.Infrastructure.Persistence.Configurations;
 
@@ -8,11 +9,17 @@ public class TeskilatTaskConfiguration : IEntityTypeConfiguration<TeskilatTask>
 {
     public void Configure(EntityTypeBuilder<TeskilatTask> builder)
     {
-        builder.ToTable("TeskilatTasks");
+        builder.ToTable("TeskilatTasks", table => table.HasCheckConstraint(
+            "CK_TeskilatTasks_Progress",
+            "[Progress] IN (0, 1, 2)"));
         builder.ConfigureAuditFields();
 
         builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
         builder.Property(e => e.Body).HasMaxLength(2000).IsRequired();
+        builder.Property(e => e.Progress)
+            .HasConversion<int>()
+            .HasDefaultValue(TeskilatTaskProgress.Verildi)
+            .IsRequired();
 
         builder.HasIndex(e => e.AssigneeAccountId);
 

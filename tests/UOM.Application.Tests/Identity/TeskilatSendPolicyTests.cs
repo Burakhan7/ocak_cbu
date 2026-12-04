@@ -139,7 +139,10 @@ public class TeskilatSendPolicyTests
         pairs[0].IsOpen = false;
         (await db.TeskilatCommunicationSettings.SingleAsync()).ChildToChildEnabled = false;
         await db.SaveChangesAsync();
-        await bootstrap.EnsureAsync();
+        using (new EnvVar(TeskilatAccounts.ParentPasswordEnvironmentVariable, null))
+        {
+            await bootstrap.EnsureAsync();
+        }
 
         (await db.TeskilatSendPermissions.SingleAsync(pair => pair.Id == pairs[0].Id)).IsOpen.Should().BeFalse();
         (await db.TeskilatCommunicationSettings.SingleAsync()).ChildToChildEnabled.Should().BeFalse();

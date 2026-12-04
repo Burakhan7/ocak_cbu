@@ -100,18 +100,21 @@ public class TeskilatParentScreenIntegrationTests
         opened.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(opened).Should().Be("/teskilat-alani/hesaplar");
 
-        await AssignAsync(parent, ahmetliId, TaskTitle, TaskBody);
+        var firstId = await AssignAsync(parent, ahmetliId, TaskTitle, TaskBody);
         var withOne = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         withOne.Should().NotContain("Aktif görev yok.");
-        withOne.Should().NotContain(TaskTitle);
+        withOne.Should().Contain(TaskTitle);
         withOne.Should().NotContain(TaskBody);
+        withOne.Should().Contain("Sürüyor");
+        withOne.Should().Contain("Bitti");
         var nodes = Between(withOne, "teskilat-board__nodes", "teskilat-board__catalog");
         Regex.IsMatch(nodes, "<a\\b").Should().BeFalse();
         nodes.Should().Contain("id=\"bagli-ahmetli\"");
         nodes.Should().Contain(">AH<");
         nodes.Should().Contain(">Ahmetli<");
         nodes.Should().NotContain(">Akhisar<");
-        Regex.Matches(nodes, "class=\"teskilat-board__cable\"").Count.Should().Be(1);
+        Cable(nodes, TaskTitle).Should().Contain("teskilat-board__cable--verildi");
+        Regex.Matches(nodes, "teskilat-board__cable--").Count.Should().Be(1);
         Regex.Matches(nodes, "class=\"teskilat-board__node\"").Count.Should().Be(1);
 
         await AssignAsync(parent, ahmetliId, SecondTitle, SecondBody);
@@ -120,7 +123,10 @@ public class TeskilatParentScreenIntegrationTests
             "teskilat-board__nodes",
             "teskilat-board__catalog");
         Regex.Matches(stillOne, "class=\"teskilat-board__node\"").Count.Should().Be(1);
-        stillOne.Should().NotContain(SecondTitle);
+        stillOne.Should().Contain(TaskTitle);
+        stillOne.Should().Contain(SecondTitle);
+        Cable(stillOne, SecondTitle).Should().Contain("teskilat-board__cable--verildi");
+        Regex.Matches(stillOne, "teskilat-board__cable--").Count.Should().Be(2);
 
         await AddDeletedTaskAsync(factory.Services, akhisarId);
         var withoutDeleted = Between(
@@ -137,11 +143,39 @@ public class TeskilatParentScreenIntegrationTests
             "teskilat-board__catalog");
         both.Should().Contain(">Ahmetli<");
         both.Should().Contain(">Akhisar<");
-        both.Should().NotContain(AkhisarTitle);
-        Regex.Matches(both, "class=\"teskilat-board__cable\"").Count.Should().Be(2);
+        both.Should().Contain(AkhisarTitle);
+        Cable(both, AkhisarTitle).Should().Contain("teskilat-board__cable--verildi");
+        Regex.Matches(both, "teskilat-board__cable--").Count.Should().Be(3);
         Regex.IsMatch(
             Section(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__catalog"),
             "<a\\b").Should().BeFalse();
+
+        var taskList = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        Text(taskList).Should().Contain("name=\"progress\"");
+        var running = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{firstId}/ilerleme",
+            Fields(taskList, ("progress", "Suruyor")));
+        running.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(running).Should().Be("/teskilat-alani/gorevler");
+        var runningNodes = Between(
+            Text(await parent.GetStringAsync("/teskilat-alani/merkez")),
+            "teskilat-board__nodes",
+            "teskilat-board__catalog");
+        Cable(runningNodes, TaskTitle).Should().Contain("teskilat-board__cable--suruyor");
+        Cable(runningNodes, SecondTitle).Should().Contain("teskilat-board__cable--verildi");
+
+        var again = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var finished = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{firstId}/ilerleme",
+            Fields(again, ("progress", "Bitti")));
+        finished.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var finishedNodes = Between(
+            Text(await parent.GetStringAsync("/teskilat-alani/merkez")),
+            "teskilat-board__nodes",
+            "teskilat-board__catalog");
+        Cable(finishedNodes, TaskTitle).Should().Contain("teskilat-board__cable--bitti");
+        finishedNodes.Should().Contain(TaskTitle);
+        Regex.Matches(finishedNodes, "teskilat-board__cable--").Count.Should().Be(3);
 
         var child = CreateClient(factory);
         var childHome = await SignInAsync(child, "Ahmetli", ChildPassword);
@@ -157,6 +191,26 @@ public class TeskilatParentScreenIntegrationTests
         Location(await child.GetAsync("/teskilat-alani/hesaplar")).Should().Be("/teskilat-alani");
         Location(await child.GetAsync("/teskilat-alani/izinler")).Should().Be("/teskilat-alani");
 
+        var childTasks = await child.GetStringAsync("/teskilat-alani/gorevler");
+        childTasks.Should().NotContain("name=\"progress\"");
+        var childChange = await child.PostAsync(
+            $"/teskilat-alani/gorevler/{firstId}/ilerleme",
+            Fields(childHome, ("progress", "Verildi")));
+        childChange.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(childChange).Should().Be("/teskilat-alani/gorevler");
+        Cable(
+            Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog"),
+            TaskTitle).Should().Contain("teskilat-board__cable--bitti");
+
+        var resetPage = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var reset = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{firstId}/ilerleme",
+            Fields(resetPage, ("progress", "Verildi")));
+        reset.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Cable(
+            Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog"),
+            TaskTitle).Should().Contain("teskilat-board__cable--verildi");
+
         var blocked = await child.PostAsync(
             "/teskilat-alani/merkez/izinler/anahtar",
             Fields(childHome, ("enabled", "false")));
@@ -165,14 +219,25 @@ public class TeskilatParentScreenIntegrationTests
         (await SwitchEnabledAsync(factory.Services)).Should().BeTrue();
     }
 
-    private static async Task AssignAsync(HttpClient client, int assigneeId, string title, string body)
+    private static async Task<int> AssignAsync(HttpClient client, int assigneeId, string title, string body)
     {
         var page = await client.GetStringAsync("/teskilat-alani/gorevler");
         var assigned = await client.PostAsync(
             "/teskilat-alani/gorevler",
             Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body)));
         assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        Location(assigned).Should().StartWith("/teskilat-alani/gorevler/");
+        var location = Location(assigned);
+        location.Should().StartWith("/teskilat-alani/gorevler/");
+        return int.Parse(Regex.Match(location, @"/gorevler/(\d+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string Cable(string html, string title)
+    {
+        var at = html.IndexOf(">" + title + "<", StringComparison.Ordinal);
+        at.Should().BeGreaterThan(0);
+        var start = html.LastIndexOf("teskilat-board__cable ", at, StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0);
+        return html[start..at];
     }
 
     private static async Task AddDeletedTaskAsync(IServiceProvider services, int assigneeId)

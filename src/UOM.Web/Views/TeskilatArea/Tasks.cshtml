@@ -1,3 +1,4 @@
+@using UOM.Domain.Enums
 @model TeskilatTasksPageModel
 @{
     ViewData["Title"] = "Görevler";
@@ -57,6 +58,27 @@
                     @if (Model.CanAssign)
                     {
                         <div>@task.AssigneeName</div>
+                        <form method="post" action="/teskilat-alani/gorevler/@task.Id/ilerleme" class="d-flex flex-wrap gap-2 align-items-center mt-2">
+                            <label class="form-label mb-0" for="ilerleme-@task.Id">İlerleme</label>
+                            <select class="form-select form-select-sm w-auto" id="ilerleme-@task.Id" name="progress">
+                                @foreach (var option in new[] { TeskilatTaskProgress.Verildi, TeskilatTaskProgress.Suruyor, TeskilatTaskProgress.Bitti })
+                                {
+                                    if (task.Progress == option)
+                                    {
+                                        <option value="@option" selected>@TeskilatTaskProgressText.Label(option)</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@option">@TeskilatTaskProgressText.Label(option)</option>
+                                    }
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Kaydet</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <p class="mb-0">İlerleme: @TeskilatTaskProgressText.Label(task.Progress)</p>
                     }
                 </li>
             }

@@ -77,7 +77,7 @@ Yazışma `/teskilat-alani/yazismalar` altındadır. Child yalnız gönderebildi
 
 Görev `/teskilat-alani/gorevler` altındadır. Parent bir ilçe teşkilatına başlık ve metinle görev verir ve hepsini görür. Child yalnız kendisine verilen görevi görür.
 
-Yunusemre `/teskilat-alani/merkez` ekranında kendi kartını, aktif görevi olan ilçelere inen düz bağlantıyı ve katalogdaki Manisa ilçe kartlarını görür. Logo yerinde teşkilat adının ilk iki harfi Türkçe büyük harfle durur. Kart bu fazda sayfa açmaz. Hesap, izin, yazışma ve görev kendi ekranlarında durur. Child bu ekranı açamaz.
+Yunusemre `/teskilat-alani/merkez` ekranında kendi kartını, her aktif görev için ilçe kartına inen kabloyu ve katalogdaki Manisa ilçe kartlarını görür. Kablo rengi ilerlemedir: gri Verildi, turuncu Sürüyor, yeşil Bitti. Kablo yazısı görev adıdır. Bir ilçede birden fazla kablo olabilir. Biten görev bu fazda panoda kalır. Parent ilerlemeyi `/teskilat-alani/gorevler` ekranından değiştirir. Logo yerinde teşkilat adının ilk iki harfi Türkçe büyük harfle durur. Kart sayfa açmaz. Hesap, izin, yazışma ve görev kendi ekranlarında durur. Child bu ekranı açamaz.
 
 Docker örneği (`docker/.env`):
 
