@@ -103,13 +103,22 @@ public class TeskilatDistrictPageIntegrationTests
             Fields(taskList, ("progress", "Bitti")));
         finished.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var finishedPage = Text(await parent.GetStringAsync($"/teskilat-alani/ilce/ahmetli?gorev={firstId}"));
-        Between(finishedPage, "teskilat-district__card", "teskilat-district__chat").Should().Contain("Bitti");
-        Section(finishedPage, "teskilat-district__chat").Should().Contain(FirstMessage);
+        var finishedCard = Between(finishedPage, "teskilat-district__card", "teskilat-district__chat");
+        finishedCard.Should().NotContain(FirstTitle);
+        finishedCard.Should().Contain(SecondTitle);
+        finishedCard.Should().NotContain("Bitti");
+        Section(finishedPage, "teskilat-district__chat").Should().NotContain(FirstMessage);
         var after = await parent.PostAsync(
             $"/teskilat-alani/ilce/ahmetli/gorev/{firstId}",
             Fields(finishedPage, ("body", AfterFinish)));
-        Location(after).Should().Be($"/teskilat-alani/ilce/ahmetli?gorev={firstId}");
-        Text(await parent.GetStringAsync($"/teskilat-alani/ilce/ahmetli?gorev={firstId}")).Should().Contain(AfterFinish);
+        after.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await after.Content.ReadAsStringAsync()).Should().Contain("Arşivlenen yazışmaya yazılamaz.");
+        var archived = Text(await parent.GetStringAsync($"/teskilat-alani/arsiv/{firstId}"));
+        archived.Should().Contain("Ahmetli");
+        archived.Should().Contain(FirstTitle);
+        archived.Should().Contain(FirstMessage);
+        archived.Should().NotContain(AfterFinish);
+        archived.Should().NotContain("<textarea");
 
         await SetSwitchAsync(factory.Services, false);
         var closedSwitch = await parent.PostAsync(

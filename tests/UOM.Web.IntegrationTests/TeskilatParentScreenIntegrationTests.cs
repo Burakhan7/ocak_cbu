@@ -121,7 +121,7 @@ public class TeskilatParentScreenIntegrationTests
         withOne.Should().Contain(TaskTitle);
         withOne.Should().NotContain(TaskBody);
         withOne.Should().Contain("Sürüyor");
-        withOne.Should().Contain("Bitti");
+        withOne.Should().NotContain("teskilat-board__cable--bitti");
         var nodes = Between(withOne, "teskilat-board__nodes", "teskilat-board__catalog");
         Regex.IsMatch(nodes, "<a\\b").Should().BeFalse();
         nodes.Should().Contain("id=\"bagli-ahmetli\"");
@@ -195,9 +195,10 @@ public class TeskilatParentScreenIntegrationTests
             Text(await parent.GetStringAsync("/teskilat-alani/merkez")),
             "teskilat-board__nodes",
             "teskilat-board__catalog");
-        Cable(finishedNodes, TaskTitle).Should().Contain("teskilat-board__cable--bitti");
-        finishedNodes.Should().Contain(TaskTitle);
-        Regex.Matches(finishedNodes, "teskilat-board__cable--").Count.Should().Be(3);
+        finishedNodes.Should().NotContain(TaskTitle);
+        finishedNodes.Should().Contain(SecondTitle);
+        finishedNodes.Should().Contain(AkhisarTitle);
+        Regex.Matches(finishedNodes, "teskilat-board__cable--").Count.Should().Be(2);
 
         var child = CreateClient(factory);
         var childHome = await SignInAsync(child, "Ahmetli", ChildPassword);
@@ -223,9 +224,10 @@ public class TeskilatParentScreenIntegrationTests
             Fields(childHome, ("progress", "Verildi")));
         childChange.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(childChange).Should().Be("/teskilat-alani/gorevler");
-        Cable(
-            Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog"),
-            TaskTitle).Should().Contain("teskilat-board__cable--bitti");
+        Between(
+            Text(await parent.GetStringAsync("/teskilat-alani/merkez")),
+            "teskilat-board__nodes",
+            "teskilat-board__catalog").Should().NotContain(TaskTitle);
 
         var resetPage = await parent.GetStringAsync("/teskilat-alani/gorevler");
         var reset = await parent.PostAsync(

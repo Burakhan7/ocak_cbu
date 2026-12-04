@@ -18,6 +18,14 @@ public sealed record TeskilatThreadView(
 
 public sealed record TeskilatRecipientOption(int Id, string Name);
 
+public sealed record TeskilatArchiveRow(int TaskId, string DistrictName, string Title);
+
+public sealed record TeskilatArchiveThread(
+    int TaskId,
+    string DistrictName,
+    string Title,
+    IReadOnlyList<TeskilatMessageLine> Messages);
+
 public sealed record TeskilatMessageCommandResult(bool Succeeded, bool Hidden, int? ThreadId, string? Error)
 {
     public static TeskilatMessageCommandResult Ok(int threadId) => new(true, false, threadId, null);
@@ -143,7 +151,93 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             return invalid;
         }
 
+        if (thread.TaskId is int taskId && await ArchivedTaskAsync(taskId, cancellationToken))
+        {
+            return TeskilatMessageCommandResult.Fail("Arşivlenen yazışmaya yazılamaz.");
+        }
+
         return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+    }
+
+    public async Task EnsureArchivedThreadsAsync(CancellationToken cancellationToken = default)
+    {
+        var parentId = await db.TeskilatAccounts.AsNoTracking()
+            .Where(account => account.Rank == TeskilatRank.Parent)
+            .Select(account => (int?)account.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (parentId is null)
+        {
+            return;
+        }
+
+        var finished = await db.TeskilatTasks
+            .Where(task => task.Progress == TeskilatTaskProgress.Bitti)
+            .Select(task => new { task.Id, task.AssigneeAccountId })
+            .ToListAsync(cancellationToken);
+        var existing = await db.TeskilatThreads
+            .Where(thread => thread.TaskId != null)
+            .Select(thread => thread.TaskId!.Value)
+            .ToListAsync(cancellationToken);
+        var known = existing.ToHashSet();
+        var added = false;
+        foreach (var task in finished)
+        {
+            if (known.Contains(task.Id) || task.AssigneeAccountId == parentId)
+            {
+                continue;
+            }
+
+            db.TeskilatThreads.Add(new TeskilatThread
+            {
+                LowAccountId = Math.Min(parentId.Value, task.AssigneeAccountId),
+                HighAccountId = Math.Max(parentId.Value, task.AssigneeAccountId),
+                TaskId = task.Id,
+            });
+            added = true;
+        }
+
+        if (added)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    public async Task<IReadOnlyList<TeskilatArchiveRow>> ListArchiveAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureArchivedThreadsAsync(cancellationToken);
+        var tasks = await db.TeskilatTasks.AsNoTracking()
+            .Where(task => task.Progress == TeskilatTaskProgress.Bitti)
+            .OrderByDescending(task => task.UpdatedAtUtc)
+            .ThenByDescending(task => task.Id)
+            .Select(task => new { task.Id, task.Title, task.AssigneeAccountId })
+            .ToListAsync(cancellationToken);
+        var names = await NamesAsync(cancellationToken);
+        return tasks
+            .Select(task => new TeskilatArchiveRow(
+                task.Id,
+                names.GetValueOrDefault(task.AssigneeAccountId, string.Empty),
+                task.Title))
+            .ToList();
+    }
+
+    public async Task<TeskilatArchiveThread?> OpenArchiveAsync(int taskId, CancellationToken cancellationToken = default)
+    {
+        var task = await db.TeskilatTasks.AsNoTracking()
+            .Where(item => item.Id == taskId && item.Progress == TeskilatTaskProgress.Bitti)
+            .Select(item => new { item.Id, item.Title, item.AssigneeAccountId })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (task is null)
+        {
+            return null;
+        }
+
+        await EnsureArchivedThreadsAsync(cancellationToken);
+        var names = await NamesAsync(cancellationToken);
+        return new TeskilatArchiveThread(
+            task.Id,
+            names.GetValueOrDefault(task.AssigneeAccountId, string.Empty),
+            task.Title,
+            await MessagesForTaskAsync(taskId, cancellationToken));
     }
 
     public async Task<TeskilatMessageCommandResult> SendOnTaskAsync(
@@ -161,6 +255,11 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         if (task is null)
         {
             return TeskilatMessageCommandResult.Fail("Görev bulunamadı.");
+        }
+
+        if (task.Progress == TeskilatTaskProgress.Bitti)
+        {
+            return TeskilatMessageCommandResult.Fail("Arşivlenen yazışmaya yazılamaz.");
         }
 
         var recipientId = task.AssigneeAccountId;
@@ -300,6 +399,15 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         }
 
         return query.Where(thread => thread.LowAccountId == viewer.Id || thread.HighAccountId == viewer.Id);
+    }
+
+    private async Task<bool> ArchivedTaskAsync(int taskId, CancellationToken cancellationToken)
+    {
+        var progress = await db.TeskilatTasks.AsNoTracking()
+            .Where(task => task.Id == taskId)
+            .Select(task => (TeskilatTaskProgress?)task.Progress)
+            .FirstOrDefaultAsync(cancellationToken);
+        return progress is null || progress == TeskilatTaskProgress.Bitti;
     }
 
     private static bool CanParticipate(TeskilatAccount account, TeskilatThread thread) =>
