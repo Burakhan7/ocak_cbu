@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UOM.Domain.Constants;
+using UOM.Web;
 using UOM.Domain.Entities;
 using UOM.Domain.Enums;
 using UOM.Infrastructure.Identity;
@@ -59,10 +60,17 @@ public class TeskilatParentScreenIntegrationTests
         board.Should().NotContain("Başkan");
         board.Should().NotContain(TaskTitle);
 
+        TeskilatMonogram.From("Yunusemre").Should().Be("YU");
+        TeskilatMonogram.From("Şehzadeler").Should().Be("ŞE");
+        TeskilatMonogram.From("Kırkağaç").Should().Be("KI");
+        TeskilatMonogram.From("Gölmarmara").Should().Be("GÖ");
+
         var hub = Between(board, "teskilat-board__hub", "teskilat-board__empty");
         hub.Should().Contain("teskilat-board__logo");
+        hub.Should().Contain(">YU<");
         hub.Should().Contain(">Yunusemre<");
         hub.Should().NotContain("<img");
+        board.Should().NotContain("<img");
         board.Should().Contain("Aktif görev yok.");
         board.Should().NotContain("teskilat-board__cable");
 
@@ -73,7 +81,9 @@ public class TeskilatParentScreenIntegrationTests
         foreach (var (name, slug) in ManisaDistrictCatalog.All)
         {
             Regex.Matches(catalog, ">" + Regex.Escape(name) + "<").Count.Should().Be(1);
-            catalog.Should().Contain($"id=\"ilce-{slug}\"");
+            var card = Card(catalog, $"id=\"ilce-{slug}\"");
+            card.Should().Contain(">" + TeskilatMonogram.From(name) + "<");
+            card.Should().NotContain("<img");
         }
 
         var css = await parent.GetStringAsync("/css/site.css");
@@ -98,6 +108,7 @@ public class TeskilatParentScreenIntegrationTests
         var nodes = Between(withOne, "teskilat-board__nodes", "teskilat-board__catalog");
         Regex.IsMatch(nodes, "<a\\b").Should().BeFalse();
         nodes.Should().Contain("id=\"bagli-ahmetli\"");
+        nodes.Should().Contain(">AH<");
         nodes.Should().Contain(">Ahmetli<");
         nodes.Should().NotContain(">Akhisar<");
         Regex.Matches(nodes, "class=\"teskilat-board__cable\"").Count.Should().Be(1);
@@ -219,6 +230,15 @@ public class TeskilatParentScreenIntegrationTests
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(response).Should().Be("/teskilat-alani");
         return await client.GetStringAsync("/teskilat-alani");
+    }
+
+    private static string Card(string html, string marker)
+    {
+        var at = html.IndexOf(marker, StringComparison.Ordinal);
+        at.Should().BeGreaterThanOrEqualTo(0);
+        var end = html.IndexOf("</article>", at, StringComparison.Ordinal);
+        end.Should().BeGreaterThan(at);
+        return html[at..end];
     }
 
     private static string Section(string html, string className)

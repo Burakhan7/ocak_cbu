@@ -35,12 +35,7 @@
 
     <section class="teskilat-board__tree" aria-label="Yunusemre ve görevi olan ilçeler">
         <article class="teskilat-board__hub">
-            <div class="teskilat-board__logo">
-                @if (!string.IsNullOrWhiteSpace(Model.LogoUrl))
-                {
-                    <img src="@Model.LogoUrl" alt="" />
-                }
-            </div>
+            <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
             <h1>@Model.Name</h1>
         </article>
 
@@ -57,6 +52,7 @@
                     <li class="teskilat-board__node">
                         <span class="teskilat-board__cable" aria-hidden="true"></span>
                         <article class="teskilat-board__node-card" id="bagli-@district.Slug">
+                            <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                             <p class="teskilat-board__node-name">@district.Name</p>
                         </article>
                     </li>
@@ -71,7 +67,7 @@
             @foreach (var district in Model.Districts)
             {
                 <article class="teskilat-board__district" id="ilce-@district.Slug">
-                    <span class="teskilat-board__rule" aria-hidden="true"></span>
+                    <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                     <h3>@district.Name</h3>
                 </article>
             }

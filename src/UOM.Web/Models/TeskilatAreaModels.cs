@@ -152,7 +152,7 @@ public sealed class TeskilatBoardPageModel
 {
     public string Name { get; set; } = string.Empty;
 
-    public string? LogoUrl { get; set; }
+    public string Monogram { get; set; } = string.Empty;
 
     public string? Error { get; set; }
 
@@ -166,4 +166,6 @@ public sealed class TeskilatBoardDistrictModel
     public string Name { get; set; } = string.Empty;
 
     public string Slug { get; set; } = string.Empty;
+
+    public string Monogram { get; set; } = string.Empty;
 }

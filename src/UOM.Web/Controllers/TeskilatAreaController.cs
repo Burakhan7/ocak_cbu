@@ -17,7 +17,6 @@ public sealed class TeskilatAreaController(
     TeskilatPermissionService permissions,
     TeskilatMessageService messages,
     TeskilatTaskService tasks,
-    IWebHostEnvironment environment,
     ILogger<TeskilatAreaController> logger) : Controller
 {
     [AllowAnonymous]
@@ -392,7 +391,7 @@ public sealed class TeskilatAreaController(
         return View(new TeskilatBoardPageModel
         {
             Name = account.Name,
-            LogoUrl = ExistingLogoUrl(),
+            Monogram = TeskilatMonogram.From(account.Name),
             Error = TempData["BoardError"] as string,
             Connected = MapDistricts(board.Connected),
             Districts = MapDistricts(board.Districts),
@@ -624,6 +623,7 @@ public sealed class TeskilatAreaController(
         {
             Name = district.Name,
             Slug = district.Slug,
+            Monogram = TeskilatMonogram.From(district.Name),
         }).ToList();
 
     private void RememberBoardError(string? error)
@@ -632,42 +632,6 @@ public sealed class TeskilatAreaController(
         {
             TempData["BoardError"] = error;
         }
-    }
-
-    private string? ExistingLogoUrl()
-    {
-        var root = environment.WebRootPath;
-        if (string.IsNullOrEmpty(root))
-        {
-            return null;
-        }
-
-        var brand = Path.Combine(root, "img", "brand");
-        if (!Directory.Exists(brand))
-        {
-            return null;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(brand).Order(StringComparer.Ordinal))
-        {
-            var name = Path.GetFileName(file);
-            if (string.IsNullOrEmpty(name)
-                || name.Contains("placeholder", StringComparison.OrdinalIgnoreCase)
-                || !name.Contains("logo", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var extension = Path.GetExtension(name);
-            if (extension is not (".svg" or ".png" or ".webp" or ".jpg" or ".jpeg"))
-            {
-                continue;
-            }
-
-            return "/img/brand/" + Uri.EscapeDataString(name);
-        }
-
-        return null;
     }
 
     private async Task<TeskilatTasksPageModel> TaskListAsync(TeskilatAccount account, CancellationToken cancellationToken)
