@@ -58,7 +58,7 @@ public class TeskilatArchiveIntegrationTests
         nodes.Should().NotContain(FinishedTitle);
         nodes.Should().NotContain(SilentTitle);
         nodes.Should().Contain(">AH<");
-        Card(Section(board, "teskilat-board__catalog"), "id=\"ilce-ahmetli\"").Should().Contain("Yeni görev ver");
+        Card(Section(board, "teskilat-board__catalog"), "id=\"ilce-ahmetli\"").Should().Contain("Görev ekle");
         board.Should().Contain("href=\"/teskilat-alani/arsiv\"");
 
         var district = Text(await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli"));
