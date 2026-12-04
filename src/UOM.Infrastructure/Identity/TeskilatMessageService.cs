@@ -138,7 +138,83 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         }
 
         var recipientId = sender.Id == thread.LowAccountId ? thread.HighAccountId : thread.LowAccountId;
-        return await SendCoreAsync(sender, recipientId, body, cancellationToken);
+        if (InvalidBody(body) is { } invalid)
+        {
+            return invalid;
+        }
+
+        return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+    }
+
+    public async Task<TeskilatMessageCommandResult> SendOnTaskAsync(
+        TeskilatAccount sender,
+        int taskId,
+        string? body,
+        CancellationToken cancellationToken = default)
+    {
+        if (InvalidBody(body) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var task = await db.TeskilatTasks.FirstOrDefaultAsync(item => item.Id == taskId, cancellationToken);
+        if (task is null)
+        {
+            return TeskilatMessageCommandResult.Fail("Görev bulunamadı.");
+        }
+
+        var recipientId = task.AssigneeAccountId;
+        if (!await policy.CanSendAsync(sender.Id, recipientId, cancellationToken))
+        {
+            return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
+        }
+
+        var low = Math.Min(sender.Id, recipientId);
+        var high = Math.Max(sender.Id, recipientId);
+        var thread = await db.TeskilatThreads.FirstOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
+        if (thread is null)
+        {
+            thread = new TeskilatThread
+            {
+                LowAccountId = low,
+                HighAccountId = high,
+                TaskId = taskId,
+            };
+            db.TeskilatThreads.Add(thread);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else if (thread.LowAccountId != low || thread.HighAccountId != high)
+        {
+            return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
+        }
+
+        return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TeskilatMessageLine>> MessagesForTaskAsync(
+        int taskId,
+        CancellationToken cancellationToken = default)
+    {
+        var threadId = await db.TeskilatThreads.AsNoTracking()
+            .Where(thread => thread.TaskId == taskId)
+            .Select(thread => (int?)thread.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (threadId is null)
+        {
+            return [];
+        }
+
+        var names = await NamesAsync(cancellationToken);
+        var messages = await db.TeskilatMessages.AsNoTracking()
+            .Where(message => message.ThreadId == threadId)
+            .OrderBy(message => message.CreatedAtUtc)
+            .ThenBy(message => message.Id)
+            .ToListAsync(cancellationToken);
+        return messages
+            .Select(message => new TeskilatMessageLine(
+                names.GetValueOrDefault(message.SenderAccountId, string.Empty),
+                message.Body))
+            .ToList();
     }
 
     private async Task<TeskilatMessageCommandResult> SendCoreAsync(
@@ -147,15 +223,9 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         string? body,
         CancellationToken cancellationToken)
     {
-        var text = body?.Trim() ?? string.Empty;
-        if (text.Length == 0)
+        if (InvalidBody(body) is { } invalid)
         {
-            return TeskilatMessageCommandResult.Fail("İleti boş olamaz.");
-        }
-
-        if (text.Length > MaxBodyLength)
-        {
-            return TeskilatMessageCommandResult.Fail("İleti en fazla 2000 karakter olabilir.");
+            return invalid;
         }
 
         if (!await policy.CanSendAsync(sender.Id, recipientId, cancellationToken))
@@ -166,7 +236,9 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         var low = Math.Min(sender.Id, recipientId);
         var high = Math.Max(sender.Id, recipientId);
         var thread = await db.TeskilatThreads
-            .FirstOrDefaultAsync(item => item.LowAccountId == low && item.HighAccountId == high, cancellationToken);
+            .FirstOrDefaultAsync(
+                item => item.LowAccountId == low && item.HighAccountId == high && item.TaskId == null,
+                cancellationToken);
         if (thread is null)
         {
             thread = new TeskilatThread
@@ -176,6 +248,21 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             };
             db.TeskilatThreads.Add(thread);
             await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+    }
+
+    private async Task<TeskilatMessageCommandResult> AppendAsync(
+        TeskilatAccount sender,
+        int recipientId,
+        TeskilatThread thread,
+        string text,
+        CancellationToken cancellationToken)
+    {
+        if (!await policy.CanSendAsync(sender.Id, recipientId, cancellationToken))
+        {
+            return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
         }
 
         db.TeskilatMessages.Add(new TeskilatMessage
@@ -188,9 +275,25 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         return TeskilatMessageCommandResult.Ok(thread.Id);
     }
 
+    private static TeskilatMessageCommandResult? InvalidBody(string? body)
+    {
+        var text = body?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return TeskilatMessageCommandResult.Fail("İleti boş olamaz.");
+        }
+
+        if (text.Length > MaxBodyLength)
+        {
+            return TeskilatMessageCommandResult.Fail("İleti en fazla 2000 karakter olabilir.");
+        }
+
+        return null;
+    }
+
     private IQueryable<TeskilatThread> VisibleThreads(TeskilatAccount viewer)
     {
-        var query = db.TeskilatThreads.AsNoTracking();
+        var query = db.TeskilatThreads.AsNoTracking().Where(thread => thread.TaskId == null);
         if (viewer.Rank == TeskilatRank.Parent)
         {
             return query;

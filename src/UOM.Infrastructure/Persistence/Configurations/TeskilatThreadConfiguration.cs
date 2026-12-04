@@ -15,7 +15,16 @@ public class TeskilatThreadConfiguration : IEntityTypeConfiguration<TeskilatThre
 
         builder.HasIndex(e => new { e.LowAccountId, e.HighAccountId })
             .IsUnique()
-            .HasFilter("[IsDeleted] = 0");
+            .HasFilter("[TaskId] IS NULL AND [IsDeleted] = 0");
+
+        builder.HasIndex(e => e.TaskId)
+            .IsUnique()
+            .HasFilter("[TaskId] IS NOT NULL AND [IsDeleted] = 0");
+
+        builder.HasOne<TeskilatTask>()
+            .WithMany()
+            .HasForeignKey(e => e.TaskId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<TeskilatAccount>()
             .WithMany()

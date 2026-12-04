@@ -77,7 +77,10 @@ public class TeskilatParentScreenIntegrationTests
         board.Should().NotContain("teskilat-board__cable");
 
         var catalog = Section(board, "teskilat-board__catalog");
-        Regex.IsMatch(catalog, "<a\\b").Should().BeFalse();
+        foreach (var (_, slug) in ManisaDistrictCatalog.All)
+        {
+            catalog.Should().Contain($"href=\"/teskilat-alani/ilce/{slug}\"");
+        }
         Regex.Matches(catalog, "class=\"teskilat-board__district\"").Count
             .Should().Be(ManisaDistrictCatalog.All.Length);
         foreach (var (name, slug) in ManisaDistrictCatalog.All)
@@ -89,6 +92,8 @@ public class TeskilatParentScreenIntegrationTests
         }
 
         var ahmetliCard = Card(catalog, "id=\"ilce-ahmetli\"");
+        ahmetliCard.IndexOf("<form", StringComparison.Ordinal)
+            .Should().BeGreaterThan(ahmetliCard.IndexOf("</a>", StringComparison.Ordinal));
         ahmetliCard.Should().Contain("Yeni görev ver");
         ahmetliCard.Should().Contain("İlçeyi Düzenle");
         ahmetliCard.Should().Contain("name=\"password\"");
@@ -157,8 +162,14 @@ public class TeskilatParentScreenIntegrationTests
         both.Should().Contain(AkhisarTitle);
         Cable(both, AkhisarTitle).Should().Contain("teskilat-board__cable--verildi");
         Regex.Matches(both, "teskilat-board__cable--").Count.Should().Be(3);
+        var catalogAfter = Section(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__catalog");
+        var ahmetliAfter = Card(catalogAfter, "id=\"ilce-ahmetli\"");
+        var linkEnd = ahmetliAfter.IndexOf("</a>", StringComparison.Ordinal);
+        var formAt = ahmetliAfter.IndexOf("<form", StringComparison.Ordinal);
+        linkEnd.Should().BeGreaterThan(0);
+        formAt.Should().BeGreaterThan(linkEnd);
         Regex.IsMatch(
-            Section(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__catalog"),
+            Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog"),
             "<a\\b").Should().BeFalse();
 
         var taskList = await parent.GetStringAsync("/teskilat-alani/gorevler");
