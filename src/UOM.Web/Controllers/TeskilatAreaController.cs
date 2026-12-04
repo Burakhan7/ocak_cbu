@@ -17,6 +17,7 @@ public sealed class TeskilatAreaController(
     TeskilatPermissionService permissions,
     TeskilatMessageService messages,
     TeskilatTaskService tasks,
+    IWebHostEnvironment environment,
     ILogger<TeskilatAreaController> logger) : Controller
 {
     [AllowAnonymous]
@@ -380,7 +381,22 @@ public sealed class TeskilatAreaController(
             return denied;
         }
 
-        return View(await ParentScreenAsync(cancellationToken));
+        var account = await CurrentAccountAsync(cancellationToken);
+        if (account is null)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        var board = await tasks.GetBoardDistrictsAsync(cancellationToken);
+        return View(new TeskilatBoardPageModel
+        {
+            Name = account.Name,
+            LogoUrl = ExistingLogoUrl(),
+            Error = TempData["BoardError"] as string,
+            Connected = MapDistricts(board.Connected),
+            Districts = MapDistricts(board.Districts),
+        });
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -396,9 +412,8 @@ public sealed class TeskilatAreaController(
         var result = await accounts.OpenChildAsync(id, password ?? string.Empty, cancellationToken);
         if (!result.Succeeded)
         {
-            var page = await ParentScreenAsync(cancellationToken);
-            page.Error = result.Error;
-            return View(nameof(ParentScreen), page);
+            RememberBoardError(result.Error);
+            return RedirectToAction(nameof(ParentScreen));
         }
 
         logger.LogInformation("Teşkilat child hesabı merkezden açıldı: {AccountId}", id);
@@ -494,9 +509,8 @@ public sealed class TeskilatAreaController(
         var result = await messages.SendAsync(account, recipientId, body, cancellationToken);
         if (!result.Succeeded)
         {
-            var page = await ParentScreenAsync(cancellationToken);
-            page.Error = result.Error;
-            return View(nameof(ParentScreen), page);
+            RememberBoardError(result.Error);
+            return RedirectToAction(nameof(ParentScreen));
         }
 
         logger.LogInformation("Teşkilat iletisi merkezden: {SenderId} -> {RecipientId}", account.Id, recipientId);
@@ -523,9 +537,8 @@ public sealed class TeskilatAreaController(
         var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
         if (result.Forbidden || !result.Succeeded)
         {
-            var page = await ParentScreenAsync(cancellationToken);
-            page.Error = result.Error;
-            return View(nameof(ParentScreen), page);
+            RememberBoardError(result.Error);
+            return RedirectToAction(nameof(ParentScreen));
         }
 
         logger.LogInformation("Teşkilat görevi merkezden: {AssignerId} -> {AssigneeId}", account.Id, assigneeId);
@@ -606,77 +619,55 @@ public sealed class TeskilatAreaController(
             }).ToList(),
         };
 
-    private async Task<TeskilatParentScreenModel> ParentScreenAsync(CancellationToken cancellationToken)
-    {
-        var account = await CurrentAccountAsync(cancellationToken);
-        var rows = await accounts.ListAsync(cancellationToken);
-        var pairs = await permissions.ListAsync(cancellationToken);
-        var threads = account is null
-            ? []
-            : await messages.ListAsync(account, cancellationToken);
-        var opened = new List<TeskilatParentThreadModel>();
-        if (account is not null)
+    private static List<TeskilatBoardDistrictModel> MapDistricts(IReadOnlyList<TeskilatBoardDistrict> districts) =>
+        districts.Select(district => new TeskilatBoardDistrictModel
         {
-            foreach (var thread in threads)
-            {
-                var detail = await messages.OpenAsync(account, thread.Id, cancellationToken);
-                if (detail is null)
-                {
-                    continue;
-                }
+            Name = district.Name,
+            Slug = district.Slug,
+        }).ToList();
 
-                opened.Add(new TeskilatParentThreadModel
-                {
-                    Title = detail.Title,
-                    Messages = detail.Messages.Select(message => new TeskilatMessageLineModel
-                    {
-                        SenderName = message.SenderName,
-                        Body = message.Body,
-                    }).ToList(),
-                });
-            }
+    private void RememberBoardError(string? error)
+    {
+        if (!string.IsNullOrEmpty(error))
+        {
+            TempData["BoardError"] = error;
+        }
+    }
+
+    private string? ExistingLogoUrl()
+    {
+        var root = environment.WebRootPath;
+        if (string.IsNullOrEmpty(root))
+        {
+            return null;
         }
 
-        var children = await tasks.ChildrenAsync(cancellationToken);
-        var taskRows = account is null ? [] : await tasks.ListAsync(account, cancellationToken);
-        var recipients = account is null ? [] : await messages.RecipientsAsync(account, cancellationToken);
-        return new TeskilatParentScreenModel
+        var brand = Path.Combine(root, "img", "brand");
+        if (!Directory.Exists(brand))
         {
-            ChildToChildEnabled = await permissions.ChildToChildEnabledAsync(cancellationToken),
-            Accounts = rows.Select(row => new TeskilatAccountRowModel
+            return null;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(brand).Order(StringComparer.Ordinal))
+        {
+            var name = Path.GetFileName(file);
+            if (string.IsNullOrEmpty(name)
+                || name.Contains("placeholder", StringComparison.OrdinalIgnoreCase)
+                || !name.Contains("logo", StringComparison.OrdinalIgnoreCase))
             {
-                Id = row.Id,
-                Name = row.Name,
-                Rank = RankName(row.Rank),
-                IsOpen = row.IsOpen,
-                CanToggle = row.Rank == TeskilatRank.Child,
-            }).ToList(),
-            Pairs = pairs.Select(pair => new TeskilatPermissionRowModel
+                continue;
+            }
+
+            var extension = Path.GetExtension(name);
+            if (extension is not (".svg" or ".png" or ".webp" or ".jpg" or ".jpeg"))
             {
-                Id = pair.Id,
-                FromName = pair.FromName,
-                ToName = pair.ToName,
-                IsOpen = pair.IsOpen,
-            }).ToList(),
-            Recipients = recipients.Select(recipient => new TeskilatRecipientOptionModel
-            {
-                Id = recipient.Id,
-                Name = recipient.Name,
-            }).ToList(),
-            Threads = opened,
-            Children = children.Select(child => new TeskilatTaskChildModel
-            {
-                Id = child.Id,
-                Name = child.Name,
-            }).ToList(),
-            Tasks = taskRows.Select(task => new TeskilatTaskListItemModel
-            {
-                Id = task.Id,
-                Title = task.Title,
-                Body = task.Body,
-                AssigneeName = task.AssigneeName,
-            }).ToList(),
-        };
+                continue;
+            }
+
+            return "/img/brand/" + Uri.EscapeDataString(name);
+        }
+
+        return null;
     }
 
     private async Task<TeskilatTasksPageModel> TaskListAsync(TeskilatAccount account, CancellationToken cancellationToken)

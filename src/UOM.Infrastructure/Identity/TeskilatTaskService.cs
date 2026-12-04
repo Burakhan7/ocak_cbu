@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using UOM.Domain.Entities;
 using UOM.Domain.Enums;
 using UOM.Infrastructure.Persistence;
+using UOM.Infrastructure.Persistence.Seed;
 
 namespace UOM.Infrastructure.Identity;
 
@@ -11,6 +12,12 @@ public sealed record TeskilatTaskListItem(int Id, string Title, string Body, str
 public sealed record TeskilatTaskView(int Id, string Title, string Body, string AssigneeName);
 
 public sealed record TeskilatTaskChildOption(int Id, string Name);
+
+public sealed record TeskilatBoardDistrict(string Name, string Slug);
+
+public sealed record TeskilatBoardDistricts(
+    IReadOnlyList<TeskilatBoardDistrict> Connected,
+    IReadOnlyList<TeskilatBoardDistrict> Districts);
 
 public sealed record TeskilatTaskCommandResult(bool Succeeded, bool Forbidden, int? TaskId, string? Error)
 {
@@ -129,6 +136,54 @@ public sealed class TeskilatTaskService(AppDbContext db)
         db.TeskilatTasks.Add(task);
         await db.SaveChangesAsync(cancellationToken);
         return TeskilatTaskCommandResult.Ok(task.Id);
+    }
+
+    // Görev kaydında bitiş alanı yok; silinmemiş her görev aktiftir.
+    public async Task<TeskilatBoardDistricts> GetBoardDistrictsAsync(CancellationToken cancellationToken = default)
+    {
+        var districts = ManisaDistrictCatalog.All
+            .Select(entry => new TeskilatBoardDistrict(entry.Name, entry.Slug))
+            .ToList();
+        var assigneeIds = await db.TeskilatTasks.AsNoTracking()
+            .Select(task => task.AssigneeAccountId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        if (assigneeIds.Count == 0)
+        {
+            return new TeskilatBoardDistricts([], districts);
+        }
+
+        var accounts = await db.TeskilatAccounts.AsNoTracking()
+            .Where(account => assigneeIds.Contains(account.Id))
+            .Select(account => new { account.Name, account.DistrictId })
+            .ToListAsync(cancellationToken);
+        var districtIds = accounts
+            .Where(account => account.DistrictId != null)
+            .Select(account => account.DistrictId!.Value)
+            .Distinct()
+            .ToArray();
+        var linked = await db.Districts.AsNoTracking()
+            .Where(district => districtIds.Contains(district.Id))
+            .Select(district => new { district.Id, district.Name, district.Slug })
+            .ToListAsync(cancellationToken);
+        var byId = linked.ToDictionary(district => district.Id);
+        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        var connected = districts.Where(district => accounts.Any(account =>
+        {
+            if (compare.Equals(account.Name, district.Name))
+            {
+                return true;
+            }
+
+            if (account.DistrictId is not int id || !byId.TryGetValue(id, out var match))
+            {
+                return false;
+            }
+
+            return string.Equals(match.Slug, district.Slug, StringComparison.OrdinalIgnoreCase)
+                || compare.Equals(match.Name, district.Name);
+        })).ToList();
+        return new TeskilatBoardDistricts(connected, districts);
     }
 
     private IQueryable<TeskilatTask> Visible(TeskilatAccount viewer)

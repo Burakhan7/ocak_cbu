@@ -148,28 +148,22 @@ public sealed class TeskilatTaskPageModel
     public string AssigneeName { get; set; } = string.Empty;
 }
 
-public sealed class TeskilatParentScreenModel
+public sealed class TeskilatBoardPageModel
 {
+    public string Name { get; set; } = string.Empty;
+
+    public string? LogoUrl { get; set; }
+
     public string? Error { get; set; }
 
-    public bool ChildToChildEnabled { get; set; }
+    public IReadOnlyList<TeskilatBoardDistrictModel> Connected { get; set; } = [];
 
-    public IReadOnlyList<TeskilatAccountRowModel> Accounts { get; set; } = [];
-
-    public IReadOnlyList<TeskilatPermissionRowModel> Pairs { get; set; } = [];
-
-    public IReadOnlyList<TeskilatRecipientOptionModel> Recipients { get; set; } = [];
-
-    public IReadOnlyList<TeskilatParentThreadModel> Threads { get; set; } = [];
-
-    public IReadOnlyList<TeskilatTaskChildModel> Children { get; set; } = [];
-
-    public IReadOnlyList<TeskilatTaskListItemModel> Tasks { get; set; } = [];
+    public IReadOnlyList<TeskilatBoardDistrictModel> Districts { get; set; } = [];
 }
 
-public sealed class TeskilatParentThreadModel
+public sealed class TeskilatBoardDistrictModel
 {
-    public string Title { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
 
-    public IReadOnlyList<TeskilatMessageLineModel> Messages { get; set; } = [];
+    public string Slug { get; set; } = string.Empty;
 }
