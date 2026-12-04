@@ -1,3 +1,4 @@
+@using System.Linq
 @model TeskilatDistrictPageModel
 @{
     ViewData["Title"] = Model.Name;
@@ -29,43 +30,33 @@
         </form>
     </header>
 
-    <article class="teskilat-district__card">
-        <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
-        <div class="teskilat-district__card-body">
-            <h1>@Model.Name</h1>
-            @if (Model.Tasks.Count == 0)
-            {
-                <p class="teskilat-district__empty">Görev yok.</p>
-            }
-            else
-            {
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="teskilat-board__alert" role="alert">@Model.Error</p>
+    }
+
+    @if (Model.Tasks.Count > 0)
+    {
+        <article class="teskilat-district__card">
+            <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
+            <div class="teskilat-district__card-body">
+                <h1>@Model.Name</h1>
                 <ul class="teskilat-district__tasks">
                     @foreach (var task in Model.Tasks)
                     {
                         var current = task.Id == Model.SelectedTaskId;
                         <li>
-                            <a href="/teskilat-alani/ilce/@Model.Slug?gorev=@task.Id" aria-current="@(current ? "true" : "false")">
+                            <a href="/teskilat-alani/ilce/@Model.Slug?gorev=@task.Id@(Model.OpenArchiveId is int open ? $"&arsiv={open}" : "")" aria-current="@(current ? "true" : "false")">
                                 <span>@task.Title</span>
                                 <span class="teskilat-district__progress teskilat-district__progress--@TeskilatTaskProgressText.Cable(task.Progress)">@task.ProgressLabel</span>
                             </a>
                         </li>
                     }
                 </ul>
-            }
-        </div>
-    </article>
+            </div>
+        </article>
 
-    <section class="teskilat-district__chat" aria-label="@Model.Name yazışması">
-        @if (!string.IsNullOrEmpty(Model.Error))
-        {
-            <p class="teskilat-board__alert" role="alert">@Model.Error</p>
-        }
-        @if (Model.SelectedTaskId is null)
-        {
-            <p class="teskilat-district__empty">Sohbet bir göreve aittir.</p>
-        }
-        else
-        {
+        <section class="teskilat-district__chat" aria-label="@Model.Name yazışması">
             @if (Model.Messages.Count == 0)
             {
                 <p class="teskilat-district__empty">Bu görevde ileti yok.</p>
@@ -89,8 +80,66 @@
                 </label>
                 <button type="submit" class="btn btn-primary">Gönder</button>
             </form>
-        }
-    </section>
+        </section>
+    }
+    else if (Model.Archives.Count == 0)
+    {
+        <h1 class="teskilat-district__name">@Model.Name</h1>
+        <p class="teskilat-district__empty">Görev yok.</p>
+    }
+    else
+    {
+        <h1 class="teskilat-district__name">@Model.Name</h1>
+    }
+
+    @if (Model.OpenArchiveId is int openArchiveId)
+    {
+        var openArchive = Model.Archives.First(item => item.TaskId == openArchiveId);
+        <section class="teskilat-district__archive-chat" aria-label="@openArchive.Title arşivi">
+            <p class="teskilat-archive__district">@openArchive.DistrictName</p>
+            <h2>@openArchive.Title</h2>
+            <p class="teskilat-district__empty">Bu yazışma salt okunur.</p>
+            <div class="teskilat-district__archive-scroll">
+                @if (Model.ArchiveMessages.Count == 0)
+                {
+                    <p class="teskilat-district__empty">Bu görevde ileti yok.</p>
+                }
+                else
+                {
+                    <ol class="teskilat-district__lines">
+                        @foreach (var line in Model.ArchiveMessages)
+                        {
+                            <li class="teskilat-district__line">
+                                <strong>@line.SenderName</strong>
+                                <p>@line.Body</p>
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        </section>
+    }
+
+    @if (Model.Archives.Any(item => item.TaskId != Model.OpenArchiveId))
+    {
+        <ul class="teskilat-district__archives">
+            @foreach (var archive in Model.Archives)
+            {
+                if (archive.TaskId == Model.OpenArchiveId)
+                {
+                    continue;
+                }
+
+                var gorev = Model.SelectedTaskId is int selectedId ? $"&gorev={selectedId}" : "";
+                <li>
+                    <a class="teskilat-district__archive" href="/teskilat-alani/ilce/@Model.Slug?arsiv=@archive.TaskId@gorev">
+                        <span class="teskilat-archive__district">@archive.DistrictName</span>
+                        <span class="teskilat-archive__title">@archive.Title</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
 </div>
 </body>
 </html>

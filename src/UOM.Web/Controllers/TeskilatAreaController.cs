@@ -445,14 +445,14 @@ public sealed class TeskilatAreaController(
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpGet("ilce/{slug}")]
-    public async Task<IActionResult> District(string slug, int? gorev, CancellationToken cancellationToken)
+    public async Task<IActionResult> District(string slug, int? gorev, int? arsiv, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
             return denied;
         }
 
-        var page = await DistrictPageAsync(slug, gorev, cancellationToken);
+        var page = await DistrictPageAsync(slug, gorev, arsiv, cancellationToken);
         if (page is null)
         {
             return RedirectToAction(nameof(ParentScreen));
@@ -484,7 +484,7 @@ public sealed class TeskilatAreaController(
 
         if (!await tasks.AssigneeOwnsAsync(district.AccountId ?? 0, taskId, cancellationToken))
         {
-            var missing = await DistrictPageAsync(slug, null, cancellationToken);
+            var missing = await DistrictPageAsync(slug, null, null, cancellationToken);
             if (missing is null)
             {
                 return RedirectToAction(nameof(ParentScreen));
@@ -497,7 +497,7 @@ public sealed class TeskilatAreaController(
         var result = await messages.SendOnTaskAsync(account, taskId, body, cancellationToken);
         if (!result.Succeeded)
         {
-            var page = await DistrictPageAsync(slug, taskId, cancellationToken);
+            var page = await DistrictPageAsync(slug, taskId, null, cancellationToken);
             if (page is null)
             {
                 return RedirectToAction(nameof(ParentScreen));
@@ -882,6 +882,7 @@ public sealed class TeskilatAreaController(
     private async Task<TeskilatDistrictPageModel?> DistrictPageAsync(
         string slug,
         int? gorev,
+        int? arsiv,
         CancellationToken cancellationToken)
     {
         var district = await FindDistrictAsync(slug, cancellationToken);
@@ -893,10 +894,17 @@ public sealed class TeskilatAreaController(
         var rows = district.AccountId is int accountId
             ? await tasks.ListForAssigneeAsync(accountId, cancellationToken)
             : [];
+        var archives = district.AccountId is int ownerId
+            ? await messages.ListArchiveForAssigneeAsync(ownerId, cancellationToken)
+            : [];
         var selected = rows.FirstOrDefault(item => item.Id == gorev) ?? rows.FirstOrDefault();
         var lines = selected is null
             ? []
             : await messages.MessagesForTaskAsync(selected.Id, cancellationToken);
+        var open = archives.FirstOrDefault(item => item.TaskId == arsiv);
+        var archiveLines = open is null
+            ? []
+            : await messages.MessagesForTaskAsync(open.TaskId, cancellationToken);
         return new TeskilatDistrictPageModel
         {
             Name = district.Name,
@@ -904,6 +912,7 @@ public sealed class TeskilatAreaController(
             Monogram = TeskilatMonogram.From(district.Name),
             HasAccount = district.AccountId is not null,
             SelectedTaskId = selected?.Id,
+            OpenArchiveId = open?.TaskId,
             Tasks = rows.Select(item => new TeskilatDistrictTaskModel
             {
                 Id = item.Id,
@@ -912,6 +921,17 @@ public sealed class TeskilatAreaController(
                 ProgressLabel = TeskilatTaskProgressText.Label(item.Progress),
             }).ToList(),
             Messages = lines.Select(line => new TeskilatMessageLineModel
+            {
+                SenderName = line.SenderName,
+                Body = line.Body,
+            }).ToList(),
+            Archives = archives.Select(item => new TeskilatArchiveRowModel
+            {
+                TaskId = item.TaskId,
+                DistrictName = item.DistrictName,
+                Title = item.Title,
+            }).ToList(),
+            ArchiveMessages = archiveLines.Select(line => new TeskilatMessageLineModel
             {
                 SenderName = line.SenderName,
                 Body = line.Body,

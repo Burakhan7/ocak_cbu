@@ -105,6 +105,11 @@ public class TeskilatParentScreenIntegrationTests
         var hover = css.IndexOf(".teskilat-board__district:hover", StringComparison.Ordinal);
         hover.Should().BeGreaterThanOrEqualTo(0);
         css[hover..Math.Min(css.Length, hover + 280)].Should().Contain("transform: none");
+        css.IndexOf(".teskilat-board__district:hover:has(.teskilat-board__menu)", StringComparison.Ordinal)
+            .Should().BeGreaterThan(hover);
+        css.Should().Contain("::details-content");
+        css.Should().Contain("filter: blur(5px)");
+        css.Should().NotContain("backdrop-filter: blur");
         css.Should().Contain(".manisa-map__district:hover .manisa-map__shape");
         css.Should().Contain("translateY(-6px)");
 

@@ -67,6 +67,40 @@ public class TeskilatArchiveIntegrationTests
         card.Should().Contain("Sürüyor");
         card.Should().NotContain(FinishedTitle);
         card.Should().NotContain(SilentTitle);
+        district.Should().Contain($"/teskilat-alani/ilce/ahmetli?arsiv={finishedId}");
+        district.Should().NotContain(FinishedMessage);
+
+        var onlyArchive = Text(await parent.GetStringAsync("/teskilat-alani/ilce/akhisar"));
+        onlyArchive.Should().Contain(">Akhisar<");
+        onlyArchive.Should().Contain(SilentTitle);
+        onlyArchive.Should().Contain($"href=\"/teskilat-alani/ilce/akhisar?arsiv={silentId}\"");
+        onlyArchive.Should().NotContain("teskilat-district__card");
+        onlyArchive.Should().NotContain("Sohbet bir göreve aittir.");
+        onlyArchive.Should().NotContain("<textarea");
+        var silentOnDistrict = Text(await parent.GetStringAsync($"/teskilat-alani/ilce/akhisar?arsiv={silentId}"));
+        silentOnDistrict.Should().Contain("teskilat-district__archive-scroll");
+        silentOnDistrict.Should().Contain("Bu görevde ileti yok.");
+        silentOnDistrict.Should().NotContain("<textarea");
+        silentOnDistrict.Should().NotContain("teskilat-district__card");
+
+        var otherId = await AssignAsync(parent, ahmetliId, "Ikinci arsiv", "Ikinci metin");
+        var otherFinished = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{otherId}/ilerleme",
+            Fields(await parent.GetStringAsync("/teskilat-alani/gorevler"), ("progress", "Bitti")));
+        otherFinished.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var openedArchive = Text(await parent.GetStringAsync($"/teskilat-alani/ilce/ahmetli?arsiv={finishedId}"));
+        Between(openedArchive, "teskilat-district__archive-scroll", "teskilat-district__archives")
+            .Should().Contain(FinishedMessage);
+        openedArchive.Should().Contain("teskilat-district__card");
+        openedArchive.Should().Contain(RunningTitle);
+        openedArchive.Should().Contain($"arsiv={otherId}");
+        Regex.IsMatch(openedArchive, $"href=\"/teskilat-alani/ilce/ahmetli\\?arsiv={finishedId}\"").Should().BeFalse();
+        var replaced = Text(await parent.GetStringAsync($"/teskilat-alani/ilce/ahmetli?arsiv={otherId}"));
+        var replacedChat = Between(replaced, "teskilat-district__archive-chat", "teskilat-district__archives");
+        replacedChat.Should().Contain("Ikinci arsiv");
+        replacedChat.Should().Contain("teskilat-district__archive-scroll");
+        replacedChat.Should().NotContain(FinishedMessage);
+        replaced.Should().Contain($"arsiv={finishedId}");
 
         var archive = Text(await parent.GetStringAsync("/teskilat-alani/arsiv"));
         archive.Should().Contain("Ahmetli");
