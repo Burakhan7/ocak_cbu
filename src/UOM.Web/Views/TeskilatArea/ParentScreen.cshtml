@@ -86,27 +86,9 @@
                     @if (district.AccountId is int accountId)
                     {
                         <div class="teskilat-board__menu">
-                            <form class="teskilat-board__option" method="post" action="/teskilat-alani/merkez/gorevler">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="assigneeId" value="@accountId" />
-                                <button type="submit">Görev ekle</button>
-                                <span class="teskilat-board__option-fields">
-                                    <label class="teskilat-board__field">Başlık
-                                        <input name="title" maxlength="200" autocomplete="off" />
-                                    </label>
-                                    <label class="teskilat-board__field">Metin
-                                        <input name="body" maxlength="2000" autocomplete="off" />
-                                    </label>
-                                </span>
-                            </form>
-                            <form class="teskilat-board__option" method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/sifre">
-                                @Html.AntiForgeryToken()
-                                <button type="submit">Düzenle</button>
-                                <label class="teskilat-board__field">Şifre
-                                    <input type="password" name="password" maxlength="200" autocomplete="new-password" />
-                                </label>
-                            </form>
-                            <form class="teskilat-board__option teskilat-board__option--close" method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat">
+                            <a class="teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev">Görev ekle</a>
+                            <a class="teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle">Düzenle</a>
+                            <form class="teskilat-board__option teskilat-board__option--close" method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat" onsubmit="return confirm('Bu teşkilat hesabı kapatılsın mı?');">
                                 @Html.AntiForgeryToken()
                                 <button type="submit">Sil</button>
                             </form>

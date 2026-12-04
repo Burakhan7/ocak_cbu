@@ -512,6 +512,103 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("ilce/{slug}/gorev")]
+    public async Task<IActionResult> AddDistrictTask(string slug, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var page = await DistrictFormAsync(slug, cancellationToken);
+        return page is null ? NotFound() : View(page);
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("ilce/{slug}/gorev")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddDistrictTask(string slug, string? title, string? body, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var district = await FindDistrictAsync(slug, cancellationToken);
+        if (district?.AccountId is not int assigneeId)
+        {
+            return NotFound();
+        }
+
+        if (await CurrentAccountAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
+        if (result.Forbidden || !result.Succeeded)
+        {
+            return View(new TeskilatDistrictFormPageModel
+            {
+                Name = district.Name,
+                Slug = district.Slug,
+                Monogram = TeskilatMonogram.From(district.Name),
+                Title = title,
+                Body = body,
+                Error = result.Error,
+            });
+        }
+
+        logger.LogInformation("Teşkilat görevi ilçe sayfasından: {AssignerId} -> {AssigneeId}", account.Id, assigneeId);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("ilce/{slug}/duzenle")]
+    public async Task<IActionResult> EditDistrict(string slug, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var page = await DistrictFormAsync(slug, cancellationToken);
+        return page is null ? NotFound() : View(page);
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("ilce/{slug}/duzenle")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditDistrict(string slug, string? password, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var district = await FindDistrictAsync(slug, cancellationToken);
+        if (district?.AccountId is not int accountId)
+        {
+            return NotFound();
+        }
+
+        var result = await accounts.SetChildPasswordAsync(accountId, password ?? string.Empty, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return View(new TeskilatDistrictFormPageModel
+            {
+                Name = district.Name,
+                Slug = district.Slug,
+                Monogram = TeskilatMonogram.From(district.Name),
+                Error = result.Error,
+            });
+        }
+
+        logger.LogInformation("Teşkilat child şifresi ilçe sayfasından yazıldı: {AccountId}", accountId);
+        return RedirectToAction(nameof(ParentScreen));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpGet("arsiv")]
     public async Task<IActionResult> Archive(CancellationToken cancellationToken)
     {
@@ -936,6 +1033,22 @@ public sealed class TeskilatAreaController(
                 SenderName = line.SenderName,
                 Body = line.Body,
             }).ToList(),
+        };
+    }
+
+    private async Task<TeskilatDistrictFormPageModel?> DistrictFormAsync(string slug, CancellationToken cancellationToken)
+    {
+        var district = await FindDistrictAsync(slug, cancellationToken);
+        if (district?.AccountId is null)
+        {
+            return null;
+        }
+
+        return new TeskilatDistrictFormPageModel
+        {
+            Name = district.Name,
+            Slug = district.Slug,
+            Monogram = TeskilatMonogram.From(district.Name),
         };
     }
 
