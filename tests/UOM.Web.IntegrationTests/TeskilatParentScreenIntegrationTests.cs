@@ -54,9 +54,9 @@ public class TeskilatParentScreenIntegrationTests
         board.Should().Contain("site.css");
         board.Should().Contain("bootstrap.min.css");
         board.Should().NotContain("logo-placeholder");
-        board.Should().Contain("Yeni görev ver");
-        board.Should().Contain("İlçeyi Düzenle");
-        board.Should().Contain("İlçeyi Sil");
+        board.Should().Contain("Görev ekle");
+        board.Should().Contain("Düzenle");
+        board.Should().Contain(">Sil<");
         board.Should().NotContain("Başkan");
         board.Should().NotContain("Adres");
         board.Should().NotContain("Telefon");
@@ -94,12 +94,13 @@ public class TeskilatParentScreenIntegrationTests
         var ahmetliCard = Card(catalog, "id=\"ilce-ahmetli\"");
         ahmetliCard.IndexOf("<form", StringComparison.Ordinal)
             .Should().BeGreaterThan(ahmetliCard.IndexOf("</a>", StringComparison.Ordinal));
-        ahmetliCard.Should().Contain("Yeni görev ver");
-        ahmetliCard.Should().Contain("İlçeyi Düzenle");
+        ahmetliCard.Should().Contain("Görev ekle");
+        ahmetliCard.Should().Contain("Düzenle");
+        ahmetliCard.Should().Contain(">Sil<");
         ahmetliCard.Should().Contain("name=\"password\"");
         ahmetliCard.Should().Contain($"/merkez/hesaplar/{ahmetliId}/kapat");
-        Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain("İlçeyi Sil");
-        Card(catalog, "id=\"ilce-sehzadeler\"").Should().NotContain("Yeni görev ver");
+        Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain(">Sil<");
+        Card(catalog, "id=\"ilce-sehzadeler\"").Should().NotContain("Görev ekle");
 
         var css = await parent.GetStringAsync("/css/site.css");
         var hover = css.IndexOf(".teskilat-board__district:hover", StringComparison.Ordinal);
@@ -107,8 +108,9 @@ public class TeskilatParentScreenIntegrationTests
         css[hover..Math.Min(css.Length, hover + 280)].Should().Contain("transform: none");
         css.IndexOf(".teskilat-board__district:hover:has(.teskilat-board__menu)", StringComparison.Ordinal)
             .Should().BeGreaterThan(hover);
-        css.Should().Contain("::details-content");
-        css.Should().Contain("filter: blur(5px)");
+        css.Should().Contain(".teskilat-board__option:hover");
+        css.Should().NotContain("::details-content");
+        css.Should().NotContain("filter: blur");
         css.Should().NotContain("backdrop-filter: blur");
         css.Should().Contain(".manisa-map__district:hover .manisa-map__shape");
         css.Should().Contain("translateY(-6px)");
@@ -133,7 +135,7 @@ public class TeskilatParentScreenIntegrationTests
         nodes.Should().Contain(">AH<");
         nodes.Should().Contain(">Ahmetli<");
         nodes.Should().NotContain(">Akhisar<");
-        nodes.Should().NotContain("Yeni görev ver");
+        nodes.Should().NotContain("Görev ekle");
         Cable(nodes, TaskTitle).Should().Contain("teskilat-board__cable--verildi");
         Regex.Matches(nodes, "teskilat-board__cable--").Count.Should().Be(1);
         Regex.Matches(nodes, "class=\"teskilat-board__node\"").Count.Should().Be(1);
@@ -212,9 +214,9 @@ public class TeskilatParentScreenIntegrationTests
         childHome.Should().NotContain("href=\"/teskilat-alani/izinler\"");
         childHome.Should().Contain("href=\"/teskilat-alani/yazismalar\"");
         childHome.Should().Contain("href=\"/teskilat-alani/gorevler\"");
-        childHome.Should().NotContain("Yeni görev ver");
-        childHome.Should().NotContain("İlçeyi Düzenle");
-        childHome.Should().NotContain("İlçeyi Sil");
+        childHome.Should().NotContain("Görev ekle");
+        childHome.Should().NotContain(">Düzenle<");
+        childHome.Should().NotContain(">Sil<");
 
         var refused = await child.GetAsync("/teskilat-alani/merkez");
         refused.StatusCode.Should().Be(HttpStatusCode.Redirect);

@@ -1712,6 +1712,7 @@ body.teskilat-board {
   min-height: 11.25rem;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -1754,126 +1755,110 @@ body.teskilat-board {
 }
 
 .teskilat-board__menu {
-  margin: 0;
-}
-
-.teskilat-board__menu > summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--color-brand-secondary);
-}
-
-.teskilat-board__menu > summary::-webkit-details-marker {
-  display: none;
-}
-
-.teskilat-board__menu-panel {
-  display: none;
   position: absolute;
-  z-index: 4;
-  top: 0.45rem;
-  right: 0.45rem;
-  left: 0.45rem;
+  z-index: 2;
+  inset: 0.45rem;
+  display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.3rem;
   margin: 0;
-  padding: 0.65rem;
+  padding: 0.3rem;
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.42);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  opacity: 0;
 }
 
-.teskilat-board__district:hover > .teskilat-board__menu::details-content,
-.teskilat-board__district:focus-within > .teskilat-board__menu::details-content,
-.teskilat-board__menu[open]::details-content {
-  display: block;
-  content-visibility: visible;
+.teskilat-board__district:hover > .teskilat-board__menu,
+.teskilat-board__district:focus-within > .teskilat-board__menu {
+  opacity: 1;
 }
 
-.teskilat-board__district:hover .teskilat-board__menu-panel,
-.teskilat-board__district:focus-within .teskilat-board__menu-panel,
-.teskilat-board__menu[open] .teskilat-board__menu-panel {
-  display: flex;
-}
-
-.teskilat-board__district:hover:has(.teskilat-board__menu) > .teskilat-board__district-link,
-.teskilat-board__district:focus-within:has(.teskilat-board__menu) > .teskilat-board__district-link,
-.teskilat-board__district:has(.teskilat-board__menu[open]) > .teskilat-board__district-link {
-  filter: blur(5px);
-}
-
-.teskilat-board__menu-panel form,
-.teskilat-board__menu-panel label,
-.teskilat-board__menu-panel input,
-.teskilat-board__menu-panel textarea,
-.teskilat-board__menu-panel button,
-.teskilat-board__field {
-  pointer-events: auto;
-}
-
-.teskilat-board__menu-panel form,
-.teskilat-board__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.teskilat-board__menu-panel input,
-.teskilat-board__menu-panel textarea {
-  width: 100%;
-  margin: 0;
-  padding: 0.3rem 0.45rem;
-  font: inherit;
-  font-weight: 500;
-  color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
-.teskilat-board__menu-panel button {
-  margin: 0;
-  padding: 0.35rem 0.55rem;
-  font: inherit;
-  font-weight: 700;
-  color: #fff;
-  background: var(--color-brand-primary);
-  border: 1px solid var(--color-brand-primary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.teskilat-board__menu-panel .teskilat-board__menu-close {
-  color: var(--color-danger);
-  background: transparent;
-  border-color: var(--color-danger);
-}
-
-.teskilat-board__district:hover,
-.teskilat-board__district:focus-within,
-.teskilat-board__district:has(.teskilat-board__menu[open]) {
-  z-index: 3;
+.teskilat-board__district:hover:has(.teskilat-board__menu),
+.teskilat-board__district:focus-within:has(.teskilat-board__menu) {
+  background: rgba(255, 255, 255, 0.5);
   transform: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .teskilat-board__menu > summary {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
+.teskilat-board__district:hover:has(.teskilat-board__menu) > .teskilat-board__district-link,
+.teskilat-board__district:focus-within:has(.teskilat-board__menu) > .teskilat-board__district-link {
+  opacity: 0.4;
+}
+
+.teskilat-board__option,
+.teskilat-board__option:hover,
+.teskilat-board__option:focus-within {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0.2rem 0.4rem;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: var(--radius-sm);
+  transform: none;
+}
+
+.teskilat-board__district:hover > .teskilat-board__menu .teskilat-board__option,
+.teskilat-board__district:focus-within > .teskilat-board__menu .teskilat-board__option {
+  pointer-events: auto;
+}
+
+.teskilat-board__option:hover,
+.teskilat-board__option:focus-within {
+  background: #ffffff;
+}
+
+.teskilat-board__option-fields {
+  display: flex;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.teskilat-board__option .teskilat-board__field {
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.teskilat-board__option input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0.05rem 0.3rem;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.teskilat-board__option button {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-brand-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.teskilat-board__option--close button {
+  color: var(--color-danger);
 }
 
 @media (max-width: 575.98px) {
