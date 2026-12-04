@@ -28,7 +28,8 @@ public sealed record TeskilatBoardCable(string Title, TeskilatTaskProgress Progr
 public sealed record TeskilatBoardDistrict(
     string Name,
     string Slug,
-    IReadOnlyList<TeskilatBoardCable> Cables);
+    IReadOnlyList<TeskilatBoardCable> Cables,
+    int? AccountId);
 
 public sealed record TeskilatBoardDistricts(
     IReadOnlyList<TeskilatBoardDistrict> Connected,
@@ -185,9 +186,31 @@ public sealed class TeskilatTaskService(AppDbContext db)
     // Silinmemiş her görev bir kablodur. Bitti olanlar bu fazda panoda kalır.
     public async Task<TeskilatBoardDistricts> GetBoardDistrictsAsync(CancellationToken cancellationToken = default)
     {
-        var districts = ManisaDistrictCatalog.All
-            .Select(entry => new TeskilatBoardDistrict(entry.Name, entry.Slug, []))
-            .ToList();
+        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        var children = await db.TeskilatAccounts.AsNoTracking()
+            .Where(account => account.Rank == TeskilatRank.Child)
+            .Select(account => new { account.Id, account.Name, account.DistrictId })
+            .ToListAsync(cancellationToken);
+        var childDistrictIds = children
+            .Where(account => account.DistrictId != null)
+            .Select(account => account.DistrictId!.Value)
+            .Distinct()
+            .ToArray();
+        var childLinks = await db.Districts.AsNoTracking()
+            .Where(district => childDistrictIds.Contains(district.Id))
+            .Select(district => new { district.Id, district.Name, district.Slug })
+            .ToListAsync(cancellationToken);
+        var childById = childLinks.ToDictionary(
+            district => district.Id,
+            district => new DistrictMatch(district.Id, district.Name, district.Slug));
+        var districts = new List<TeskilatBoardDistrict>();
+        foreach (var entry in ManisaDistrictCatalog.All)
+        {
+            var shell = new TeskilatBoardDistrict(entry.Name, entry.Slug, [], null);
+            var child = children.FirstOrDefault(account => Matches(account.Name, account.DistrictId, shell, childById, compare));
+            districts.Add(child is null ? shell : shell with { AccountId = child.Id });
+        }
+
         var rows = await db.TeskilatTasks.AsNoTracking()
             .OrderByDescending(task => task.CreatedAtUtc)
             .ThenByDescending(task => task.Id)
@@ -222,7 +245,6 @@ public sealed class TeskilatTaskService(AppDbContext db)
         var byId = linked.ToDictionary(
             district => district.Id,
             district => new DistrictMatch(district.Id, district.Name, district.Slug));
-        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
         var connected = new List<TeskilatBoardDistrict>();
         foreach (var district in districts)
         {

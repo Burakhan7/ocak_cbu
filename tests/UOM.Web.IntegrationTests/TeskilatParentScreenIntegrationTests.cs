@@ -54,10 +54,12 @@ public class TeskilatParentScreenIntegrationTests
         board.Should().Contain("site.css");
         board.Should().Contain("bootstrap.min.css");
         board.Should().NotContain("logo-placeholder");
-        board.Should().NotContain("Yeni görev ver");
-        board.Should().NotContain("İlçeyi Düzenle");
-        board.Should().NotContain("İlçeyi Sil");
+        board.Should().Contain("Yeni görev ver");
+        board.Should().Contain("İlçeyi Düzenle");
+        board.Should().Contain("İlçeyi Sil");
         board.Should().NotContain("Başkan");
+        board.Should().NotContain("Adres");
+        board.Should().NotContain("Telefon");
         board.Should().NotContain(TaskTitle);
 
         TeskilatMonogram.From("Yunusemre").Should().Be("YU");
@@ -86,6 +88,14 @@ public class TeskilatParentScreenIntegrationTests
             card.Should().NotContain("<img");
         }
 
+        var ahmetliCard = Card(catalog, "id=\"ilce-ahmetli\"");
+        ahmetliCard.Should().Contain("Yeni görev ver");
+        ahmetliCard.Should().Contain("İlçeyi Düzenle");
+        ahmetliCard.Should().Contain("name=\"password\"");
+        ahmetliCard.Should().Contain($"/merkez/hesaplar/{ahmetliId}/kapat");
+        Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain("İlçeyi Sil");
+        Card(catalog, "id=\"ilce-sehzadeler\"").Should().NotContain("Yeni görev ver");
+
         var css = await parent.GetStringAsync("/css/site.css");
         var hover = css.IndexOf(".teskilat-board__district:hover", StringComparison.Ordinal);
         hover.Should().BeGreaterThanOrEqualTo(0);
@@ -113,6 +123,7 @@ public class TeskilatParentScreenIntegrationTests
         nodes.Should().Contain(">AH<");
         nodes.Should().Contain(">Ahmetli<");
         nodes.Should().NotContain(">Akhisar<");
+        nodes.Should().NotContain("Yeni görev ver");
         Cable(nodes, TaskTitle).Should().Contain("teskilat-board__cable--verildi");
         Regex.Matches(nodes, "teskilat-board__cable--").Count.Should().Be(1);
         Regex.Matches(nodes, "class=\"teskilat-board__node\"").Count.Should().Be(1);
@@ -184,6 +195,9 @@ public class TeskilatParentScreenIntegrationTests
         childHome.Should().NotContain("href=\"/teskilat-alani/izinler\"");
         childHome.Should().Contain("href=\"/teskilat-alani/yazismalar\"");
         childHome.Should().Contain("href=\"/teskilat-alani/gorevler\"");
+        childHome.Should().NotContain("Yeni görev ver");
+        childHome.Should().NotContain("İlçeyi Düzenle");
+        childHome.Should().NotContain("İlçeyi Sil");
 
         var refused = await child.GetAsync("/teskilat-alani/merkez");
         refused.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -217,6 +231,118 @@ public class TeskilatParentScreenIntegrationTests
         blocked.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(blocked).Should().Be("/teskilat-alani");
         (await SwitchEnabledAsync(factory.Services)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task District_card_menu_adds_a_cable_edits_the_password_and_closes_the_account()
+    {
+        const string menuPassword = "AhmetliMenu!2026";
+        const string nextPassword = "AhmetliYeni!2026";
+        const string menuTitle = "Menu gorevi";
+        const string menuBody = "Menuden verilen gorev";
+
+        using var factory = CreateFactory();
+        var (ahmetliId, _) = await SeedAsync(factory.Services);
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+
+        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var tooShort = await parent.PostAsync(
+            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            Fields(board, ("password", "kisa")));
+        tooShort.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(tooShort).Should().Be("/teskilat-alani/merkez");
+        Text(await parent.GetStringAsync("/teskilat-alani/merkez")).Should().Contain("Şifre en az 8 karakter olmalıdır.");
+        (await ActiveAsync(factory.Services, ahmetliId)).Should().BeFalse();
+
+        var openPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var opened = await parent.PostAsync(
+            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            Fields(openPage, ("password", menuPassword)));
+        opened.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(opened).Should().Be("/teskilat-alani/merkez");
+        (await ActiveAsync(factory.Services, ahmetliId)).Should().BeTrue();
+
+        await AssignAsync(parent, ahmetliId, TaskTitle, TaskBody);
+        var menuPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var emptyTitle = await parent.PostAsync(
+            "/teskilat-alani/merkez/gorevler",
+            Fields(menuPage, ("assigneeId", ahmetliId.ToString()), ("title", ""), ("body", menuBody)));
+        Location(emptyTitle).Should().Be("/teskilat-alani/merkez");
+        Text(await parent.GetStringAsync("/teskilat-alani/merkez")).Should().Contain("Başlık zorunludur.");
+
+        var assignPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var added = await parent.PostAsync(
+            "/teskilat-alani/merkez/gorevler",
+            Fields(assignPage, ("assigneeId", ahmetliId.ToString()), ("title", menuTitle), ("body", menuBody)));
+        added.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(added).Should().Be("/teskilat-alani/merkez");
+        var nodes = Between(
+            Text(await parent.GetStringAsync("/teskilat-alani/merkez")),
+            "teskilat-board__nodes",
+            "teskilat-board__catalog");
+        nodes.Should().Contain(TaskTitle);
+        nodes.Should().Contain(menuTitle);
+        Cable(nodes, menuTitle).Should().Contain("teskilat-board__cable--verildi");
+        Regex.Matches(nodes, "teskilat-board__cable--").Count.Should().Be(2);
+        Regex.Matches(nodes, "class=\"teskilat-board__node\"").Count.Should().Be(1);
+        Text(await parent.GetStringAsync("/teskilat-alani/gorevler")).Should().Contain("Görevi ver");
+
+        var child = CreateClient(factory);
+        var childHome = await SignInAsync(child, "Ahmetli", menuPassword);
+        var blockedPassword = await child.PostAsync(
+            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            Fields(childHome, ("password", "Baskasifre!2026")));
+        blockedPassword.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(blockedPassword).Should().Be("/teskilat-alani");
+        var blockedTask = await child.PostAsync(
+            "/teskilat-alani/merkez/gorevler",
+            Fields(childHome, ("assigneeId", ahmetliId.ToString()), ("title", "Gizli gorev"), ("body", "Gizli metin")));
+        Location(blockedTask).Should().Be("/teskilat-alani");
+        (await TitleExistsAsync(factory.Services, "Gizli gorev")).Should().BeFalse();
+        var blockedClose = await child.PostAsync(
+            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat",
+            Fields(childHome));
+        Location(blockedClose).Should().Be("/teskilat-alani");
+        (await ActiveAsync(factory.Services, ahmetliId)).Should().BeTrue();
+
+        var changePage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var changed = await parent.PostAsync(
+            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/sifre",
+            Fields(changePage, ("password", nextPassword)));
+        changed.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await ActiveAsync(factory.Services, ahmetliId)).Should().BeTrue();
+        var oldPassword = CreateClient(factory);
+        var rejectedOld = await oldPassword.PostAsync(
+            "/teskilat-alani/giris",
+            Fields(await oldPassword.GetStringAsync("/teskilat-alani/giris"), ("Name", "Ahmetli"), ("Password", menuPassword)));
+        rejectedOld.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await rejectedOld.Content.ReadAsStringAsync()).Should().Contain("Geçersiz giriş denemesi.");
+        await SignInAsync(CreateClient(factory), "Ahmetli", nextPassword);
+
+        (await DistrictCountAsync(factory.Services, "ahmetli")).Should().Be(1);
+        var closePage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var closed = await parent.PostAsync(
+            $"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat",
+            Fields(closePage));
+        closed.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(closed).Should().Be("/teskilat-alani/merkez");
+        (await ActiveAsync(factory.Services, ahmetliId)).Should().BeFalse();
+        (await DistrictCountAsync(factory.Services, "ahmetli")).Should().Be(1);
+        var afterClose = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        Card(Section(afterClose, "teskilat-board__catalog"), "id=\"ilce-ahmetli\"").Should().Contain(">Ahmetli<");
+        afterClose.Should().Contain(menuTitle);
+        afterClose.Should().Contain(TaskTitle);
+        afterClose.Should().NotContain("Başkan");
+
+        var stale = await child.GetAsync("/teskilat-alani");
+        stale.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(stale).Should().StartWith("/teskilat-alani/giris");
+        var rejected = await child.PostAsync(
+            "/teskilat-alani/giris",
+            Fields(await child.GetStringAsync("/teskilat-alani/giris"), ("Name", "Ahmetli"), ("Password", nextPassword)));
+        rejected.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await rejected.Content.ReadAsStringAsync()).Should().Contain("Geçersiz giriş denemesi.");
     }
 
     private static async Task<int> AssignAsync(HttpClient client, int assigneeId, string title, string body)
@@ -278,6 +404,27 @@ public class TeskilatParentScreenIntegrationTests
         var ahmetliId = await db.TeskilatAccounts.Where(account => account.Name == "Ahmetli").Select(account => account.Id).SingleAsync();
         var akhisarId = await db.TeskilatAccounts.Where(account => account.Name == "Akhisar").Select(account => account.Id).SingleAsync();
         return (ahmetliId, akhisarId);
+    }
+
+    private static async Task<bool> ActiveAsync(IServiceProvider services, int id)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.TeskilatAccounts.Where(account => account.Id == id).Select(account => account.IsActive).SingleAsync();
+    }
+
+    private static async Task<int> DistrictCountAsync(IServiceProvider services, string slug)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Districts.CountAsync(district => district.Slug == slug);
+    }
+
+    private static async Task<bool> TitleExistsAsync(IServiceProvider services, string title)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.TeskilatTasks.AnyAsync(task => task.Title == title);
     }
 
     private static async Task<bool> SwitchEnabledAsync(IServiceProvider services)

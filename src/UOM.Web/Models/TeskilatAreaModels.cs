@@ -174,6 +174,8 @@ public sealed class TeskilatBoardDistrictModel
 
     public string Monogram { get; set; } = string.Empty;
 
+    public int? AccountId { get; set; }
+
     public IReadOnlyList<TeskilatBoardCableModel> Cables { get; set; } = [];
 }
 
