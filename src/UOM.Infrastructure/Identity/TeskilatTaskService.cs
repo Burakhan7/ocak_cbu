@@ -25,6 +25,8 @@ public sealed record TeskilatTaskChildOption(int Id, string Name);
 
 public sealed record TeskilatBoardCable(string Title, TeskilatTaskProgress Progress);
 
+public sealed record TeskilatDistrictTask(int Id, string Title, TeskilatTaskProgress Progress);
+
 public sealed record TeskilatBoardDistrict(
     string Name,
     string Slug,
@@ -181,6 +183,18 @@ public sealed class TeskilatTaskService(AppDbContext db)
         task.Progress = progress;
         await db.SaveChangesAsync(cancellationToken);
         return TeskilatTaskCommandResult.Ok(task.Id);
+    }
+
+    public async Task<IReadOnlyList<TeskilatDistrictTask>> ListForAssigneeAsync(
+        int assigneeId,
+        CancellationToken cancellationToken = default)
+    {
+        return await db.TeskilatTasks.AsNoTracking()
+            .Where(task => task.AssigneeAccountId == assigneeId)
+            .OrderByDescending(task => task.CreatedAtUtc)
+            .ThenByDescending(task => task.Id)
+            .Select(task => new TeskilatDistrictTask(task.Id, task.Title, task.Progress))
+            .ToListAsync(cancellationToken);
     }
 
     // Silinmemiş her görev bir kablodur. Bitti olanlar bu fazda panoda kalır.

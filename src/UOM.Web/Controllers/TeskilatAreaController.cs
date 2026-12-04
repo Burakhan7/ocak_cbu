@@ -439,6 +439,75 @@ public sealed class TeskilatAreaController(
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("ilce/{slug}")]
+    public async Task<IActionResult> District(string slug, int? gorev, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var page = await DistrictPageAsync(slug, gorev, cancellationToken);
+        if (page is null)
+        {
+            return RedirectToAction(nameof(ParentScreen));
+        }
+
+        return View(page);
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("ilce/{slug}/gorev/{taskId:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendDistrict(string slug, int taskId, string? body, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await CurrentAccountAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var district = await FindDistrictAsync(slug, cancellationToken);
+        if (district is null)
+        {
+            return RedirectToAction(nameof(ParentScreen));
+        }
+
+        var owned = await tasks.ListForAssigneeAsync(district.AccountId ?? 0, cancellationToken);
+        if (owned.All(item => item.Id != taskId))
+        {
+            var missing = await DistrictPageAsync(slug, null, cancellationToken);
+            if (missing is null)
+            {
+                return RedirectToAction(nameof(ParentScreen));
+            }
+
+            missing.Error = "Görev bulunamadı.";
+            return View(nameof(District), missing);
+        }
+
+        var result = await messages.SendOnTaskAsync(account, taskId, body, cancellationToken);
+        if (!result.Succeeded)
+        {
+            var page = await DistrictPageAsync(slug, taskId, cancellationToken);
+            if (page is null)
+            {
+                return RedirectToAction(nameof(ParentScreen));
+            }
+
+            page.Error = result.Error;
+            return View(nameof(District), page);
+        }
+
+        logger.LogInformation("Teşkilat görev iletisi: {SenderId}, görev {TaskId}", account.Id, taskId);
+        return RedirectToAction(nameof(District), new { slug, gorev = taskId });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("merkez/hesaplar/{id:int}/ac")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> OpenOnScreen(int id, string? password, CancellationToken cancellationToken)
@@ -755,6 +824,53 @@ public sealed class TeskilatAreaController(
         }
 
         return account;
+    }
+
+    private async Task<TeskilatDistrictPageModel?> DistrictPageAsync(
+        string slug,
+        int? gorev,
+        CancellationToken cancellationToken)
+    {
+        var district = await FindDistrictAsync(slug, cancellationToken);
+        if (district is null)
+        {
+            return null;
+        }
+
+        var rows = district.AccountId is int accountId
+            ? await tasks.ListForAssigneeAsync(accountId, cancellationToken)
+            : [];
+        var selected = rows.FirstOrDefault(item => item.Id == gorev) ?? rows.FirstOrDefault();
+        var lines = selected is null
+            ? []
+            : await messages.MessagesForTaskAsync(selected.Id, cancellationToken);
+        return new TeskilatDistrictPageModel
+        {
+            Name = district.Name,
+            Slug = district.Slug,
+            Monogram = TeskilatMonogram.From(district.Name),
+            HasAccount = district.AccountId is not null,
+            SelectedTaskId = selected?.Id,
+            Tasks = rows.Select(item => new TeskilatDistrictTaskModel
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Progress = item.Progress,
+                ProgressLabel = TeskilatTaskProgressText.Label(item.Progress),
+            }).ToList(),
+            Messages = lines.Select(line => new TeskilatMessageLineModel
+            {
+                SenderName = line.SenderName,
+                Body = line.Body,
+            }).ToList(),
+        };
+    }
+
+    private async Task<TeskilatBoardDistrict?> FindDistrictAsync(string slug, CancellationToken cancellationToken)
+    {
+        var board = await tasks.GetBoardDistrictsAsync(cancellationToken);
+        return board.Districts.FirstOrDefault(item =>
+            string.Equals(item.Slug, slug, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task<IActionResult?> ParentOnlyAsync(CancellationToken cancellationToken)

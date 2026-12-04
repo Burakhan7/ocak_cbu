@@ -78,9 +78,11 @@
         <div class="teskilat-board__grid">
             @foreach (var district in Model.Districts)
             {
-                <article class="teskilat-board__district" id="ilce-@district.Slug" tabindex="0">
-                    <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
-                    <h3>@district.Name</h3>
+                <article class="teskilat-board__district" id="ilce-@district.Slug">
+                    <a class="teskilat-board__district-link" href="/teskilat-alani/ilce/@district.Slug">
+                        <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
+                        <h3>@district.Name</h3>
+                    </a>
                     @if (district.AccountId is int accountId)
                     {
                         <details class="teskilat-board__menu">

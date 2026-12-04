@@ -1,0 +1,95 @@
+@model TeskilatDistrictPageModel
+@{
+    ViewData["Title"] = Model.Name;
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Model.Name</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="teskilat-board teskilat-district">
+<div class="teskilat-board__shell">
+    <header class="teskilat-board__topbar">
+        <a class="teskilat-board__home" href="/teskilat-alani/merkez">Pano</a>
+        <nav class="teskilat-board__nav" aria-label="Teşkilat">
+            <a href="/teskilat-alani/hesaplar">Hesaplar</a>
+            <a href="/teskilat-alani/izinler">İzinler</a>
+            <a href="/teskilat-alani/yazismalar">Yazışmalar</a>
+            <a href="/teskilat-alani/gorevler">Görevler</a>
+        </nav>
+        <form class="teskilat-board__logout" method="post" asp-action="Logout">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış yap</button>
+        </form>
+    </header>
+
+    <article class="teskilat-district__card">
+        <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
+        <div class="teskilat-district__card-body">
+            <h1>@Model.Name</h1>
+            @if (Model.Tasks.Count == 0)
+            {
+                <p class="teskilat-district__empty">Görev yok.</p>
+            }
+            else
+            {
+                <ul class="teskilat-district__tasks">
+                    @foreach (var task in Model.Tasks)
+                    {
+                        var current = task.Id == Model.SelectedTaskId;
+                        <li>
+                            <a href="/teskilat-alani/ilce/@Model.Slug?gorev=@task.Id" aria-current="@(current ? "true" : "false")">
+                                <span>@task.Title</span>
+                                <span class="teskilat-district__progress teskilat-district__progress--@TeskilatTaskProgressText.Cable(task.Progress)">@task.ProgressLabel</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </article>
+
+    <section class="teskilat-district__chat" aria-label="@Model.Name yazışması">
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <p class="teskilat-board__alert" role="alert">@Model.Error</p>
+        }
+        @if (Model.SelectedTaskId is null)
+        {
+            <p class="teskilat-district__empty">Sohbet bir göreve aittir.</p>
+        }
+        else
+        {
+            @if (Model.Messages.Count == 0)
+            {
+                <p class="teskilat-district__empty">Bu görevde ileti yok.</p>
+            }
+            else
+            {
+                <ol class="teskilat-district__lines">
+                    @foreach (var line in Model.Messages)
+                    {
+                        <li class="teskilat-district__line">
+                            <strong>@line.SenderName</strong>
+                            <p>@line.Body</p>
+                        </li>
+                    }
+                </ol>
+            }
+            <form method="post" action="/teskilat-alani/ilce/@Model.Slug/gorev/@Model.SelectedTaskId">
+                @Html.AntiForgeryToken()
+                <label class="teskilat-board__field">İleti
+                    <textarea name="body" maxlength="2000" rows="3"></textarea>
+                </label>
+                <button type="submit" class="btn btn-primary">Gönder</button>
+            </form>
+        }
+    </section>
+</div>
+</body>
+</html>

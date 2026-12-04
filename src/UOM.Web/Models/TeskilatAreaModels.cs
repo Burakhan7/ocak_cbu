@@ -179,6 +179,36 @@ public sealed class TeskilatBoardDistrictModel
     public IReadOnlyList<TeskilatBoardCableModel> Cables { get; set; } = [];
 }
 
+public sealed class TeskilatDistrictPageModel
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Slug { get; set; } = string.Empty;
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public string? Error { get; set; }
+
+    public bool HasAccount { get; set; }
+
+    public int? SelectedTaskId { get; set; }
+
+    public IReadOnlyList<TeskilatDistrictTaskModel> Tasks { get; set; } = [];
+
+    public IReadOnlyList<TeskilatMessageLineModel> Messages { get; set; } = [];
+}
+
+public sealed class TeskilatDistrictTaskModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string ProgressLabel { get; set; } = string.Empty;
+
+    public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
+}
+
 public sealed class TeskilatBoardCableModel
 {
     public string Title { get; set; } = string.Empty;

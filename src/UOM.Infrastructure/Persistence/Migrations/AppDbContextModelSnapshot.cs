@@ -2291,6 +2291,9 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("TaskId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -2302,9 +2305,13 @@ namespace UOM.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("HighAccountId");
 
+                    b.HasIndex("TaskId")
+                        .IsUnique()
+                        .HasFilter("[TaskId] IS NOT NULL AND [IsDeleted] = 0");
+
                     b.HasIndex("LowAccountId", "HighAccountId")
                         .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .HasFilter("[TaskId] IS NULL AND [IsDeleted] = 0");
 
                     b.ToTable("TeskilatThreads", null, t =>
                         {
@@ -2832,6 +2839,11 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LowAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("UOM.Domain.Entities.TeskilatTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("UOM.Domain.Entities.Venue", b =>
