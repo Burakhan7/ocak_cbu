@@ -190,14 +190,22 @@ public sealed class TeskilatTaskService(AppDbContext db)
         CancellationToken cancellationToken = default)
     {
         return await db.TeskilatTasks.AsNoTracking()
-            .Where(task => task.AssigneeAccountId == assigneeId)
+            .Where(task => task.AssigneeAccountId == assigneeId && task.Progress != TeskilatTaskProgress.Bitti)
             .OrderByDescending(task => task.CreatedAtUtc)
             .ThenByDescending(task => task.Id)
             .Select(task => new TeskilatDistrictTask(task.Id, task.Title, task.Progress))
             .ToListAsync(cancellationToken);
     }
 
-    // Silinmemiş her görev bir kablodur. Bitti olanlar bu fazda panoda kalır.
+    public Task<bool> AssigneeOwnsAsync(
+        int assigneeId,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        db.TeskilatTasks.AnyAsync(
+            task => task.Id == taskId && task.AssigneeAccountId == assigneeId,
+            cancellationToken);
+
+    // Biten görev panodan iner. Verildi ve Sürüyor kablo olarak kalır.
     public async Task<TeskilatBoardDistricts> GetBoardDistrictsAsync(CancellationToken cancellationToken = default)
     {
         var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
@@ -226,6 +234,7 @@ public sealed class TeskilatTaskService(AppDbContext db)
         }
 
         var rows = await db.TeskilatTasks.AsNoTracking()
+            .Where(task => task.Progress != TeskilatTaskProgress.Bitti)
             .OrderByDescending(task => task.CreatedAtUtc)
             .ThenByDescending(task => task.Id)
             .Select(task => new { task.Title, task.Progress, task.AssigneeAccountId })

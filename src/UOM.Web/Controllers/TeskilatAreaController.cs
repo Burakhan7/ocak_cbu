@@ -382,6 +382,11 @@ public sealed class TeskilatAreaController(
             return View(nameof(Tasks), page);
         }
 
+        if (value == TeskilatTaskProgress.Bitti)
+        {
+            await messages.EnsureArchivedThreadsAsync(cancellationToken);
+        }
+
         logger.LogInformation("Teşkilat görev ilerlemesi: {AccountId} görev {TaskId} {Progress}", account.Id, id, value);
         return RedirectToAction(nameof(Tasks));
     }
@@ -477,8 +482,7 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(ParentScreen));
         }
 
-        var owned = await tasks.ListForAssigneeAsync(district.AccountId ?? 0, cancellationToken);
-        if (owned.All(item => item.Id != taskId))
+        if (!await tasks.AssigneeOwnsAsync(district.AccountId ?? 0, taskId, cancellationToken))
         {
             var missing = await DistrictPageAsync(slug, null, cancellationToken);
             if (missing is null)
@@ -505,6 +509,55 @@ public sealed class TeskilatAreaController(
 
         logger.LogInformation("Teşkilat görev iletisi: {SenderId}, görev {TaskId}", account.Id, taskId);
         return RedirectToAction(nameof(District), new { slug, gorev = taskId });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("arsiv")]
+    public async Task<IActionResult> Archive(CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var rows = await messages.ListArchiveAsync(cancellationToken);
+        return View(new TeskilatArchivePageModel
+        {
+            Rows = rows.Select(row => new TeskilatArchiveRowModel
+            {
+                TaskId = row.TaskId,
+                DistrictName = row.DistrictName,
+                Title = row.Title,
+            }).ToList(),
+        });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("arsiv/{taskId:int}")]
+    public async Task<IActionResult> ArchiveThread(int taskId, CancellationToken cancellationToken)
+    {
+        if (await ParentOnlyAsync(cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        var thread = await messages.OpenArchiveAsync(taskId, cancellationToken);
+        if (thread is null)
+        {
+            return RedirectToAction(nameof(Archive));
+        }
+
+        return View(new TeskilatArchiveThreadPageModel
+        {
+            TaskId = thread.TaskId,
+            DistrictName = thread.DistrictName,
+            Title = thread.Title,
+            Messages = thread.Messages.Select(line => new TeskilatMessageLineModel
+            {
+                SenderName = line.SenderName,
+                Body = line.Body,
+            }).ToList(),
+        });
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]

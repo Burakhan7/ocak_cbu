@@ -209,6 +209,31 @@ public sealed class TeskilatDistrictTaskModel
     public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
 }
 
+public sealed class TeskilatArchivePageModel
+{
+    public IReadOnlyList<TeskilatArchiveRowModel> Rows { get; set; } = [];
+}
+
+public sealed class TeskilatArchiveRowModel
+{
+    public int TaskId { get; set; }
+
+    public string DistrictName { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+}
+
+public sealed class TeskilatArchiveThreadPageModel
+{
+    public int TaskId { get; set; }
+
+    public string DistrictName { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatMessageLineModel> Messages { get; set; } = [];
+}
+
 public sealed class TeskilatBoardCableModel
 {
     public string Title { get; set; } = string.Empty;
