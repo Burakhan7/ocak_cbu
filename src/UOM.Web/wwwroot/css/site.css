@@ -1382,3 +1382,269 @@ body.public-site:not(.home-page) .card-cover__placeholder {
 .site-footer--quiet {
   min-height: 0.75rem;
 }
+
+/* Yunusemre teşkilat panosu. Yalnız bu sayfa. */
+body.teskilat-board {
+  margin: 0;
+  background:
+    radial-gradient(ellipse 70% 42% at 50% -8%, rgba(0, 77, 109, 0.1), transparent 70%),
+    var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.teskilat-board__shell {
+  width: min(100%, var(--container-max));
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4.5rem;
+  overflow-x: clip;
+}
+
+.teskilat-board__topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 2.75rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 3px solid var(--color-brand-accent);
+}
+
+.teskilat-board__home,
+.teskilat-board__nav a {
+  color: var(--color-brand-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.teskilat-board__home:hover,
+.teskilat-board__nav a:hover {
+  color: var(--color-brand-secondary);
+}
+
+.teskilat-board__nav {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.15rem;
+  margin: 0;
+  padding: 0;
+}
+
+.teskilat-board__logout {
+  margin: 0 0 0 auto;
+}
+
+.teskilat-board__alert {
+  margin: 0 0 1.5rem;
+  color: var(--color-danger);
+}
+
+.teskilat-board__tree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.teskilat-board__hub {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  width: min(100%, 28rem);
+  margin: 0;
+  padding: 1.15rem 1.3rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-top: 4px solid var(--color-brand-accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.teskilat-board__logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 4.75rem;
+  width: 4.75rem;
+  height: 4.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-brand-primary);
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.teskilat-board__logo--card {
+  flex: 0 0 auto;
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: 1rem;
+}
+
+.teskilat-board__hub h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 3vw, 2.4rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.teskilat-board__empty {
+  margin: 1.35rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.teskilat-board__stem {
+  width: 2px;
+  height: 1.85rem;
+  margin-top: -1px;
+  background: var(--color-brand-secondary);
+}
+
+.teskilat-board__nodes {
+  display: flex;
+  justify-content: safe center;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0.85rem;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.teskilat-board__node {
+  position: relative;
+  display: flex;
+  flex: 0 0 12.5rem;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0.55rem;
+}
+
+.teskilat-board__node::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--color-brand-secondary);
+}
+
+.teskilat-board__node:first-child::before {
+  left: 50%;
+}
+
+.teskilat-board__node:last-child::before {
+  right: 50%;
+}
+
+.teskilat-board__node:only-child::before {
+  display: none;
+}
+
+.teskilat-board__cable {
+  display: block;
+  flex: 0 0 auto;
+  width: 2px;
+  height: 1.65rem;
+  background: var(--color-brand-secondary);
+}
+
+.teskilat-board__node-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.85rem 0.7rem 0.95rem;
+  text-align: center;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-top: 2px solid var(--color-brand-secondary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.teskilat-board__node-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.teskilat-board__catalog {
+  width: 100%;
+  margin-top: 3.25rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.teskilat-board__catalog h2 {
+  margin: 0 0 1.15rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.teskilat-board__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  gap: 1rem;
+}
+
+.teskilat-board__district {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 11.25rem;
+  margin: 0;
+  padding: 1.2rem 1.25rem 1.15rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.teskilat-board__district h3 {
+  margin: 1.5rem 0 0;
+  font-size: 1.7rem;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.teskilat-board__hub,
+.teskilat-board__hub:hover,
+.teskilat-board__node-card,
+.teskilat-board__node-card:hover,
+.teskilat-board__district,
+.teskilat-board__district:hover {
+  transform: none;
+  cursor: default;
+}
+
+@media (max-width: 575.98px) {
+  .teskilat-board__shell {
+    padding-inline: 0.9rem;
+  }
+
+  .teskilat-board__hub {
+    align-self: stretch;
+    width: auto;
+  }
+
+  .teskilat-board__district {
+    min-height: 8.5rem;
+  }
+
+  .teskilat-board__district h3 {
+    font-size: 1.45rem;
+  }
+}
