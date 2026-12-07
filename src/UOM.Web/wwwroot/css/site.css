@@ -1437,8 +1437,11 @@ body.teskilat-board h3 {
 }
 
 .teskilat-board__topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
   box-sizing: border-box;
@@ -1448,6 +1451,8 @@ body.teskilat-board h3 {
   background-color: #1c1814;
   color: var(--home-on-dark);
   border-bottom: 1px solid rgba(232, 214, 190, 0.16);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .teskilat-board__home,
@@ -1457,9 +1462,29 @@ body.teskilat-board h3 {
   text-decoration: none;
 }
 
+.teskilat-board__home {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .teskilat-board__home:hover,
 .teskilat-board__nav a:hover {
   color: #fff;
+}
+
+.teskilat-board__nav a {
+  flex: 0 0 auto;
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.teskilat-board__nav a:hover {
+  border-bottom-color: #c4a574;
+}
+
+.teskilat-board__nav a[aria-current="page"] {
+  border-bottom-color: #c4a574;
 }
 
 .teskilat-board__logout .btn {
@@ -1485,14 +1510,24 @@ body.teskilat-board h3 {
 
 .teskilat-board__nav {
   display: flex;
-  flex: 1 1 16rem;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   gap: 0.4rem 1.15rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.teskilat-board__nav::-webkit-scrollbar {
+  display: none;
 }
 
 .teskilat-board__logout {
+  flex-shrink: 0;
   margin: 0 0 0 auto;
 }
 
@@ -1589,7 +1624,7 @@ body.teskilat-board h3 {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.7rem 1.25rem;
-  margin: 1.35rem 0 0;
+  margin: 0.35rem 0 0.9rem;
   padding: 0;
   list-style: none;
   color: var(--color-text-muted);
@@ -1749,6 +1784,197 @@ body.teskilat-board h3 {
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.25;
+}
+
+.teskilat-board__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.teskilat-board__stage > .teskilat-board__hub {
+  position: relative;
+  z-index: 4;
+}
+
+.teskilat-board__pool {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  width: 100%;
+  min-height: 26rem;
+  margin-top: -1.05rem;
+  border-radius: 1.35rem;
+  background: linear-gradient(180deg, rgba(255, 253, 251, 0.46), rgba(244, 238, 230, 0.3));
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1px rgba(110, 87, 66, 0.06),
+    inset 0 16px 28px rgba(255, 255, 255, 0.32),
+    inset 0 -18px 26px rgba(110, 87, 66, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: visible;
+}
+
+.teskilat-board__wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.teskilat-wire {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.teskilat-wire--glow {
+  stroke-width: 5;
+  opacity: 0.34;
+}
+
+.teskilat-wire--flow {
+  stroke-width: 1.6;
+  stroke-dasharray: 7 11;
+  animation: teskilat-wire-flow 1.15s linear infinite;
+}
+
+@keyframes teskilat-wire-flow {
+  to { stroke-dashoffset: -36; }
+}
+
+.teskilat-board__pool .teskilat-board__nodes {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.teskilat-board__pool:not(.is-ready) .teskilat-board__node {
+  visibility: hidden;
+}
+
+.teskilat-board__pool .teskilat-board__node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  flex: none;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+}
+
+.teskilat-board__pool .teskilat-board__node::before,
+.teskilat-board__pool .teskilat-board__cable::before,
+.teskilat-board__pool .teskilat-board__cable::after {
+  content: none;
+  display: none;
+}
+
+.teskilat-board__pool .teskilat-board__node-card,
+.teskilat-board__pool .teskilat-board__node-card:hover {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35em;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0.28em 0.45em;
+  overflow: hidden;
+  box-sizing: border-box;
+  cursor: grab;
+  user-select: none;
+}
+
+.teskilat-board__pool .teskilat-board__node-card.is-dragging {
+  cursor: grabbing;
+}
+
+.teskilat-board__pool .teskilat-board__logo--card {
+  width: 1.8em;
+  height: 1.8em;
+  flex: 0 0 auto;
+  font-size: 0.78em;
+}
+
+.teskilat-board__pool .teskilat-board__node-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.95em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teskilat-board__pool .teskilat-board__cable,
+.teskilat-board__pool .teskilat-board__cable:hover {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  width: max-content;
+  max-width: 8.4rem;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0.12rem 0.48rem;
+  color: var(--teskilat-cable, #6b7280);
+  pointer-events: none;
+  background: rgba(255, 253, 251, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--teskilat-cable, #6b7280) 45%, transparent),
+    0 4px 12px rgba(28, 24, 20, 0.08);
+  transform: translate(-50%, -50%);
+}
+
+.teskilat-board__pool .teskilat-board__cable-title,
+.teskilat-board__pool .teskilat-board__cable-state {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.teskilat-board__pool .teskilat-board__cable-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teskilat-board__pool .teskilat-board__cable-state {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.teskilat-board__pool .teskilat-board__cable-state::before {
+  content: "·";
+  margin-right: 0.28rem;
 }
 
 .teskilat-board__catalog {
@@ -1975,6 +2201,11 @@ body.teskilat-board h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .teskilat-wire--flow {
+    animation: none;
+    stroke-dasharray: none;
+  }
+
   .teskilat-board__menu,
   .teskilat-board__dock,
   .teskilat-board__option {
@@ -2080,7 +2311,7 @@ body.teskilat-board .btn-primary {
 
 .teskilat-district__card {
   position: sticky;
-  top: 0;
+  top: 4.75rem;
   z-index: 5;
   display: flex;
   gap: 1rem;

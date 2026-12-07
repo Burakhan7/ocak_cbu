@@ -15,19 +15,7 @@
 </head>
 <body class="teskilat-board teskilat-archive">
 <div class="teskilat-board__shell">
-    <header class="teskilat-board__topbar">
-        <a class="teskilat-board__home" href="/teskilat-alani/arsiv">Arşiv</a>
-        <nav class="teskilat-board__nav" aria-label="Teşkilat">
-            <a href="/teskilat-alani/hesaplar">Hesaplar</a>
-            <a href="/teskilat-alani/izinler">İzinler</a>
-            <a href="/teskilat-alani/yazismalar">Yazışmalar</a>
-            <a href="/teskilat-alani/gorevler">Görevler</a>
-            <a href="/teskilat-alani/merkez">Pano</a>
-        </nav>
-        <form class="teskilat-board__logout" method="post" asp-action="Logout">
-            <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış yap</button>
-        </form>
-    </header>
+    <partial name="_Topbar" />
 
     <article class="teskilat-archive__card">
         <p class="teskilat-archive__district">@Model.DistrictName</p>
