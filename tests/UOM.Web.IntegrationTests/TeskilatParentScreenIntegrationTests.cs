@@ -115,8 +115,14 @@ public class TeskilatParentScreenIntegrationTests
             .Should().BeGreaterThan(hover);
         css.Should().Contain(".teskilat-board__option:hover");
         css.Should().NotContain("::details-content");
-        css.Should().NotContain("filter: blur");
-        css.Should().NotContain("backdrop-filter: blur");
+        Regex.IsMatch(css, @"(?<!-)filter:\s*blur").Should().BeFalse();
+        var menuAt = css.IndexOf(".teskilat-board__menu {", StringComparison.Ordinal);
+        menuAt.Should().BeGreaterThanOrEqualTo(0);
+        css[menuAt..css.IndexOf('}', menuAt)].Should().Contain("backdrop-filter: blur(8px)");
+        var publicHeader = css.IndexOf("body.public-site .site-header", StringComparison.Ordinal);
+        var headerRule = css[publicHeader..css.IndexOf('}', publicHeader)];
+        headerRule.Should().Contain("backdrop-filter: none");
+        headerRule.Should().NotContain("blur(");
         css.Should().Contain(".manisa-map__district:hover .manisa-map__shape");
         css.Should().Contain("translateY(-6px)");
 

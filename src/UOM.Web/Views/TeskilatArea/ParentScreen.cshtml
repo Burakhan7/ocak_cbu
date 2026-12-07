@@ -86,12 +86,14 @@
                     @if (district.AccountId is int accountId)
                     {
                         <div class="teskilat-board__menu">
-                            <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev">Görev ekle</a>
-                            <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle">Düzenle</a>
-                            <form method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat" onsubmit="return confirm('Bu teşkilat hesabı kapatılsın mı?');">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn teskilat-board__option teskilat-board__option--close">Sil</button>
-                            </form>
+                            <div class="teskilat-board__dock">
+                                <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev"><svg class="teskilat-board__option-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Görev ekle</a>
+                                <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle"><svg class="teskilat-board__option-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.8 6.2a1.9 1.9 0 0 1 2.7 2.7L8.2 17.2 5 18l.8-3.2 8-8.6z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>Düzenle</a>
+                                <form method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat" onsubmit="return confirm('Bu teşkilat hesabı kapatılsın mı?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn teskilat-board__option teskilat-board__option--close"><svg class="teskilat-board__option-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14M10 7V5.5h4V7M7.5 7.5l.7 11h7.6l.7-11" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>Sil</button>
+                                </form>
+                            </div>
                         </div>
                     }
                 </article>
