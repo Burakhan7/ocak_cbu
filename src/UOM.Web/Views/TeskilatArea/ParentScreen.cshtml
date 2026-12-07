@@ -55,10 +55,10 @@
                                         <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
                                     </div>
                                 }
-                                <article class="teskilat-board__node-card" id="bagli-@district.Slug">
+                                <a class="teskilat-board__node-card teskilat-board__node-card--@TeskilatTaskProgressText.Cable(district.Cables[0].Progress)" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" draggable="false">
                                     <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                                     <p class="teskilat-board__node-name">@district.Name</p>
-                                </article>
+                                </a>
                             </li>
                         }
                     </ul>

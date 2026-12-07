@@ -141,7 +141,10 @@ public class TeskilatParentScreenIntegrationTests
         withOne.Should().Contain("Sürüyor");
         withOne.Should().NotContain("teskilat-board__cable--bitti");
         var nodes = Between(withOne, "teskilat-board__nodes", "teskilat-board__catalog");
-        Regex.IsMatch(nodes, "<a\\b").Should().BeFalse();
+        nodes.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
+        nodes.Should().Contain("teskilat-board__node-card--verildi");
+        nodes.Should().NotContain("/gorev");
+        nodes.Should().NotContain("/duzenle");
         nodes.Should().Contain("id=\"bagli-ahmetli\"");
         nodes.Should().Contain(">AH<");
         nodes.Should().Contain(">Ahmetli<");
@@ -186,9 +189,10 @@ public class TeskilatParentScreenIntegrationTests
         var formAt = ahmetliAfter.IndexOf("<form", StringComparison.Ordinal);
         linkEnd.Should().BeGreaterThan(0);
         formAt.Should().BeGreaterThan(linkEnd);
-        Regex.IsMatch(
-            Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog"),
-            "<a\\b").Should().BeFalse();
+        both.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
+        both.Should().Contain("href=\"/teskilat-alani/ilce/akhisar\"");
+        both.Should().NotContain("/gorev");
+        both.Should().NotContain("/duzenle");
 
         var taskList = await parent.GetStringAsync("/teskilat-alani/gorevler");
         Text(taskList).Should().Contain("name=\"progress\"");

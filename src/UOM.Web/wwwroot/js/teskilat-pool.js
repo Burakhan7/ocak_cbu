@@ -45,6 +45,7 @@
 
     var pointer = null;
     var dragCard = null;
+    var dragSlop = 6;
 
     function metrics() {
         var poolRect = pool.getBoundingClientRect();
@@ -336,34 +337,64 @@
 
     cards.forEach(function (card) {
         var target = card.card;
+        var armed = false;
+        var moved = false;
+        var suppressClick = false;
+        var originX = 0;
+        var originY = 0;
+
         target.addEventListener("pointerdown", function (event) {
             if (event.button !== undefined && event.button !== 0) return;
-            pointer = localPoint(event);
-            dragCard = card;
-            card.dragging = true;
-            card.ox = pointer.x - card.cx;
-            card.oy = pointer.y - card.cy;
+            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+            armed = true;
+            moved = false;
+            suppressClick = false;
+            originX = event.clientX;
+            originY = event.clientY;
+            card.dragging = false;
             card.vx = 0;
             card.vy = 0;
             if (target.setPointerCapture) target.setPointerCapture(event.pointerId);
-            target.classList.add("is-dragging");
             event.preventDefault();
         });
         target.addEventListener("pointermove", function (event) {
-            if (!card.dragging) return;
+            if (!armed && !card.dragging) return;
+            if (!card.dragging) {
+                if (Math.hypot(event.clientX - originX, event.clientY - originY) < dragSlop) return;
+                pointer = localPoint(event);
+                card.ox = pointer.x - card.cx;
+                card.oy = pointer.y - card.cy;
+                card.dragging = true;
+                moved = true;
+                suppressClick = true;
+                dragCard = card;
+                target.classList.add("is-dragging");
+            }
             pointer = localPoint(event);
         });
         function end(event) {
-            if (!card.dragging) return;
+            if (!armed && !card.dragging) return;
+            var open = event && event.type === "pointerup" && !moved;
+            armed = false;
+            moved = false;
             card.dragging = false;
             if (dragCard === card) dragCard = null;
             target.classList.remove("is-dragging");
             if (target.hasPointerCapture && event && target.hasPointerCapture(event.pointerId)) {
                 target.releasePointerCapture(event.pointerId);
             }
+            if (open) {
+                var href = target.getAttribute("href");
+                if (href) window.location.assign(href);
+            }
         }
         target.addEventListener("pointerup", end);
         target.addEventListener("pointercancel", end);
+        target.addEventListener("click", function (event) {
+            if (!suppressClick) return;
+            event.preventDefault();
+            suppressClick = false;
+        });
     });
 
     layout(true);
