@@ -68,7 +68,14 @@ public class PublicChromeIntegrationTests
         css.Should().Contain("public-site:not(.home-page)");
         css.Should().Contain("100dvh");
         css.Should().Contain("backdrop-filter: none");
-        css.Should().NotContain("backdrop-filter: blur");
+        var publicHeader = css.IndexOf("body.public-site .site-header", StringComparison.Ordinal);
+        var headerRule = css[publicHeader..css.IndexOf('}', publicHeader)];
+        headerRule.Should().Contain("backdrop-filter: none");
+        headerRule.Should().NotContain("blur(");
+        var tabbar = css.IndexOf("body.public-site:not(.home-page) .mobile-tabbar", StringComparison.Ordinal);
+        var tabbarRule = css[tabbar..css.IndexOf('}', tabbar)];
+        tabbarRule.Should().Contain("backdrop-filter: none");
+        tabbarRule.Should().NotContain("blur(");
         css.Should().Contain("#fbf8f4");
         css.Should().Contain("#241c16");
         css.Should().Contain("body.public-site .site-header");

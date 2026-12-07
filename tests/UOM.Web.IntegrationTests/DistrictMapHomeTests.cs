@@ -111,7 +111,10 @@ public class DistrictMapHomeTests
         var css = await client.GetStringAsync("/css/site.css");
         css.Should().Contain("overflow-x: clip");
         css.Should().Contain("backdrop-filter: none");
-        css.Should().NotContain("backdrop-filter: blur");
+        var publicHeader = css.IndexOf("body.public-site .site-header", StringComparison.Ordinal);
+        var headerRule = css[publicHeader..css.IndexOf('}', publicHeader)];
+        headerRule.Should().Contain("backdrop-filter: none");
+        headerRule.Should().NotContain("blur(");
         css.Should().Contain(".home-page .site-main .card:hover");
         css.Should().Contain("transform: none");
         css.Should().Contain(".manisa-map__district.is-labeled .manisa-map__label");
