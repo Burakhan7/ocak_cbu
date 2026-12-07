@@ -1383,21 +1383,57 @@ body.public-site:not(.home-page) .card-cover__placeholder {
   min-height: 0.75rem;
 }
 
-/* Yunusemre teşkilat panosu. Yalnız bu sayfa. */
+/* Yunusemre teşkilat panosu ve aynı gövdeyi kullanan ilçe sayfası.
+   Renkler ana sayfadaki sepya paletinden; herkese açık sayfa ve başlık ayrı kalır. */
 body.teskilat-board {
+  --home-ink-0: #1c1814;
+  --home-sepia: #6e5742;
+  --home-tan: #c9b59a;
+  --home-paper: #f4eee6;
+  --home-paper-2: #fbf8f4;
+  --home-on-dark: #f6f0e6;
+  --home-on-light: #241c16;
+  --home-card: #f7f3ec;
+  --color-bg: var(--home-card);
+  --color-surface: var(--home-paper);
+  --color-text: var(--home-on-light);
+  --color-text-muted: #5c5348;
+  --color-border: #e6d9c8;
+  --color-brand-primary: var(--home-on-light);
+  --color-brand-secondary: var(--home-sepia);
+  --shadow-card: 0 2px 8px rgba(28, 24, 20, 0.08);
+  --bs-body-color: var(--home-on-light);
+  --bs-body-bg: var(--home-paper-2);
+  --bs-border-color: #e6d9c8;
+  --bs-primary: var(--home-sepia);
+  --bs-primary-rgb: 110, 87, 66;
+  --bs-link-color: #6b4e32;
+  --bs-link-hover-color: #3d2918;
   margin: 0;
+  overflow-x: clip;
   background:
-    radial-gradient(ellipse 70% 42% at 50% -8%, rgba(0, 77, 109, 0.1), transparent 70%),
-    var(--color-surface);
-  color: var(--color-text);
+    radial-gradient(ellipse 78% 34% at 50% -8%, rgba(201, 181, 154, 0.42), transparent 70%),
+    var(--home-paper-2);
+  color: var(--home-on-light);
   font-family: var(--font-body);
 }
 
+body.teskilat-board h1,
+body.teskilat-board h2,
+body.teskilat-board h3 {
+  color: var(--home-on-light);
+}
+
 .teskilat-board__shell {
-  width: min(100%, var(--container-max));
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem 4.5rem;
-  overflow-x: clip;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 4.5rem;
+}
+
+.teskilat-board__shell > :not(.teskilat-board__topbar) {
+  width: min(100% - 2.5rem, var(--container-max));
+  margin-inline: auto;
+  box-sizing: border-box;
 }
 
 .teskilat-board__topbar {
@@ -1405,21 +1441,46 @@ body.teskilat-board {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
-  margin-bottom: 2.75rem;
-  padding-bottom: 0.9rem;
-  border-bottom: 3px solid var(--color-brand-accent);
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 2.5rem;
+  padding: 0.9rem max(1.25rem, calc((100% - var(--container-max)) / 2));
+  background-color: #1c1814;
+  color: var(--home-on-dark);
+  border-bottom: 1px solid rgba(232, 214, 190, 0.16);
 }
 
 .teskilat-board__home,
 .teskilat-board__nav a {
-  color: var(--color-brand-primary);
-  font-weight: 700;
+  color: var(--home-on-dark);
+  font-weight: 600;
   text-decoration: none;
 }
 
 .teskilat-board__home:hover,
 .teskilat-board__nav a:hover {
-  color: var(--color-brand-secondary);
+  color: #fff;
+}
+
+.teskilat-board__logout .btn {
+  --bs-btn-color: #f6f0e6;
+  --bs-btn-border-color: rgba(246, 240, 230, 0.55);
+  --bs-btn-hover-color: #1c1814;
+  --bs-btn-hover-bg: #f6f0e6;
+  --bs-btn-hover-border-color: #f6f0e6;
+  --bs-btn-active-color: #1c1814;
+  --bs-btn-active-bg: #e7d9c6;
+  --bs-btn-active-border-color: #e7d9c6;
+  color: #f6f0e6;
+  background-color: transparent;
+  border-color: rgba(246, 240, 230, 0.55);
+}
+
+.teskilat-board__logout .btn:hover,
+.teskilat-board__logout .btn:focus {
+  color: #1c1814;
+  background-color: #f6f0e6;
+  border-color: #f6f0e6;
 }
 
 .teskilat-board__nav {
@@ -1446,6 +1507,11 @@ body.teskilat-board {
   align-items: center;
   width: 100%;
   min-width: 0;
+  padding: 1.6rem 0.85rem 1.4rem;
+  overflow-x: clip;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .teskilat-board__hub {
@@ -1709,7 +1775,7 @@ body.teskilat-board {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 11.25rem;
+  min-height: 12.5rem;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -1757,16 +1823,24 @@ body.teskilat-board {
 .teskilat-board__menu {
   position: absolute;
   z-index: 2;
-  inset: 0.45rem;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   margin: 0;
-  padding: 0.3rem;
+  padding: 0.75rem;
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.42);
-  border-radius: var(--radius-md);
+  background: transparent;
   opacity: 0;
+}
+
+.teskilat-board__menu form {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
 }
 
 .teskilat-board__district:hover > .teskilat-board__menu,
@@ -1776,7 +1850,7 @@ body.teskilat-board {
 
 .teskilat-board__district:hover:has(.teskilat-board__menu),
 .teskilat-board__district:focus-within:has(.teskilat-board__menu) {
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(247, 243, 236, 0.5);
   transform: none;
 }
 
@@ -1789,22 +1863,27 @@ body.teskilat-board {
 .teskilat-board__option:hover,
 .teskilat-board__option:focus,
 .teskilat-board__option:focus-within {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  gap: 0.15rem;
-  min-height: 0;
+  width: 10.75rem;
+  min-height: 2.25rem;
   margin: 0;
-  padding: 0.2rem 0.4rem;
+  padding: 0.375rem 0.75rem;
   pointer-events: none;
-  color: var(--color-brand-primary);
-  font-size: 0.85rem;
-  font-weight: 700;
+  color: var(--home-on-light);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+  background: rgba(247, 243, 236, 0.42);
+  border: 1px solid #6e5742;
   border-radius: var(--radius-sm);
+  box-shadow: none;
   transform: none;
+  cursor: pointer;
 }
 
 .teskilat-board__district:hover > .teskilat-board__menu .teskilat-board__option,
@@ -1815,32 +1894,22 @@ body.teskilat-board {
 .teskilat-board__option:hover,
 .teskilat-board__option:focus,
 .teskilat-board__option:focus-within {
-  background: #ffffff;
+  background: #f7f3ec;
+  border-color: #6e5742;
+  box-shadow: none;
+  transform: none;
 }
 
-.teskilat-board__option--close {
-  padding: 0;
+.teskilat-board__option:focus-visible {
+  outline: 2px solid #6e5742;
+  outline-offset: 2px;
 }
 
 .teskilat-board__option--close,
 .teskilat-board__option--close:hover,
 .teskilat-board__option--close:focus,
-.teskilat-board__option--close:focus-within,
-.teskilat-board__option button {
+.teskilat-board__option--close:focus-within {
   color: var(--color-danger);
-}
-
-.teskilat-board__option button {
-  flex: 1 1 auto;
-  width: 100%;
-  margin: 0;
-  padding: 0.2rem 0.4rem;
-  font: inherit;
-  font-weight: 700;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
 }
 
 .teskilat-form {
@@ -1866,15 +1935,23 @@ body.teskilat-board {
 }
 
 .teskilat-form input,
-.teskilat-form textarea {
+.teskilat-form textarea,
+.teskilat-district textarea {
   width: 100%;
   padding: 0.45rem 0.6rem;
   font: inherit;
   font-weight: 500;
   color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background: #fffdfb;
+  border: 1px solid #e0d2c2;
   border-radius: var(--radius-sm);
+}
+
+body.teskilat-board .btn-primary {
+  --bs-btn-color: #f6f0e6;
+  --bs-btn-hover-color: #f6f0e6;
+  --bs-btn-active-color: #f6f0e6;
+  color: #f6f0e6;
 }
 
 .teskilat-form__district {
@@ -1892,8 +1969,12 @@ body.teskilat-board {
 }
 
 @media (max-width: 575.98px) {
-  .teskilat-board__shell {
-    padding-inline: 0.9rem;
+  .teskilat-board__shell > :not(.teskilat-board__topbar) {
+    width: min(100% - 1.8rem, var(--container-max));
+  }
+
+  .teskilat-board__topbar {
+    padding-inline: max(0.9rem, calc((100% - var(--container-max)) / 2));
   }
 
   .teskilat-board__hub {
@@ -1902,11 +1983,18 @@ body.teskilat-board {
   }
 
   .teskilat-board__district {
-    min-height: 8.5rem;
+    min-height: 12rem;
   }
 
   .teskilat-board__district h3 {
     font-size: 1.45rem;
+  }
+
+  .teskilat-board__option,
+  .teskilat-board__option:hover,
+  .teskilat-board__option:focus,
+  .teskilat-board__option:focus-within {
+    width: 9.5rem;
   }
 }
 

@@ -86,11 +86,11 @@
                     @if (district.AccountId is int accountId)
                     {
                         <div class="teskilat-board__menu">
-                            <a class="teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev">Görev ekle</a>
-                            <a class="teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle">Düzenle</a>
-                            <form class="teskilat-board__option teskilat-board__option--close" method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat" onsubmit="return confirm('Bu teşkilat hesabı kapatılsın mı?');">
+                            <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev">Görev ekle</a>
+                            <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle">Düzenle</a>
+                            <form method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat" onsubmit="return confirm('Bu teşkilat hesabı kapatılsın mı?');">
                                 @Html.AntiForgeryToken()
-                                <button type="submit">Sil</button>
+                                <button type="submit" class="btn teskilat-board__option teskilat-board__option--close">Sil</button>
                             </form>
                         </div>
                     }
