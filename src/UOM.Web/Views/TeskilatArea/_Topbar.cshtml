@@ -1,0 +1,33 @@
+@using UOM.Infrastructure.Identity
+@{
+    var path = (Context.Request.Path.Value ?? "").TrimEnd('/');
+    bool Is(string prefix) =>
+        path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+    var parent = string.Equals(
+        User.FindFirst(TeskilatAuth.RankClaim)?.Value,
+        "parent",
+        StringComparison.OrdinalIgnoreCase);
+    var pano = Is("/teskilat-alani/merkez") || Is("/teskilat-alani/ilce");
+    string? Mark(bool on) => on ? "page" : null;
+}
+<header class="teskilat-board__topbar">
+    <a class="teskilat-board__home" href="/teskilat-alani">Teşkilat alanı</a>
+    <nav class="teskilat-board__nav" aria-label="Teşkilat">
+        @if (parent)
+        {
+            <a href="/teskilat-alani/merkez" aria-current="@Mark(pano)">Pano</a>
+            <a href="/teskilat-alani/hesaplar" aria-current="@Mark(Is("/teskilat-alani/hesaplar"))">Hesaplar</a>
+            <a href="/teskilat-alani/izinler" aria-current="@Mark(Is("/teskilat-alani/izinler"))">İzinler</a>
+        }
+        <a href="/teskilat-alani/yazismalar" aria-current="@Mark(Is("/teskilat-alani/yazismalar"))">Yazışmalar</a>
+        <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Görevler</a>
+        @if (parent)
+        {
+            <a href="/teskilat-alani/arsiv" aria-current="@Mark(Is("/teskilat-alani/arsiv"))">Arşiv</a>
+        }
+    </nav>
+    <form class="teskilat-board__logout" method="post" asp-action="Logout">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış yap</button>
+    </form>
+</header>

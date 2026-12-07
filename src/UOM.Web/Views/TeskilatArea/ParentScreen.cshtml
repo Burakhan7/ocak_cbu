@@ -15,19 +15,7 @@
 </head>
 <body class="teskilat-board">
 <div class="teskilat-board__shell">
-    <header class="teskilat-board__topbar">
-        <a class="teskilat-board__home" href="/teskilat-alani">Teşkilat alanı</a>
-        <nav class="teskilat-board__nav" aria-label="Teşkilat">
-            <a href="/teskilat-alani/hesaplar">Hesaplar</a>
-            <a href="/teskilat-alani/izinler">İzinler</a>
-            <a href="/teskilat-alani/yazismalar">Yazışmalar</a>
-            <a href="/teskilat-alani/gorevler">Görevler</a>
-            <a href="/teskilat-alani/arsiv">Arşiv</a>
-        </nav>
-        <form class="teskilat-board__logout" method="post" asp-action="Logout">
-            <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış yap</button>
-        </form>
-    </header>
+    <partial name="_Topbar" />
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
@@ -35,42 +23,48 @@
     }
 
     <section class="teskilat-board__tree" aria-label="Yunusemre ve görevi olan ilçeler">
-        <article class="teskilat-board__hub">
-            <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
-            <h1>@Model.Name</h1>
-        </article>
-
-        @if (Model.Connected.Count == 0)
-        {
-            <p class="teskilat-board__empty">Aktif görev yok.</p>
-        }
-        else
+        @if (Model.Connected.Count > 0)
         {
             <ul class="teskilat-board__legend" aria-label="Kablo renkleri">
                 <li><span class="teskilat-board__swatch teskilat-board__cable--verildi" aria-hidden="true"></span> Verildi</li>
                 <li><span class="teskilat-board__swatch teskilat-board__cable--suruyor" aria-hidden="true"></span> Sürüyor</li>
             </ul>
-            <div class="teskilat-board__stem" aria-hidden="true"></div>
-            <ul class="teskilat-board__nodes" aria-label="Görevi olan ilçeler">
-                @foreach (var district in Model.Connected)
-                {
-                    <li class="teskilat-board__node">
-                        <div class="teskilat-board__cables">
-                            @foreach (var cable in district.Cables)
-                            {
-                                <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)">
-                                    <span class="teskilat-board__cable-title">@cable.Title</span>
-                                </div>
-                            }
-                        </div>
-                        <article class="teskilat-board__node-card" id="bagli-@district.Slug">
-                            <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
-                            <p class="teskilat-board__node-name">@district.Name</p>
-                        </article>
-                    </li>
-                }
-            </ul>
         }
+        <div class="teskilat-board__stage" id="teskilat-stage">
+            <article class="teskilat-board__hub" id="teskilat-hub">
+                <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
+                <h1>@Model.Name</h1>
+            </article>
+
+            @if (Model.Connected.Count == 0)
+            {
+                <p class="teskilat-board__empty">Aktif görev yok.</p>
+            }
+            else
+            {
+                <div class="teskilat-board__pool" id="teskilat-pool">
+                    <svg class="teskilat-board__wires" id="teskilat-wires" aria-hidden="true"></svg>
+                    <ul class="teskilat-board__nodes" aria-label="Görevi olan ilçeler">
+                        @foreach (var district in Model.Connected)
+                        {
+                            <li class="teskilat-board__node">
+                                @foreach (var cable in district.Cables)
+                                {
+                                    <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)">
+                                        <span class="teskilat-board__cable-title">@cable.Title</span>
+                                        <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
+                                    </div>
+                                }
+                                <article class="teskilat-board__node-card" id="bagli-@district.Slug">
+                                    <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
+                                    <p class="teskilat-board__node-name">@district.Name</p>
+                                </article>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
     </section>
 
     <section class="teskilat-board__catalog" aria-labelledby="ilceler-baslik">
@@ -101,5 +95,6 @@
         </div>
     </section>
 </div>
+<script src="~/js/teskilat-pool.js" asp-append-version="true"></script>
 </body>
 </html>
