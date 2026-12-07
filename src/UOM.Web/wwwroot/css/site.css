@@ -1898,11 +1898,45 @@ body.teskilat-board h3 {
   padding: 0.28em 0.45em;
   overflow: hidden;
   box-sizing: border-box;
-  cursor: grab;
+  color: inherit;
+  text-decoration: none;
+  background: rgba(255, 253, 251, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-top-width: 1px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 8px 18px rgba(36, 28, 22, 0.1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
   user-select: none;
 }
 
-.teskilat-board__pool .teskilat-board__node-card.is-dragging {
+.teskilat-board__pool .teskilat-board__node-card--verildi,
+.teskilat-board__pool .teskilat-board__node-card--verildi:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 0 0 1px rgba(107, 114, 128, 0.42),
+    0 0 12px rgba(107, 114, 128, 0.2),
+    0 8px 18px rgba(36, 28, 22, 0.1);
+}
+
+.teskilat-board__pool .teskilat-board__node-card--suruyor,
+.teskilat-board__pool .teskilat-board__node-card--suruyor:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 0 0 1px rgba(196, 92, 0, 0.4),
+    0 0 12px rgba(196, 92, 0, 0.18),
+    0 8px 18px rgba(36, 28, 22, 0.1);
+}
+
+.teskilat-board__pool .teskilat-board__node-card:focus-visible {
+  outline: 2px solid #6e5742;
+  outline-offset: 2px;
+}
+
+.teskilat-board__pool .teskilat-board__node-card.is-dragging,
+.teskilat-board__pool .teskilat-board__node-card.is-dragging:hover {
   cursor: grabbing;
 }
 
