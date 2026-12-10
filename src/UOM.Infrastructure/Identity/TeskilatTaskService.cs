@@ -418,11 +418,6 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
                 task.Suspended = false;
                 break;
             case WindowChange.Delete:
-                if (!task.Suspended)
-                {
-                    return TeskilatTaskCommandResult.Fail("Yalnız askıdaki görev silinir.");
-                }
-
                 await DeleteThreadAsync(task.Id, cancellationToken);
                 task.IsDeleted = true;
                 break;

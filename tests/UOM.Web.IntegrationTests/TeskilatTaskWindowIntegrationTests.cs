@@ -42,7 +42,7 @@ public class TeskilatTaskWindowIntegrationTests
         css[actions..css.IndexOf('}', actions)].Should().Contain("display: flex");
         var script = await parent.GetStringAsync("/js/teskilat-dialog.js");
         script.Should().Contain("act === \"sil\" || act === \"devam\"");
-        script.Should().Contain("act === \"bitir\" || act === \"askiya\"");
+        script.Should().Contain("act === \"bitir\" || act === \"askiya\" || act === \"sil\"");
         script.Should().Contain("showActions(null)");
 
         var liveId = await AssignAsync(parent, ahmetliId, "Pencere gorevi", "Pencere metni kartta durmaz");
@@ -205,6 +205,69 @@ public class TeskilatTaskWindowIntegrationTests
         nodes.Should().NotContain("Biten gorev");
         (await ProgressAsync(factory.Services, first)).Should().Be(TeskilatTaskProgress.Verildi);
         (await ProgressAsync(factory.Services, second)).Should().Be(TeskilatTaskProgress.Bitti);
+    }
+
+    [Fact]
+    public async Task Deleting_a_connected_gorev_drops_it_and_skips_the_archive()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var districtsBefore = await CountAsync(factory.Services, db => db.Districts.CountAsync());
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+
+        var goneId = await AssignAsync(parent, ahmetliId, "Silinen gorev", "Silinen metin");
+        var keptId = await AssignAsync(parent, ahmetliId, "Kalan gorev", "Kalan metin");
+        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var sent = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}",
+            Fields(board, ("body", "Silinecek not"), ("yanit", "json")));
+        sent.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonField(await sent.Content.ReadAsStringAsync(), "body").Should().Be("Silinecek not");
+
+        var nodes = Between(Text(board), "teskilat-board__nodes", "teskilat-board__catalog");
+        nodes.Should().Contain("Silinen gorev");
+        nodes.Should().Contain("Kalan gorev");
+        nodes.Should().Contain("teskilat-board__cable");
+        nodes.Should().NotContain("teskilat-board__node-card--askida");
+
+        var removed = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}/sil",
+            Fields(board, ("yanit", "json")));
+        removed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var removedJson = JsonDocument.Parse(await removed.Content.ReadAsStringAsync());
+        removedJson.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue();
+        removedJson.RootElement.GetProperty("onBoard").GetBoolean().Should().BeTrue();
+        removedJson.Dispose();
+
+        var afterRaw = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var after = Text(afterRaw);
+        var afterNodes = Between(after, "teskilat-board__nodes", "teskilat-board__catalog");
+        afterNodes.Should().Contain("id=\"bagli-ahmetli\"");
+        afterNodes.Should().Contain("Kalan gorev");
+        afterNodes.Should().NotContain("Silinen gorev");
+        DialogData(after).Should().NotContain("Silinen gorev");
+        DialogData(after).Should().NotContain("Silinecek not");
+        (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == goneId))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.TeskilatMessages.CountAsync(message => message.Body == "Silinecek not"))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.TeskilatThreads.CountAsync(thread => thread.TaskId == goneId))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.Districts.CountAsync())).Should().Be(districtsBefore);
+        (await CountAsync(factory.Services, db => db.TeskilatAccounts.CountAsync(account => account.Id == ahmetliId && account.IsActive))).Should().Be(1);
+        Location(await parent.GetAsync($"/teskilat-alani/arsiv/{goneId}")).Should().Be("/teskilat-alani/arsiv");
+        Text(await parent.GetStringAsync("/teskilat-alani/arsiv")).Should().NotContain("Silinen gorev");
+
+        var cleared = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}/sil",
+            Fields(afterRaw, ("yanit", "json")));
+        cleared.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await cleared.Content.ReadAsStringAsync()).RootElement.GetProperty("onBoard").GetBoolean().Should().BeFalse();
+        var empty = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        empty.Should().NotContain("id=\"bagli-ahmetli\"");
+        empty.Should().NotContain("teskilat-board__cable");
+        empty.Should().Contain("Aktif görev yok.");
+        Card(empty, "id=\"ilce-ahmetli\"").Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+        (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == keptId))).Should().Be(0);
+        Text(await parent.GetStringAsync("/teskilat-alani/arsiv")).Should().NotContain("Kalan gorev");
     }
 
     private static async Task<HttpResponseMessage> PostFileAsync(
