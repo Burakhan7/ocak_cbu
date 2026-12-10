@@ -1983,6 +1983,26 @@ body.teskilat-board h3 {
   white-space: nowrap;
 }
 
+.teskilat-board__pool .teskilat-board__node-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 0.06em;
+}
+
+.teskilat-board__pool .teskilat-board__node-task {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(28, 24, 20, 0.72);
+  font-size: 0.68em;
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .teskilat-board__pool .teskilat-board__cable,
 .teskilat-board__pool .teskilat-board__cable:hover {
   position: absolute;

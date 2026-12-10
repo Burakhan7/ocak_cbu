@@ -188,6 +188,10 @@ public sealed class TeskilatBoardDistrictModel
 
     public int ArchiveCount { get; set; }
 
+    public int? SuspendedTaskId { get; set; }
+
+    public string? SuspendedTitle { get; set; }
+
     public IReadOnlyList<TeskilatBoardCableModel> Cables { get; set; } = [];
 }
 

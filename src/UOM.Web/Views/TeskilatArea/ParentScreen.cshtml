@@ -55,19 +55,37 @@
                     <ul class="teskilat-board__nodes" aria-label="Görevi olan ilçeler">
                         @foreach (var district in Model.Connected)
                         {
+                            var hung = district.SuspendedTaskId is not null;
                             <li class="teskilat-board__node">
-                                @foreach (var cable in district.Cables)
+                                @if (!hung)
                                 {
-                                    <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)" data-task-id="@cable.TaskId">
-                                        <span class="teskilat-board__cable-title">@cable.Title</span>
-                                        <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
-                                    </div>
+                                    @foreach (var cable in district.Cables)
+                                    {
+                                        <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)" data-task-id="@cable.TaskId">
+                                            <span class="teskilat-board__cable-title">@cable.Title</span>
+                                            <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
+                                        </div>
+                                    }
                                 }
-                                <a class="teskilat-board__node-card @(district.Cables.Count > 0 ? "teskilat-board__node-card--" + TeskilatTaskProgressText.Cable(district.Cables[0].Progress) : "teskilat-board__node-card--askida")" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug" draggable="false">
-                                    <span class="teskilat-board__live" aria-hidden="true"></span>
-                                    <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
-                                    <p class="teskilat-board__node-name">@district.Name</p>
-                                </a>
+                                @if (hung)
+                                {
+                                    <a class="teskilat-board__node-card teskilat-board__node-card--askida" id="askida-@district.Slug-@district.SuspendedTaskId" href="/teskilat-alani/ilce/@district.Slug?gorev=@district.SuspendedTaskId" data-slug="@district.Slug" data-card="askida" data-task-id="@district.SuspendedTaskId" draggable="false">
+                                        <span class="teskilat-board__live" aria-hidden="true"></span>
+                                        <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
+                                        <span class="teskilat-board__node-copy">
+                                            <p class="teskilat-board__node-name">@district.Name</p>
+                                            <p class="teskilat-board__node-task">@district.SuspendedTitle</p>
+                                        </span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a class="teskilat-board__node-card teskilat-board__node-card--@TeskilatTaskProgressText.Cable(district.Cables[0].Progress)" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug" data-card="bagli" draggable="false">
+                                        <span class="teskilat-board__live" aria-hidden="true"></span>
+                                        <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
+                                        <p class="teskilat-board__node-name">@district.Name</p>
+                                    </a>
+                                }
                             </li>
                         }
                     </ul>

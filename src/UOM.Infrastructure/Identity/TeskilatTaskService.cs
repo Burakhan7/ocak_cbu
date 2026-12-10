@@ -32,7 +32,9 @@ public sealed record TeskilatBoardDistrict(
     string Name,
     string Slug,
     IReadOnlyList<TeskilatBoardCable> Cables,
-    int? AccountId);
+    int? AccountId,
+    int? SuspendedTaskId = null,
+    string? SuspendedTitle = null);
 
 public sealed record TeskilatBoardDistricts(
     IReadOnlyList<TeskilatBoardDistrict> Connected,
@@ -243,8 +245,8 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
             task => task.Id == taskId && task.AssigneeAccountId == assigneeId,
             cancellationToken);
 
-    // Biten görev panodan iner. Askıdaki görev kartta kalır, kablosu çizilmez.
-    // Verildi ve Sürüyor kablo olarak kalır.
+    // Biten görev panodan iner. Kablo bağlı kartta başlık kabloda kalır.
+    // Askıdaki her görev kendi kablosuz kartıdır: ilçe adı, altında görev başlığı.
     public async Task<TeskilatBoardDistricts> GetBoardDistrictsAsync(CancellationToken cancellationToken = default)
     {
         var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
@@ -292,6 +294,12 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
                 group => (IReadOnlyList<TeskilatBoardCable>)group
                     .Select(task => new TeskilatBoardCable(task.Title, task.Progress, task.Id))
                     .ToList());
+        var suspendedByAccount = rows
+            .Where(task => task.Suspended)
+            .GroupBy(task => task.AssigneeAccountId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(task => (task.Id, task.Title)).ToList());
         var assigneeIds = poolAccounts.ToArray();
         var accounts = await db.TeskilatAccounts.AsNoTracking()
             .Where(account => assigneeIds.Contains(account.Id))
@@ -312,8 +320,8 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
         var connected = new List<TeskilatBoardDistrict>();
         foreach (var district in districts)
         {
-            var present = false;
             var cables = new List<TeskilatBoardCable>();
+            var suspended = new List<(int Id, string Title)>();
             foreach (var account in accounts)
             {
                 if (!Matches(account.Name, account.DistrictId, district, byId, compare))
@@ -326,16 +334,30 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
                     continue;
                 }
 
-                present = true;
                 if (cablesByAccount.TryGetValue(account.Id, out var own))
                 {
                     cables.AddRange(own);
                 }
+
+                if (suspendedByAccount.TryGetValue(account.Id, out var hung))
+                {
+                    suspended.AddRange(hung);
+                }
             }
 
-            if (present)
+            if (cables.Count > 0)
             {
                 connected.Add(district with { Cables = cables });
+            }
+
+            foreach (var task in suspended)
+            {
+                connected.Add(district with
+                {
+                    Cables = [],
+                    SuspendedTaskId = task.Id,
+                    SuspendedTitle = task.Title,
+                });
             }
         }
 
