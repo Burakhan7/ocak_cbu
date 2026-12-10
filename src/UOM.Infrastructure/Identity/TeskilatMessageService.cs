@@ -1,5 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using UOM.Application.Abstractions;
 using UOM.Domain.Entities;
 using UOM.Domain.Enums;
 using UOM.Infrastructure.Persistence;
@@ -8,7 +10,13 @@ namespace UOM.Infrastructure.Identity;
 
 public sealed record TeskilatThreadListItem(int Id, string Title, string LastBody);
 
-public sealed record TeskilatMessageLine(string SenderName, string Body);
+public sealed record TeskilatMessageLine(
+    string SenderName,
+    string Body,
+    int Id = 0,
+    string? AttachmentKind = null,
+    string? AttachmentFileName = null,
+    string? AttachmentContentType = null);
 
 public sealed record TeskilatThreadView(
     int Id,
@@ -35,13 +43,22 @@ public sealed record TeskilatMessageCommandResult(bool Succeeded, bool Hidden, i
     public static TeskilatMessageCommandResult NotVisible() => new(false, true, null, null);
 }
 
-public sealed record TeskilatDialogLineData(string SenderName, string Body, DateTime SentAtUtc, bool Own);
+public sealed record TeskilatDialogLineData(
+    string SenderName,
+    string Body,
+    DateTime SentAtUtc,
+    bool Own,
+    int Id = 0,
+    string? AttachmentKind = null,
+    string? AttachmentFileName = null,
+    string? AttachmentContentType = null);
 
 public sealed record TeskilatLiveDialogData(
     int Id,
     string Title,
     TeskilatTaskProgress Progress,
-    IReadOnlyList<TeskilatDialogLineData> Messages);
+    IReadOnlyList<TeskilatDialogLineData> Messages,
+    bool Suspended = false);
 
 public sealed record TeskilatArchiveDialogData(
     int Id,
@@ -56,10 +73,26 @@ public sealed record TeskilatDistrictDialogData(
     IReadOnlyList<TeskilatLiveDialogData> Live,
     IReadOnlyList<TeskilatArchiveDialogData> Archive);
 
-public sealed record TeskilatStoredLine(string SenderName, string Body, DateTime SentAtUtc);
+public sealed record TeskilatStoredLine(
+    string SenderName,
+    string Body,
+    DateTime SentAtUtc,
+    int Id = 0,
+    string? AttachmentKind = null,
+    string? AttachmentFileName = null,
+    string? AttachmentContentType = null);
 
-public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy policy)
+public sealed class TeskilatMessageService(
+    AppDbContext db,
+    TeskilatSendPolicy policy,
+    IFileStorage storage,
+    IClock clock,
+    IConfiguration configuration)
 {
+    private readonly long _maxImageBytes = configuration.GetValue("Storage:MaxImageMb", 10) * 1024L * 1024L;
+
+    private readonly long _maxFileBytes = configuration.GetValue("Storage:MaxFileMb", 25) * 1024L * 1024L;
+
     public const int MaxBodyLength = 2000;
 
     public async Task<IReadOnlyList<TeskilatRecipientOption>> RecipientsAsync(
@@ -179,7 +212,7 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             return TeskilatMessageCommandResult.Fail("Arşivlenen yazışmaya yazılamaz.");
         }
 
-        return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+        return await AppendAsync(sender, recipientId, thread, body!.Trim(), null, cancellationToken);
     }
 
     public async Task EnsureArchivedThreadsAsync(CancellationToken cancellationToken = default)
@@ -287,9 +320,11 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         TeskilatAccount sender,
         int taskId,
         string? body,
+        TeskilatAttachmentUpload? attachment = null,
         CancellationToken cancellationToken = default)
     {
-        if (InvalidBody(body) is { } invalid)
+        var text = NormalizeBody(body, attachment is not null, out var invalid);
+        if (invalid is not null)
         {
             return invalid;
         }
@@ -311,6 +346,18 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
         }
 
+        SavedAttachment? saved = null;
+        if (attachment is not null)
+        {
+            var stored = await SaveAttachmentAsync(attachment, cancellationToken);
+            if (stored.Error is not null)
+            {
+                return stored.Error;
+            }
+
+            saved = stored.File;
+        }
+
         var low = Math.Min(sender.Id, recipientId);
         var high = Math.Max(sender.Id, recipientId);
         var thread = await db.TeskilatThreads.FirstOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
@@ -330,7 +377,7 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
         }
 
-        return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+        return await AppendAsync(sender, recipientId, thread, text, saved, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TeskilatMessageLine>> MessagesForTaskAsync(
@@ -355,8 +402,60 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         return messages
             .Select(message => new TeskilatMessageLine(
                 names.GetValueOrDefault(message.SenderAccountId, string.Empty),
-                message.Body))
+                message.Body,
+                message.Id,
+                message.AttachmentKind,
+                message.AttachmentFileName,
+                message.AttachmentContentType))
             .ToList();
+    }
+
+    public async Task<TeskilatAttachmentContent?> OpenAttachmentAsync(
+        TeskilatAccount viewer,
+        int messageId,
+        CancellationToken cancellationToken = default)
+    {
+        var message = await db.TeskilatMessages.AsNoTracking()
+            .Where(item => item.Id == messageId)
+            .Select(item => new
+            {
+                item.ThreadId,
+                item.AttachmentPath,
+                item.AttachmentFileName,
+                item.AttachmentContentType,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (message is null
+            || !TeskilatAttachmentInspector.OwnedPath(message.AttachmentPath)
+            || string.IsNullOrEmpty(message.AttachmentContentType))
+        {
+            return null;
+        }
+
+        var thread = await db.TeskilatThreads.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == message.ThreadId, cancellationToken);
+        if (thread is null)
+        {
+            return null;
+        }
+
+        if (viewer.Rank != TeskilatRank.Parent && !CanParticipate(viewer, thread))
+        {
+            return null;
+        }
+
+        var path = message.AttachmentPath!.Replace('\\', '/');
+        if (!storage.Exists(path))
+        {
+            return null;
+        }
+
+        var contentType = message.AttachmentContentType;
+        return new TeskilatAttachmentContent(
+            File.OpenRead(storage.GetAbsolutePath(path)),
+            contentType,
+            message.AttachmentFileName ?? "dosya",
+            TeskilatAttachmentInspector.Inline(contentType));
     }
 
     public async Task<IReadOnlyList<TeskilatDistrictDialogData>> DialogsForDistrictsAsync(
@@ -384,7 +483,8 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
                 task.Progress,
                 task.AssigneeAccountId,
                 task.CreatedAtUtc,
-                task.UpdatedAtUtc))
+                task.UpdatedAtUtc,
+                task.Suspended))
             .ToListAsync(cancellationToken);
         var taskIds = tasks.Select(task => task.Id).ToArray();
         var threadRows = new List<DialogThreadRow>();
@@ -412,9 +512,13 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
                 .ThenBy(message => message.Id)
                 .Select(message => new DialogMessageRow(
                     message.ThreadId,
+                    message.Id,
                     message.SenderAccountId,
                     message.Body,
-                    message.CreatedAtUtc))
+                    message.CreatedAtUtc,
+                    message.AttachmentKind,
+                    message.AttachmentFileName,
+                    message.AttachmentContentType))
                 .ToListAsync(cancellationToken);
         }
 
@@ -428,7 +532,11 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
                         names.GetValueOrDefault(message.SenderAccountId, string.Empty),
                         message.Body,
                         message.CreatedAtUtc,
-                        message.SenderAccountId == viewerId))
+                        message.SenderAccountId == viewerId,
+                        message.Id,
+                        message.AttachmentKind,
+                        message.AttachmentFileName,
+                        message.AttachmentContentType))
                     .ToList());
 
         IReadOnlyList<TeskilatDialogLineData> Lines(int taskId) =>
@@ -452,7 +560,7 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
                 .Where(task => task.Progress != TeskilatTaskProgress.Bitti)
                 .OrderByDescending(task => task.CreatedAtUtc)
                 .ThenByDescending(task => task.Id)
-                .Select(task => new TeskilatLiveDialogData(task.Id, task.Title, task.Progress, Lines(task.Id)))
+                .Select(task => new TeskilatLiveDialogData(task.Id, task.Title, task.Progress, Lines(task.Id), task.Suspended))
                 .ToList();
             var archive = own
                 .Where(task => task.Progress == TeskilatTaskProgress.Bitti)
@@ -461,7 +569,7 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
                 .Select(task =>
                 {
                     var threadLines = Lines(task.Id);
-                    var preview = threadLines.Count == 0 ? string.Empty : ShortPreview(threadLines[^1].Body);
+                    var preview = PreviewOf(threadLines);
                     return new TeskilatArchiveDialogData(
                         task.Id,
                         task.Title,
@@ -492,7 +600,16 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             .Where(item => item.ThreadId == threadId)
             .OrderByDescending(item => item.CreatedAtUtc)
             .ThenByDescending(item => item.Id)
-            .Select(item => new { item.SenderAccountId, item.Body, item.CreatedAtUtc })
+            .Select(item => new
+            {
+                item.Id,
+                item.SenderAccountId,
+                item.Body,
+                item.CreatedAtUtc,
+                item.AttachmentKind,
+                item.AttachmentFileName,
+                item.AttachmentContentType,
+            })
             .FirstOrDefaultAsync(cancellationToken);
         if (message is null)
         {
@@ -503,7 +620,11 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         return new TeskilatStoredLine(
             names.GetValueOrDefault(message.SenderAccountId, string.Empty),
             message.Body,
-            message.CreatedAtUtc);
+            message.CreatedAtUtc,
+            message.Id,
+            message.AttachmentKind,
+            message.AttachmentFileName,
+            message.AttachmentContentType);
     }
 
     private static string ShortPreview(string? body)
@@ -520,6 +641,28 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         }
 
         return text[..77].TrimEnd() + "…";
+    }
+
+    private static string PreviewOf(IReadOnlyList<TeskilatDialogLineData> lines)
+    {
+        if (lines.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var last = lines[^1];
+        var text = ShortPreview(last.Body);
+        if (text.Length > 0)
+        {
+            return text;
+        }
+
+        if (last.AttachmentKind == TeskilatAttachmentKind.Voice)
+        {
+            return "Ses kaydı";
+        }
+
+        return last.AttachmentFileName ?? string.Empty;
     }
 
     private async Task<TeskilatMessageCommandResult> SendCoreAsync(
@@ -555,7 +698,7 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return await AppendAsync(sender, recipientId, thread, body!.Trim(), cancellationToken);
+        return await AppendAsync(sender, recipientId, thread, body!.Trim(), null, cancellationToken);
     }
 
     private async Task<TeskilatMessageCommandResult> AppendAsync(
@@ -563,6 +706,7 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
         int recipientId,
         TeskilatThread thread,
         string text,
+        SavedAttachment? attachment,
         CancellationToken cancellationToken)
     {
         if (!await policy.CanSendAsync(sender.Id, recipientId, cancellationToken))
@@ -575,9 +719,80 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             ThreadId = thread.Id,
             SenderAccountId = sender.Id,
             Body = text,
+            AttachmentKind = attachment?.Kind,
+            AttachmentPath = attachment?.Path,
+            AttachmentFileName = attachment?.FileName,
+            AttachmentContentType = attachment?.ContentType,
         });
         await db.SaveChangesAsync(cancellationToken);
         return TeskilatMessageCommandResult.Ok(thread.Id);
+    }
+
+    private static string NormalizeBody(string? body, bool hasAttachment, out TeskilatMessageCommandResult? error)
+    {
+        var text = body?.Trim() ?? string.Empty;
+        if (text.Length == 0 && !hasAttachment)
+        {
+            error = TeskilatMessageCommandResult.Fail("İleti boş olamaz.");
+            return string.Empty;
+        }
+
+        if (text.Length > MaxBodyLength)
+        {
+            error = TeskilatMessageCommandResult.Fail("İleti en fazla 2000 karakter olabilir.");
+            return string.Empty;
+        }
+
+        error = null;
+        return text;
+    }
+
+    private async Task<(SavedAttachment? File, TeskilatMessageCommandResult? Error)> SaveAttachmentAsync(
+        TeskilatAttachmentUpload upload,
+        CancellationToken cancellationToken)
+    {
+        if (upload.Length <= 0)
+        {
+            return (null, TeskilatMessageCommandResult.Fail("Dosya boş olamaz."));
+        }
+
+        if (upload.Length > _maxFileBytes)
+        {
+            return (null, TeskilatMessageCommandResult.Fail("Dosya boyutu sınırı aşıldı."));
+        }
+
+        var stream = upload.Content;
+        if (!stream.CanSeek)
+        {
+            var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            buffer.Position = 0;
+            stream = buffer;
+        }
+
+        var header = new byte[16];
+        var read = await stream.ReadAsync(header.AsMemory(0, header.Length), cancellationToken);
+        stream.Position = 0;
+        var checkedFile = TeskilatAttachmentInspector.Inspect(header.AsSpan(0, read), upload.Kind);
+        if (checkedFile is null)
+        {
+            return (null, TeskilatMessageCommandResult.Fail(
+                upload.Kind == TeskilatAttachmentKind.Voice ? "Ses kaydı geçersiz." : "Geçersiz dosya türü."));
+        }
+
+        if (TeskilatAttachmentInspector.IsImage(checkedFile.ContentType) && upload.Length > _maxImageBytes)
+        {
+            return (null, TeskilatMessageCommandResult.Fail("Dosya boyutu sınırı aşıldı."));
+        }
+
+        var folder = $"teskilat/{clock.UtcNow:yyyy/MM}";
+        var relativePath = $"{folder}/{Guid.NewGuid():N}{checkedFile.Extension}";
+        await storage.SaveAsync(stream, relativePath, cancellationToken);
+        return (new SavedAttachment(
+            upload.Kind,
+            relativePath,
+            TeskilatAttachmentInspector.DisplayName(upload.FileName, upload.Kind),
+            checkedFile.ContentType), null);
     }
 
     private static TeskilatMessageCommandResult? InvalidBody(string? body)
@@ -643,15 +858,26 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             : $"{highName} — {lowName}";
     }
 
+    private sealed record SavedAttachment(string Kind, string Path, string FileName, string ContentType);
+
     private sealed record DialogTaskRow(
         int Id,
         string Title,
         TeskilatTaskProgress Progress,
         int AssigneeAccountId,
         DateTime CreatedAtUtc,
-        DateTime? UpdatedAtUtc);
+        DateTime? UpdatedAtUtc,
+        bool Suspended);
 
     private sealed record DialogThreadRow(int Id, int TaskId);
 
-    private sealed record DialogMessageRow(int ThreadId, int SenderAccountId, string Body, DateTime CreatedAtUtc);
+    private sealed record DialogMessageRow(
+        int ThreadId,
+        int Id,
+        int SenderAccountId,
+        string Body,
+        DateTime CreatedAtUtc,
+        string? AttachmentKind,
+        string? AttachmentFileName,
+        string? AttachmentContentType);
 }

@@ -56,7 +56,11 @@
                     {
                         <li class="teskilat-district__line">
                             <strong>@line.SenderName</strong>
-                            <p>@line.Body</p>
+                            @if (!string.IsNullOrEmpty(line.Body))
+                            {
+                                <p>@line.Body</p>
+                            }
+                            <partial name="_MessageMedia" model="line" />
                         </li>
                     }
                 </ol>
@@ -99,7 +103,11 @@
                         {
                             <li class="teskilat-district__line">
                                 <strong>@line.SenderName</strong>
-                                <p>@line.Body</p>
+                                @if (!string.IsNullOrEmpty(line.Body))
+                                {
+                                    <p>@line.Body</p>
+                                }
+                                <partial name="_MessageMedia" model="line" />
                             </li>
                         }
                     </ol>

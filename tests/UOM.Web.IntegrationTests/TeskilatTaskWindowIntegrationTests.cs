@@ -1,0 +1,359 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using UOM.Domain.Constants;
+using UOM.Domain.Entities;
+using UOM.Domain.Enums;
+using UOM.Infrastructure.Identity;
+using UOM.Infrastructure.Persistence;
+using UOM.Infrastructure.Persistence.Seed;
+
+namespace UOM.Web.IntegrationTests;
+
+public class TeskilatTaskWindowIntegrationTests
+{
+    private const string ParentPassword = "TeskilatParent!2026";
+    private const string ChildPassword = "AhmetliPencere!2026";
+    private static readonly byte[] Png =
+    [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x00,
+    ];
+
+    private static readonly byte[] Webm = [0x1A, 0x45, 0xDF, 0xA3, 0x01, 0x00, 0x00, 0x00];
+
+    [Fact]
+    public async Task Merkez_window_finishes_suspends_deletes_and_keeps_voice_and_media()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var districtsBefore = await CountAsync(factory.Services, db => db.Districts.CountAsync());
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+
+        var css = await parent.GetStringAsync("/css/site.css");
+        var actions = css.IndexOf(".teskilat-dialog__actions {", StringComparison.Ordinal);
+        actions.Should().BeGreaterThanOrEqualTo(0);
+        css[actions..css.IndexOf('}', actions)].Should().Contain("display: flex");
+        var script = await parent.GetStringAsync("/js/teskilat-dialog.js");
+        script.Should().Contain("act === \"sil\" || act === \"devam\"");
+        script.Should().Contain("act === \"bitir\" || act === \"askiya\"");
+        script.Should().Contain("showActions(null)");
+
+        var liveId = await AssignAsync(parent, ahmetliId, "Pencere gorevi", "Pencere metni kartta durmaz");
+        var board = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        var dialog = board[board.IndexOf("id=\"teskilat-dialog\"", StringComparison.Ordinal)..];
+        dialog.Should().Contain("Görevi bitir ve kaydet");
+        dialog.Should().Contain("Görevi askıya al");
+        dialog.Should().Contain("Görevi sil");
+        dialog.Should().Contain("Göreve devam et");
+        dialog.Should().Contain("aria-label=\"Ses\"");
+        dialog.Should().Contain("aria-label=\"Dosya\"");
+        dialog.Should().Contain("aria-label=\"İleti\"");
+        var catalog = Card(board, "id=\"ilce-ahmetli\"");
+        catalog.Should().NotContain("Görevi bitir ve kaydet");
+        catalog.Should().NotContain("Görevi sil");
+        catalog.Should().Contain("Görev ekle");
+        catalog.Should().Contain("Düzenle");
+        catalog.Should().Contain(">Sil<");
+        catalog.Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+
+        var voice = await PostFileAsync(parent, board, liveId, "ses", "ses.webm", "audio/webm", Webm, "Sesli not");
+        voice.StatusCode.Should().Be(HttpStatusCode.OK);
+        var voiceJson = JsonDocument.Parse(await voice.Content.ReadAsStringAsync());
+        voiceJson.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue();
+        voiceJson.RootElement.GetProperty("kind").GetString().Should().Be("voice");
+        voiceJson.RootElement.GetProperty("body").GetString().Should().Be("Sesli not");
+        var voiceUrl = voiceJson.RootElement.GetProperty("url").GetString();
+        voiceUrl.Should().StartWith("/teskilat-alani/iletler/");
+        voiceJson.Dispose();
+        var voiceFile = await parent.GetAsync(voiceUrl);
+        voiceFile.StatusCode.Should().Be(HttpStatusCode.OK);
+        voiceFile.Content.Headers.ContentType!.MediaType.Should().Be("audio/webm");
+        (await voiceFile.Content.ReadAsByteArrayAsync()).Should().Equal(Webm);
+
+        var media = await PostFileAsync(parent, board, liveId, "dosya", "not.png", "image/png", Png, "");
+        media.StatusCode.Should().Be(HttpStatusCode.OK);
+        var mediaJson = JsonDocument.Parse(await media.Content.ReadAsStringAsync());
+        mediaJson.RootElement.GetProperty("kind").GetString().Should().Be("media");
+        mediaJson.RootElement.GetProperty("contentType").GetString().Should().Be("image/png");
+        var mediaUrl = mediaJson.RootElement.GetProperty("url").GetString()!;
+        mediaJson.Dispose();
+        (await (await parent.GetAsync(mediaUrl)).Content.ReadAsByteArrayAsync()).Should().Equal(Png);
+
+        var junk = await PostFileAsync(parent, board, liveId, "dosya", "not.exe", "application/octet-stream", "merhaba"u8.ToArray(), "");
+        junk.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonField(await junk.Content.ReadAsStringAsync(), "error").Should().Be("Geçersiz dosya türü.");
+
+        var running = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{liveId}/ilerleme",
+            Fields(await parent.GetStringAsync("/teskilat-alani/gorevler"), ("progress", "Sürüyor")));
+        running.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var suspended = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{liveId}/askiya",
+            Fields(board, ("yanit", "json")));
+        suspended.StatusCode.Should().Be(HttpStatusCode.OK);
+        var suspendedJson = JsonDocument.Parse(await suspended.Content.ReadAsStringAsync());
+        suspendedJson.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue();
+        suspendedJson.RootElement.GetProperty("suspended").GetBoolean().Should().BeTrue();
+        suspendedJson.RootElement.GetProperty("onBoard").GetBoolean().Should().BeTrue();
+        suspendedJson.RootElement.GetProperty("state").GetString().Should().Be("Sürüyor");
+        suspendedJson.Dispose();
+
+        var hung = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        var hungNodes = Between(hung, "teskilat-board__nodes", "teskilat-board__catalog");
+        hungNodes.Should().Contain("data-slug=\"ahmetli\"");
+        hungNodes.Should().Contain("teskilat-board__node-card--askida");
+        hungNodes.Should().NotContain("Pencere gorevi");
+        hungNodes.Should().NotContain("teskilat-board__cable");
+        DialogData(hung).Should().Contain("\"suspended\":true");
+        (await ProgressAsync(factory.Services, liveId)).Should().Be(TeskilatTaskProgress.Suruyor);
+        (await SuspendedAsync(factory.Services, liveId)).Should().BeTrue();
+
+        var resumed = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{liveId}/devam",
+            Fields(hung, ("yanit", "json")));
+        resumed.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await resumed.Content.ReadAsStringAsync()).RootElement.GetProperty("state").GetString().Should().Be("Sürüyor");
+        var back = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
+        backNodes.Should().Contain("teskilat-board__cable--suruyor");
+        backNodes.Should().Contain("Pencere gorevi");
+        (await ProgressAsync(factory.Services, liveId)).Should().Be(TeskilatTaskProgress.Suruyor);
+        (await SuspendedAsync(factory.Services, liveId)).Should().BeFalse();
+
+        await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{liveId}/askiya",
+            Fields(back, ("yanit", "json")));
+        var removed = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{liveId}/sil",
+            Fields(back, ("yanit", "json")));
+        removed.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await removed.Content.ReadAsStringAsync()).RootElement.GetProperty("onBoard").GetBoolean().Should().BeFalse();
+        var afterDelete = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        afterDelete.Should().NotContain("id=\"bagli-ahmetli\"");
+        afterDelete.Should().Contain("Aktif görev yok.");
+        Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+        (await CountAsync(factory.Services, db => db.Districts.CountAsync())).Should().Be(districtsBefore);
+        (await CountAsync(factory.Services, db => db.TeskilatAccounts.CountAsync(account => account.Id == ahmetliId && account.IsActive))).Should().Be(1);
+        (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == liveId))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.TeskilatMessages.CountAsync(message => message.Body == "Sesli not"))).Should().Be(0);
+
+        var keptId = await AssignAsync(parent, ahmetliId, "Arsiv gorevi", "Arsiv metni kartta durmaz");
+        var keptPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var keptVoice = await PostFileAsync(parent, keptPage, keptId, "ses", "ses.webm", "audio/webm", Webm, "");
+        var keptUrl = JsonDocument.Parse(await keptVoice.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString()!;
+        var finished = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}/bitir",
+            Fields(keptPage, ("yanit", "json")));
+        finished.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await finished.Content.ReadAsStringAsync()).RootElement.GetProperty("onBoard").GetBoolean().Should().BeFalse();
+        (await ProgressAsync(factory.Services, keptId)).Should().Be(TeskilatTaskProgress.Bitti);
+        (await CountAsync(factory.Services, db => db.TeskilatThreads.CountAsync(thread => thread.TaskId == keptId))).Should().Be(1);
+        var archivedBoard = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        archivedBoard.Should().NotContain("id=\"bagli-ahmetli\"");
+        archivedBoard.Should().NotContain("teskilat-board__cable");
+        var archivedData = DialogData(archivedBoard);
+        archivedData.Should().Contain("Arsiv gorevi");
+        archivedData.Should().Contain("\"kind\":\"voice\"");
+        archivedData.Should().Contain(keptUrl);
+        archivedData.Should().Contain("\"cable\":\"bitti\"");
+        var archivePage = Text(await parent.GetStringAsync($"/teskilat-alani/arsiv/{keptId}"));
+        archivePage.Should().Contain("Bu yazışma salt okunur.");
+        archivePage.Should().Contain(keptUrl);
+        archivePage.Should().Contain("<audio");
+        archivePage.Should().NotContain("teskilat-dialog__composer");
+        archivePage.Should().NotContain("name=\"body\"");
+        var blockedArchive = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}",
+            Fields(archivedBoard, ("body", "Arsive yazilamaz"), ("yanit", "json")));
+        JsonField(await blockedArchive.Content.ReadAsStringAsync(), "error").Should().Be("Arşivlenen yazışmaya yazılamaz.");
+        (await parent.GetAsync(keptUrl)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var child = CreateClient(factory);
+        await SignInAsync(child, "Ahmetli", ChildPassword);
+        var blocked = await child.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}/askiya",
+            Fields(await child.GetStringAsync("/teskilat-alani"), ("yanit", "json")));
+        Location(blocked).Should().Be("/teskilat-alani");
+        (await child.GetAsync("/teskilat-alani/merkez")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+
+    [Fact]
+    public async Task Finishing_one_gorev_leaves_the_other_cable_and_the_account()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+        var first = await AssignAsync(parent, ahmetliId, "Kalan gorev", "Kalan metin");
+        var second = await AssignAsync(parent, ahmetliId, "Biten gorev", "Biten metin");
+        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var finished = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{second}/bitir",
+            Fields(board, ("yanit", "json")));
+        JsonDocument.Parse(await finished.Content.ReadAsStringAsync()).RootElement.GetProperty("onBoard").GetBoolean().Should().BeTrue();
+        var nodes = Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog");
+        nodes.Should().Contain("id=\"bagli-ahmetli\"");
+        nodes.Should().Contain("Kalan gorev");
+        nodes.Should().NotContain("Biten gorev");
+        (await ProgressAsync(factory.Services, first)).Should().Be(TeskilatTaskProgress.Verildi);
+        (await ProgressAsync(factory.Services, second)).Should().Be(TeskilatTaskProgress.Bitti);
+    }
+
+    private static async Task<HttpResponseMessage> PostFileAsync(
+        HttpClient client,
+        string html,
+        int taskId,
+        string field,
+        string fileName,
+        string contentType,
+        byte[] bytes,
+        string body)
+    {
+        var content = new MultipartFormDataContent
+        {
+            { new StringContent(Token(html)), "__RequestVerificationToken" },
+            { new StringContent(body), "body" },
+            { new StringContent("json"), "yanit" },
+        };
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        content.Add(file, field, fileName);
+        return await client.PostAsync($"/teskilat-alani/ilce/ahmetli/gorev/{taskId}", content);
+    }
+
+    private static async Task<int> AssignAsync(HttpClient client, int assigneeId, string title, string body)
+    {
+        var page = await client.GetStringAsync("/teskilat-alani/gorevler");
+        var assigned = await client.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body)));
+        assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        return int.Parse(Regex.Match(Location(assigned), @"/gorevler/(\d+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<int> SeedAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.EnsureCreatedAsync();
+        db.Districts.Add(new District { Name = "Ahmetli", Slug = "ahmetli", IsActive = false });
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<TeskilatAccount>>();
+        var parent = new TeskilatAccount
+        {
+            Name = TeskilatAccounts.ParentName,
+            NormalizedName = TeskilatAccounts.NormalizeName(TeskilatAccounts.ParentName),
+            Rank = TeskilatRank.Parent,
+            IsActive = true,
+        };
+        parent.PasswordHash = hasher.HashPassword(parent, ParentPassword);
+        db.TeskilatAccounts.Add(parent);
+        await db.SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<TeskilatParentBootstrap>().EnsureAsync();
+        var account = await db.TeskilatAccounts.SingleAsync(item => item.Name == "Ahmetli");
+        account.IsActive = true;
+        account.PasswordHash = hasher.HashPassword(account, ChildPassword);
+        await db.SaveChangesAsync();
+        return account.Id;
+    }
+
+    private static async Task<int> CountAsync(IServiceProvider services, Func<AppDbContext, Task<int>> query)
+    {
+        using var scope = services.CreateScope();
+        return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private static async Task<TeskilatTaskProgress> ProgressAsync(IServiceProvider services, int taskId)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.TeskilatTasks.Where(task => task.Id == taskId).Select(task => task.Progress).SingleAsync();
+    }
+
+    private static async Task<bool> SuspendedAsync(IServiceProvider services, int taskId)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.TeskilatTasks.Where(task => task.Id == taskId).Select(task => task.Suspended).SingleAsync();
+    }
+
+    private static async Task SignInAsync(HttpClient client, string name, string password)
+    {
+        var login = await client.GetAsync("/teskilat-alani/giris");
+        var response = await client.PostAsync("/teskilat-alani/giris", Fields(await login.Content.ReadAsStringAsync(), ("Name", name), ("Password", password)));
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+
+    private static string Card(string html, string marker)
+    {
+        var at = html.IndexOf(marker, StringComparison.Ordinal);
+        at.Should().BeGreaterThanOrEqualTo(0);
+        var end = html.IndexOf("</article>", at, StringComparison.Ordinal);
+        return html[at..end];
+    }
+
+    private static string Between(string html, string start, string end)
+    {
+        var at = html.IndexOf(start, StringComparison.Ordinal);
+        var to = html.IndexOf(end, at, StringComparison.Ordinal);
+        return html[at..to];
+    }
+
+    private static string DialogData(string html)
+    {
+        var at = html.IndexOf("id=\"teskilat-dialog-data\"", StringComparison.Ordinal);
+        return html[at..];
+    }
+
+    private static string Token(string html) =>
+        Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+    private static FormUrlEncodedContent Fields(string html, params (string Name, string Value)[] extra)
+    {
+        var fields = new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(html) };
+        foreach (var (name, value) in extra)
+        {
+            fields[name] = value;
+        }
+
+        return new FormUrlEncodedContent(fields);
+    }
+
+    private static string Text(string html) => System.Net.WebUtility.HtmlDecode(html);
+
+    private static string JsonField(string json, string name)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty(name).GetString()!;
+    }
+
+    private static string Location(HttpResponseMessage response)
+    {
+        var location = response.Headers.Location!;
+        return location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString;
+    }
+
+    private static WebApplicationFactory<Program> CreateFactory() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Default", "Server=test;Database=test;Trusted_Connection=True;TrustServerCertificate=True");
+            builder.UseSetting("Database:UseInMemory", "true");
+            builder.UseSetting("Database:InMemoryName", Guid.NewGuid().ToString());
+            builder.UseSetting("RateLimit:LoginPerMinutePerIp", "30");
+        });
+
+    private static HttpClient CreateClient(WebApplicationFactory<Program> factory) =>
+        factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = true,
+        });
+}

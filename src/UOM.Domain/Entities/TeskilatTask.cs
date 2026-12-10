@@ -12,4 +12,7 @@ public class TeskilatTask : BaseEntity
     public string Body { get; set; } = string.Empty;
 
     public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
+
+    // Kablo panodan ayrılır. İlerleme Verildi veya Sürüyor olarak kalır.
+    public bool Suspended { get; set; }
 }

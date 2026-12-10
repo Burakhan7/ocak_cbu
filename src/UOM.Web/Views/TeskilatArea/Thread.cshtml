@@ -26,7 +26,11 @@
         {
             <article class="card card-body mb-2">
                 <strong>@message.SenderName</strong>
-                <p class="mb-0">@message.Body</p>
+                @if (!string.IsNullOrEmpty(message.Body))
+                {
+                    <p class="mb-0">@message.Body</p>
+                }
+                <partial name="_MessageMedia" model="message" />
             </article>
         }
     </div>

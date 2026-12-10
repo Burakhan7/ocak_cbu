@@ -12,6 +12,10 @@ public class TeskilatMessageConfiguration : IEntityTypeConfiguration<TeskilatMes
         builder.ConfigureAuditFields();
 
         builder.Property(e => e.Body).HasMaxLength(2000).IsRequired();
+        builder.Property(e => e.AttachmentKind).HasMaxLength(16);
+        builder.Property(e => e.AttachmentPath).HasMaxLength(400);
+        builder.Property(e => e.AttachmentFileName).HasMaxLength(260);
+        builder.Property(e => e.AttachmentContentType).HasMaxLength(120);
 
         builder.HasIndex(e => e.ThreadId);
 
