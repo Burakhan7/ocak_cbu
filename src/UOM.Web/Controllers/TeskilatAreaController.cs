@@ -594,7 +594,7 @@ public sealed class TeskilatAreaController(
     [HttpPost("ilce/{slug}/gorev/{taskId:int}/sil")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> DeleteSuspendedTask(string slug, int taskId, string? yanit, CancellationToken cancellationToken) =>
-        TaskWindowAsync(slug, taskId, yanit, (account, id, token) => tasks.DeleteSuspendedAsync(account, id, token), "Teşkilat askıdaki görevi silindi: {TaskId}", cancellationToken);
+        TaskWindowAsync(slug, taskId, yanit, (account, id, token) => tasks.DeleteSuspendedAsync(account, id, token), "Teşkilat görevi silindi: {TaskId}", cancellationToken);
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpGet("iletler/{messageId:int}/ek")]

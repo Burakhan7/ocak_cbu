@@ -246,7 +246,7 @@
             var on = false;
             if (live) {
                 if (task.suspended) on = act === "sil" || act === "devam";
-                else on = act === "bitir" || act === "askiya";
+                else on = act === "bitir" || act === "askiya" || act === "sil";
             }
             button.hidden = !on;
         });
