@@ -304,12 +304,33 @@
         });
     }
 
-    function findCard(slug) {
+    function findConnected(slug) {
         var i;
         for (i = 0; i < cards.length; i++) {
-            if (cards[i].card.getAttribute("data-slug") === slug) return cards[i];
+            var nodeCard = cards[i].card;
+            if (nodeCard.getAttribute("data-slug") === slug && nodeCard.getAttribute("data-card") !== "askida") return cards[i];
         }
         return null;
+    }
+
+    function findSuspended(slug, taskId) {
+        var id = String(taskId);
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            var nodeCard = cards[i].card;
+            if (nodeCard.getAttribute("data-card") === "askida" && nodeCard.getAttribute("data-slug") === slug && nodeCard.getAttribute("data-task-id") === id) return cards[i];
+        }
+        return null;
+    }
+
+    function siblingText(slug, selector, fallback) {
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            if (cards[i].card.getAttribute("data-slug") !== slug) continue;
+            var el = cards[i].card.querySelector(selector);
+            if (el && el.textContent) return el.textContent;
+        }
+        return fallback || "";
     }
 
     function paintCard(card) {
@@ -386,25 +407,187 @@
         stage.appendChild(empty);
     }
 
+    function showPool() {
+        pool.hidden = false;
+        var stage = document.getElementById("teskilat-stage");
+        var empty = stage ? stage.querySelector(".teskilat-board__empty") : null;
+        if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
+    }
+
+    function removeCard(card) {
+        card.cables.forEach(function (cable) {
+            if (cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
+            if (cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
+        });
+        if (card.node.parentNode) card.node.parentNode.removeChild(card.node);
+        cards = cards.filter(function (item) { return item !== card; });
+    }
+
+    function describe(node, index) {
+        return {
+            node: node,
+            card: node.querySelector(".teskilat-board__node-card") || node,
+            cables: Array.prototype.slice.call(node.querySelectorAll(".teskilat-board__cable")).map(function (el, cableIndex) {
+                var kind = "verildi";
+                if (el.classList.contains("teskilat-board__cable--suruyor")) kind = "suruyor";
+                else if (el.classList.contains("teskilat-board__cable--bitti")) kind = "bitti";
+                var glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                var flow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                glow.setAttribute("class", "teskilat-wire teskilat-wire--glow");
+                flow.setAttribute("class", "teskilat-wire teskilat-wire--flow");
+                glow.setAttribute("stroke", colors[kind]);
+                flow.setAttribute("stroke", colors[kind]);
+                svg.appendChild(glow);
+                svg.appendChild(flow);
+                return { el: el, index: cableIndex, glow: glow, flow: flow };
+            }),
+            index: index,
+            cx: 0,
+            cy: 0,
+            w: 0,
+            h: 0,
+            vx: 0,
+            vy: 0,
+            dragging: false,
+            ox: 0,
+            oy: 0
+        };
+    }
+
+    function adopt(node) {
+        var card = describe(node, cards.length);
+        cards.push(card);
+        watch(card);
+        return card;
+    }
+
+    function nodeList() {
+        return pool.querySelector(".teskilat-board__nodes");
+    }
+
+    function addSuspended(slug, taskId, title, name, monogram) {
+        var list = nodeList();
+        if (!list) return null;
+        var li = document.createElement("li");
+        li.className = "teskilat-board__node";
+        var link = document.createElement("a");
+        link.className = "teskilat-board__node-card teskilat-board__node-card--askida";
+        link.id = "askida-" + slug + "-" + taskId;
+        link.href = "/teskilat-alani/ilce/" + encodeURIComponent(slug) + "?gorev=" + taskId;
+        link.setAttribute("data-slug", slug);
+        link.setAttribute("data-card", "askida");
+        link.setAttribute("data-task-id", String(taskId));
+        link.setAttribute("draggable", "false");
+        var live = document.createElement("span");
+        live.className = "teskilat-board__live";
+        live.setAttribute("aria-hidden", "true");
+        var logo = document.createElement("span");
+        logo.className = "teskilat-board__logo teskilat-board__logo--card";
+        logo.setAttribute("aria-hidden", "true");
+        logo.textContent = siblingText(slug, ".teskilat-board__logo", monogram);
+        var copy = document.createElement("span");
+        copy.className = "teskilat-board__node-copy";
+        var nameEl = document.createElement("p");
+        nameEl.className = "teskilat-board__node-name";
+        nameEl.textContent = siblingText(slug, ".teskilat-board__node-name", name);
+        var taskEl = document.createElement("p");
+        taskEl.className = "teskilat-board__node-task";
+        taskEl.textContent = title || "";
+        copy.appendChild(nameEl);
+        copy.appendChild(taskEl);
+        link.appendChild(live);
+        link.appendChild(logo);
+        link.appendChild(copy);
+        li.appendChild(link);
+        list.appendChild(li);
+        return adopt(li);
+    }
+
+    function addConnected(slug, name, monogram) {
+        var list = nodeList();
+        if (!list) return null;
+        var li = document.createElement("li");
+        li.className = "teskilat-board__node";
+        var link = document.createElement("a");
+        link.className = "teskilat-board__node-card teskilat-board__node-card--verildi";
+        link.id = "bagli-" + slug;
+        link.href = "/teskilat-alani/ilce/" + encodeURIComponent(slug);
+        link.setAttribute("data-slug", slug);
+        link.setAttribute("data-card", "bagli");
+        link.setAttribute("draggable", "false");
+        var live = document.createElement("span");
+        live.className = "teskilat-board__live";
+        live.setAttribute("aria-hidden", "true");
+        var logo = document.createElement("span");
+        logo.className = "teskilat-board__logo teskilat-board__logo--card";
+        logo.setAttribute("aria-hidden", "true");
+        logo.textContent = siblingText(slug, ".teskilat-board__logo", monogram);
+        var nameEl = document.createElement("p");
+        nameEl.className = "teskilat-board__node-name";
+        nameEl.textContent = siblingText(slug, ".teskilat-board__node-name", name);
+        link.appendChild(live);
+        link.appendChild(logo);
+        link.appendChild(nameEl);
+        li.appendChild(link);
+        list.appendChild(li);
+        return adopt(li);
+    }
+
+    function settle() {
+        if (!cards.length) showEmptyPool();
+        else {
+            showPool();
+            layout(true);
+        }
+    }
+
     window.TeskilatPool = {
         detach: function (slug, taskId) {
-            var card = findCard(slug);
-            if (card) dropCable(card, taskId);
+            var card = findConnected(slug);
+            if (!card) return;
+            dropCable(card, taskId);
+            if (!card.cables.length) removeCard(card);
+            settle();
         },
         attach: function (slug, taskId, title, state, kind) {
-            var card = findCard(slug);
+            var card = findConnected(slug);
             if (card) addCable(card, taskId, title, state, kind);
         },
         remove: function (slug) {
-            var card = findCard(slug);
+            var card = findConnected(slug);
             if (!card) return;
-            card.cables.forEach(function (cable) {
-                if (cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
-                if (cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
-            });
-            if (card.node.parentNode) card.node.parentNode.removeChild(card.node);
-            cards = cards.filter(function (item) { return item !== card; });
-            if (!cards.length) showEmptyPool();
+            removeCard(card);
+            settle();
+        },
+        suspend: function (slug, taskId, title, name, monogram) {
+            var card = findConnected(slug);
+            if (card) {
+                dropCable(card, taskId);
+                if (!card.cables.length) removeCard(card);
+            }
+            if (!findSuspended(slug, taskId)) addSuspended(slug, taskId, title, name, monogram);
+            settle();
+        },
+        resume: function (slug, taskId, title, state, kind, name, monogram) {
+            var hung = findSuspended(slug, taskId);
+            if (hung) removeCard(hung);
+            var card = findConnected(slug);
+            if (!card) card = addConnected(slug, name, monogram);
+            if (card) addCable(card, taskId, title, state, kind);
+            settle();
+        },
+        drop: function (slug, taskId) {
+            var hung = findSuspended(slug, taskId);
+            if (hung) {
+                removeCard(hung);
+                settle();
+                return;
+            }
+            var card = findConnected(slug);
+            if (!card) return;
+            dropCable(card, taskId);
+            if (!card.cables.length) removeCard(card);
+            settle();
         }
     };
 
@@ -444,7 +627,7 @@
         return { x: event.clientX - m.left, y: event.clientY - m.top };
     }
 
-    cards.forEach(function (card) {
+    function watch(card) {
         var target = card.card;
         var armed = false;
         var moved = false;
@@ -495,7 +678,7 @@
             if (open) {
                 suppressClick = true;
                 var slug = target.getAttribute("data-slug");
-                if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug);
+                if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug, target.getAttribute("data-task-id"));
             } else if (event && event.type === "pointercancel") {
                 suppressClick = false;
             }
@@ -511,9 +694,11 @@
                 return;
             }
             var slug = target.getAttribute("data-slug");
-            if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug);
+            if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug, target.getAttribute("data-task-id"));
         });
-    });
+    }
+
+    cards.forEach(watch);
 
     layout(true);
     window.requestAnimationFrame(tick);

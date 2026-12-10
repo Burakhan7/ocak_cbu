@@ -1033,6 +1033,8 @@ public sealed class TeskilatAreaController(
             ArchiveCount = dialogs is not null && dialogs.TryGetValue(district.Slug, out var dialog)
                 ? dialog.Archive.Count
                 : 0,
+            SuspendedTaskId = district.SuspendedTaskId,
+            SuspendedTitle = district.SuspendedTitle,
             Cables = district.Cables.Select(cable => new TeskilatBoardCableModel
             {
                 TaskId = cable.TaskId,

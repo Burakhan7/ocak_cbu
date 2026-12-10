@@ -110,7 +110,10 @@ public class TeskilatTaskWindowIntegrationTests
         var hungNodes = Between(hung, "teskilat-board__nodes", "teskilat-board__catalog");
         hungNodes.Should().Contain("data-slug=\"ahmetli\"");
         hungNodes.Should().Contain("teskilat-board__node-card--askida");
-        hungNodes.Should().NotContain("Pencere gorevi");
+        hungNodes.Should().Contain("teskilat-board__node-task");
+        hungNodes.Should().Contain(">Ahmetli<");
+        hungNodes.Should().Contain(">Pencere gorevi<");
+        hungNodes.Should().NotContain("id=\"bagli-ahmetli\"");
         hungNodes.Should().NotContain("teskilat-board__cable");
         DialogData(hung).Should().Contain("\"suspended\":true");
         (await ProgressAsync(factory.Services, liveId)).Should().Be(TeskilatTaskProgress.Suruyor);
@@ -125,6 +128,8 @@ public class TeskilatTaskWindowIntegrationTests
         var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
         backNodes.Should().Contain("teskilat-board__cable--suruyor");
         backNodes.Should().Contain("Pencere gorevi");
+        backNodes.Should().Contain("id=\"bagli-ahmetli\"");
+        backNodes.Should().NotContain("teskilat-board__node-task");
         (await ProgressAsync(factory.Services, liveId)).Should().Be(TeskilatTaskProgress.Suruyor);
         (await SuspendedAsync(factory.Services, liveId)).Should().BeFalse();
 
@@ -270,6 +275,86 @@ public class TeskilatTaskWindowIntegrationTests
         Text(await parent.GetStringAsync("/teskilat-alani/arsiv")).Should().NotContain("Kalan gorev");
     }
 
+    [Fact]
+    public async Task Suspended_gorev_gets_its_own_card_without_copying_a_cabled_one()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+        var cableId = await AssignAsync(parent, ahmetliId, "Kablo gorevi", "Kablo metni");
+        var hungId = await AssignAsync(parent, ahmetliId, "Aski gorevi", "Aski metni");
+        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var css = await parent.GetStringAsync("/css/site.css");
+        var taskRule = css.IndexOf(".teskilat-board__pool .teskilat-board__node-task {", StringComparison.Ordinal);
+        taskRule.Should().BeGreaterThanOrEqualTo(0);
+        css[taskRule..css.IndexOf('}', taskRule)].Should().Contain("font-size: 0.68em");
+        var nameRule = css.IndexOf(".teskilat-board__pool .teskilat-board__node-name {", StringComparison.Ordinal);
+        css[nameRule..css.IndexOf('}', nameRule)].Should().Contain("font-size: 0.95em");
+        (await parent.GetStringAsync("/js/teskilat-dialog.js")).Should().Contain("openLive: function (slug, taskId)");
+        (await parent.GetStringAsync("/js/teskilat-pool.js")).Should().Contain("openLive(slug, target.getAttribute(\"data-task-id\"))");
+
+        var suspended = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{hungId}/askiya",
+            Fields(board, ("yanit", "json")));
+        suspended.StatusCode.Should().Be(HttpStatusCode.OK);
+        var mixed = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        var mixedNodes = Between(mixed, "teskilat-board__nodes", "teskilat-board__catalog");
+        Regex.Matches(mixedNodes, "class=\"teskilat-board__node\"").Count.Should().Be(2);
+        var connected = NodeById(mixedNodes, "bagli-ahmetli");
+        connected.Should().Contain("data-card=\"bagli\"");
+        connected.Should().Contain("Kablo gorevi");
+        connected.Should().Contain("teskilat-board__cable");
+        connected.Should().NotContain("teskilat-board__node-task");
+        connected.Should().NotContain("Aski gorevi");
+        connected.Should().NotContain("data-card=\"askida\"");
+        var hung = NodeById(mixedNodes, $"askida-ahmetli-{hungId}");
+        hung.Should().Contain("data-card=\"askida\"");
+        hung.Should().Contain($"data-task-id=\"{hungId}\"");
+        hung.Should().Contain("teskilat-board__node-card--askida");
+        hung.Should().Contain(">Ahmetli<");
+        hung.Should().Contain("teskilat-board__node-task");
+        hung.Should().Contain(">Aski gorevi<");
+        hung.Should().NotContain("teskilat-board__cable");
+        hung.Should().NotContain($"data-task-id=\"{cableId}\"");
+        Regex.Matches(mixedNodes, "data-card=\"askida\"").Count.Should().Be(1);
+        var dialog = DialogData(mixed);
+        dialog.Should().Contain("Kablo gorevi");
+        dialog.Should().Contain("Aski gorevi");
+        dialog.Should().Contain("\"suspended\":true");
+        dialog.Should().Contain("\"suspended\":false");
+
+        var bothHung = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{cableId}/askiya",
+            Fields(mixed, ("yanit", "json")));
+        bothHung.StatusCode.Should().Be(HttpStatusCode.OK);
+        var apart = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        var apartNodes = Between(apart, "teskilat-board__nodes", "teskilat-board__catalog");
+        apartNodes.Should().NotContain("id=\"bagli-ahmetli\"");
+        apartNodes.Should().NotContain("teskilat-board__cable");
+        Regex.Matches(apartNodes, "class=\"teskilat-board__node\"").Count.Should().Be(2);
+        Regex.Matches(apartNodes, "data-card=\"askida\"").Count.Should().Be(2);
+        NodeById(apartNodes, $"askida-ahmetli-{cableId}").Should().Contain(">Kablo gorevi<");
+        NodeById(apartNodes, $"askida-ahmetli-{hungId}").Should().Contain(">Aski gorevi<");
+        DialogData(apart).Should().Contain("Kablo gorevi");
+        DialogData(apart).Should().Contain("Aski gorevi");
+
+        var resumed = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{cableId}/devam",
+            Fields(apart, ("yanit", "json")));
+        resumed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var back = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
+        Regex.Matches(backNodes, "class=\"teskilat-board__node\"").Count.Should().Be(2);
+        var restored = NodeById(backNodes, "bagli-ahmetli");
+        restored.Should().Contain("Kablo gorevi");
+        restored.Should().Contain("teskilat-board__cable");
+        restored.Should().NotContain("teskilat-board__node-task");
+        backNodes.Should().NotContain($"askida-ahmetli-{cableId}");
+        NodeById(backNodes, $"askida-ahmetli-{hungId}").Should().Contain(">Aski gorevi<");
+        Regex.Matches(backNodes, "data-card=\"askida\"").Count.Should().Be(1);
+    }
+
     private static async Task<HttpResponseMessage> PostFileAsync(
         HttpClient client,
         string html,
@@ -360,6 +445,16 @@ public class TeskilatTaskWindowIntegrationTests
         at.Should().BeGreaterThanOrEqualTo(0);
         var end = html.IndexOf("</article>", at, StringComparison.Ordinal);
         return html[at..end];
+    }
+
+    private static string NodeById(string html, string id)
+    {
+        var marker = "id=\"" + id + "\"";
+        var at = html.IndexOf(marker, StringComparison.Ordinal);
+        at.Should().BeGreaterThanOrEqualTo(0);
+        var start = html.LastIndexOf("<li", at, StringComparison.Ordinal);
+        var end = html.IndexOf("</li>", at, StringComparison.Ordinal);
+        return html[start..(end + 5)];
     }
 
     private static string Between(string html, string start, string end)

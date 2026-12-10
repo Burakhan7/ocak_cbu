@@ -410,7 +410,7 @@
             if (act === "bitir") applyFinish(district, task, payload);
             else if (act === "askiya") applySuspend(district, task);
             else if (act === "devam") applyResume(district, task, payload);
-            else if (act === "sil") applyDelete(district, task, payload);
+            else if (act === "sil") applyDelete(district, task);
         }).catch(function () {
             sending = false;
         });
@@ -430,9 +430,8 @@
         });
         district.live = (district.live || []).filter(function (item) { return item.id !== task.id; });
         bumpArchive(district.slug);
-        if (window.TeskilatPool) window.TeskilatPool.detach(district.slug, task.id);
-        if (!payload.onBoard || !district.live.length) {
-            if (window.TeskilatPool) window.TeskilatPool.remove(district.slug);
+        if (window.TeskilatPool) window.TeskilatPool.drop(district.slug, task.id);
+        if (!district.live.length) {
             close();
             return;
         }
@@ -442,7 +441,7 @@
 
     function applySuspend(district, task) {
         task.suspended = true;
-        if (window.TeskilatPool) window.TeskilatPool.detach(district.slug, task.id);
+        if (window.TeskilatPool) window.TeskilatPool.suspend(district.slug, task.id, task.title, district.name, district.monogram);
         renderLive(district);
     }
 
@@ -450,15 +449,14 @@
         task.suspended = false;
         if (payload.state) task.state = payload.state;
         if (payload.cable) task.cable = payload.cable;
-        if (window.TeskilatPool) window.TeskilatPool.attach(district.slug, task.id, task.title, task.state, task.cable);
+        if (window.TeskilatPool) window.TeskilatPool.resume(district.slug, task.id, task.title, task.state, task.cable, district.name, district.monogram);
         renderLive(district);
     }
 
-    function applyDelete(district, task, payload) {
+    function applyDelete(district, task) {
         district.live = (district.live || []).filter(function (item) { return item.id !== task.id; });
-        if (window.TeskilatPool) window.TeskilatPool.detach(district.slug, task.id);
-        if (!payload.onBoard || !district.live.length) {
-            if (window.TeskilatPool) window.TeskilatPool.remove(district.slug);
+        if (window.TeskilatPool) window.TeskilatPool.drop(district.slug, task.id);
+        if (!district.live.length) {
             close();
             return;
         }
@@ -544,8 +542,27 @@
         });
     }
 
+    function preferConnected(district) {
+        var chosen = null;
+        (district.live || []).forEach(function (task) {
+            if (!chosen && task.id === district.selectedId && !task.suspended) chosen = task;
+        });
+        if (!chosen) {
+            (district.live || []).forEach(function (task) {
+                if (!chosen && !task.suspended) chosen = task;
+            });
+        }
+        if (chosen) district.selectedId = chosen.id;
+    }
+
     window.TeskilatMerkez = {
-        openLive: function (slug) { open(slug, true); },
+        openLive: function (slug, taskId) {
+            var district = bySlug[slug];
+            if (!district) return;
+            if (taskId) district.selectedId = Number(taskId);
+            else preferConnected(district);
+            open(slug, true);
+        },
         openArchive: function (slug) { open(slug, false); }
     };
 })();
