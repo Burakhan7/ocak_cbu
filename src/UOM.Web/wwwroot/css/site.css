@@ -1800,6 +1800,10 @@ body.teskilat-board h3 {
   z-index: 4;
 }
 
+.teskilat-board__pool[hidden] {
+  display: none !important;
+}
+
 .teskilat-board__pool {
   position: relative;
   z-index: 1;
@@ -2450,7 +2454,8 @@ body.teskilat-dialog-open {
 
 .teskilat-dialog__back,
 .teskilat-dialog__close,
-.teskilat-dialog__file {
+.teskilat-dialog__file,
+.teskilat-dialog__voice {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -2470,14 +2475,16 @@ body.teskilat-dialog-open {
 }
 
 .teskilat-dialog__close,
-.teskilat-dialog__file {
+.teskilat-dialog__file,
+.teskilat-dialog__voice {
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 999px;
 }
 
 .teskilat-dialog__close svg,
-.teskilat-dialog__file svg {
+.teskilat-dialog__file svg,
+.teskilat-dialog__voice svg {
   width: 1.15rem;
   height: 1.15rem;
 }
@@ -2487,8 +2494,51 @@ body.teskilat-dialog-open {
 .teskilat-dialog__back:hover,
 .teskilat-dialog__back:focus-visible,
 .teskilat-dialog__file:hover,
-.teskilat-dialog__file:focus-visible {
+.teskilat-dialog__file:focus-visible,
+.teskilat-dialog__voice:hover,
+.teskilat-dialog__voice:focus-visible {
   background: rgba(36, 28, 22, 0.08);
+}
+
+.teskilat-dialog__voice.is-recording {
+  background: rgba(180, 40, 40, 0.16);
+}
+
+.teskilat-dialog__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  background: rgba(255, 252, 248, 0.94);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.teskilat-dialog__action {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  color: inherit;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  background: rgba(255, 253, 251, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+}
+
+.teskilat-dialog__action:hover,
+.teskilat-dialog__action:focus-visible {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.teskilat-dialog__actions[hidden],
+.teskilat-dialog__action[hidden],
+#teskilat-dialog-file[hidden] {
+  display: none !important;
+}
+
+.teskilat-board__node-card--askida .teskilat-board__live {
+  display: none;
 }
 
 .teskilat-dialog__note {
@@ -2535,7 +2585,7 @@ body.teskilat-dialog-open {
   border-top: 1px solid rgba(255, 255, 255, 0.72);
 }
 
-.teskilat-dialog__composer input {
+.teskilat-dialog__composer input[type="text"] {
   flex: 1 1 auto;
   min-width: 0;
   padding: 0.5rem 0.85rem;
@@ -2576,6 +2626,25 @@ body.teskilat-dialog-open {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.teskilat-dialog__bubble audio,
+.teskilat-dialog__bubble video,
+.teskilat-dialog__bubble img,
+.teskilat-dialog__media {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.35rem;
+}
+
+.teskilat-dialog__bubble video,
+video.teskilat-dialog__media {
+  max-height: 240px;
+}
+
+.teskilat-dialog__bubble img,
+img.teskilat-dialog__media {
+  border-radius: 0.5rem;
 }
 
 .teskilat-dialog__bubble time {

@@ -1,0 +1,25 @@
+@model TeskilatMessageLineModel
+@if (Model.Id > 0 && Model.AttachmentKind == "voice")
+{
+    <audio class="teskilat-dialog__media" controls preload="none" src="/teskilat-alani/iletler/@Model.Id/ek"></audio>
+}
+else if (Model.Id > 0 && Model.AttachmentKind == "media")
+{
+    var type = Model.AttachmentContentType ?? string.Empty;
+    if (type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+    {
+        <img class="teskilat-dialog__media" src="/teskilat-alani/iletler/@Model.Id/ek" alt="@(string.IsNullOrEmpty(Model.AttachmentName) ? "Görsel" : Model.AttachmentName)" />
+    }
+    else if (type.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+    {
+        <video class="teskilat-dialog__media" controls preload="none" src="/teskilat-alani/iletler/@Model.Id/ek"></video>
+    }
+    else if (type.StartsWith("audio/", StringComparison.OrdinalIgnoreCase))
+    {
+        <audio class="teskilat-dialog__media" controls preload="none" src="/teskilat-alani/iletler/@Model.Id/ek"></audio>
+    }
+    else
+    {
+        <a href="/teskilat-alani/iletler/@Model.Id/ek">@(string.IsNullOrEmpty(Model.AttachmentName) ? "Dosya" : Model.AttachmentName)</a>
+    }
+}

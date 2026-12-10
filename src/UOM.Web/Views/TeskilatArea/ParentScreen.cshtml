@@ -1,3 +1,4 @@
+@using System.Linq
 @using System.Text.Encodings.Web
 @using System.Text.Json
 @model TeskilatBoardPageModel
@@ -30,7 +31,7 @@
     }
 
     <section class="teskilat-board__tree" aria-label="Yunusemre ve görevi olan ilçeler">
-        @if (Model.Connected.Count > 0)
+        @if (Model.Connected.Any(item => item.Cables.Count > 0))
         {
             <ul class="teskilat-board__legend" aria-label="Kablo renkleri">
                 <li><span class="teskilat-board__swatch teskilat-board__cable--verildi" aria-hidden="true"></span> Verildi</li>
@@ -57,12 +58,12 @@
                             <li class="teskilat-board__node">
                                 @foreach (var cable in district.Cables)
                                 {
-                                    <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)">
+                                    <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)" data-task-id="@cable.TaskId">
                                         <span class="teskilat-board__cable-title">@cable.Title</span>
                                         <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
                                     </div>
                                 }
-                                <a class="teskilat-board__node-card teskilat-board__node-card--@TeskilatTaskProgressText.Cable(district.Cables[0].Progress)" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug" draggable="false">
+                                <a class="teskilat-board__node-card @(district.Cables.Count > 0 ? "teskilat-board__node-card--" + TeskilatTaskProgressText.Cable(district.Cables[0].Progress) : "teskilat-board__node-card--askida")" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug" draggable="false">
                                     <span class="teskilat-board__live" aria-hidden="true"></span>
                                     <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                                     <p class="teskilat-board__node-name">@district.Name</p>
@@ -118,14 +119,25 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
             </button>
         </header>
+        <div class="teskilat-dialog__actions" id="teskilat-dialog-actions" hidden>
+            <button type="button" class="btn teskilat-dialog__action" data-act="bitir">Görevi bitir ve kaydet</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="askiya">Görevi askıya al</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="sil">Görevi sil</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="devam">Göreve devam et</button>
+        </div>
         <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
         <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
         <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
         <form class="teskilat-dialog__composer" id="teskilat-dialog-composer" hidden>
-            <button type="button" class="teskilat-dialog__file" aria-label="Dosya">
+            @Html.AntiForgeryToken()
+            <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
+            <button type="button" class="teskilat-dialog__voice" id="teskilat-dialog-voice" aria-label="Ses" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.5a2.2 2.2 0 0 0-2.2 2.2v5.1a2.2 2.2 0 0 0 4.4 0V6.7A2.2 2.2 0 0 0 12 4.5z" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M7.2 11.2a4.8 4.8 0 0 0 9.6 0M12 16v3.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            </button>
+            <button type="button" class="teskilat-dialog__file" id="teskilat-dialog-file-button" aria-label="Dosya">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.2 12.8l6.3-6.3a2.6 2.6 0 0 1 3.7 3.7l-7.6 7.6a4 4 0 0 1-5.7-5.7l7.2-7.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
+            <input type="file" id="teskilat-dialog-file" name="dosya" hidden accept="image/*,video/*,audio/*,.pdf,.docx,.pptx,.xlsx,.zip,.webp,.gif,.png,.jpg,.jpeg" />
             <button type="submit" class="btn btn-primary">Gönder</button>
         </form>
     </div>

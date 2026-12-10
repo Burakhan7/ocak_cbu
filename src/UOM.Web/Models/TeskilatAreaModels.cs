@@ -104,9 +104,17 @@ public sealed class TeskilatThreadPageModel
 
 public sealed class TeskilatMessageLineModel
 {
+    public int Id { get; set; }
+
     public string SenderName { get; set; } = string.Empty;
 
     public string Body { get; set; } = string.Empty;
+
+    public string? AttachmentKind { get; set; }
+
+    public string? AttachmentName { get; set; }
+
+    public string? AttachmentContentType { get; set; }
 }
 
 public sealed class TeskilatTasksPageModel
@@ -208,6 +216,8 @@ public sealed class TeskilatLiveDialogModel
 
     public string Cable { get; set; } = string.Empty;
 
+    public bool Suspended { get; set; }
+
     public IReadOnlyList<TeskilatDialogLineModel> Messages { get; set; } = [];
 }
 
@@ -232,6 +242,8 @@ public sealed class TeskilatArchiveDialogModel
 
 public sealed class TeskilatDialogLineModel
 {
+    public int Id { get; set; }
+
     public string Sender { get; set; } = string.Empty;
 
     public string Body { get; set; } = string.Empty;
@@ -241,6 +253,14 @@ public sealed class TeskilatDialogLineModel
     public string At { get; set; } = string.Empty;
 
     public bool Own { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Url { get; set; } = string.Empty;
+
+    public string ContentType { get; set; } = string.Empty;
 }
 
 public sealed class TeskilatDistrictPageModel
@@ -321,6 +341,8 @@ public sealed class TeskilatArchiveThreadPageModel
 
 public sealed class TeskilatBoardCableModel
 {
+    public int TaskId { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;

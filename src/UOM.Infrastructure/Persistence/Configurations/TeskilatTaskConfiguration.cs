@@ -20,6 +20,9 @@ public class TeskilatTaskConfiguration : IEntityTypeConfiguration<TeskilatTask>
             .HasConversion<int>()
             .HasDefaultValue(TeskilatTaskProgress.Verildi)
             .IsRequired();
+        builder.Property(e => e.Suspended)
+            .HasDefaultValue(false)
+            .IsRequired();
 
         builder.HasIndex(e => e.AssigneeAccountId);
 

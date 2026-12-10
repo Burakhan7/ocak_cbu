@@ -26,10 +26,17 @@
     var closeEl = document.getElementById("teskilat-dialog-close");
     var form = document.getElementById("teskilat-dialog-composer");
     var input = form ? form.querySelector("input[name='body']") : null;
+    var actionsEl = document.getElementById("teskilat-dialog-actions");
+    var voiceBtn = document.getElementById("teskilat-dialog-voice");
+    var fileBtn = document.getElementById("teskilat-dialog-file-button");
+    var fileInput = document.getElementById("teskilat-dialog-file");
     var mode = "";
     var current = null;
     var sending = false;
     var lastFocus = null;
+    var recorder = null;
+    var recording = false;
+    var discardVoice = false;
 
     function lock(on) {
         document.documentElement.classList.toggle("teskilat-dialog-open", on);
@@ -65,12 +72,15 @@
         lines.forEach(function (line) {
             var item = document.createElement("li");
             item.className = "teskilat-dialog__bubble " + (line.own ? "teskilat-dialog__bubble--own" : "teskilat-dialog__bubble--theirs");
-            var text = document.createElement("p");
-            text.textContent = line.body || "";
+            if (line.body) {
+                var text = document.createElement("p");
+                text.textContent = line.body;
+                item.appendChild(text);
+            }
+            appendAttachment(item, line);
             var time = document.createElement("time");
             time.textContent = line.time || "";
             if (line.at) time.dateTime = line.at;
-            item.appendChild(text);
             item.appendChild(time);
             list.appendChild(item);
         });
@@ -104,6 +114,7 @@
         if (!task) {
             setState("", "");
             form.hidden = true;
+            showActions(null);
             renderMessages([], "Aktif görev yok.");
             return;
         }
@@ -125,6 +136,7 @@
             });
         }
         renderMessages(task.messages || [], "Bu görevde ileti yok.");
+        showActions(task);
         if (input) input.focus();
     }
 
@@ -138,6 +150,7 @@
         badgeEl.textContent = district.monogram || "";
         titleEl.textContent = district.name || "";
         setState("Arşiv", "");
+        showActions(null);
         clearTasks();
         while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
         var rows = district.archive || [];
@@ -192,6 +205,7 @@
         badgeEl.textContent = district.monogram || "";
         titleEl.textContent = district.name || "";
         setState((row.title || "") + " · " + (row.state || ""), row.cable || "bitti");
+        showActions(null);
         clearTasks();
         renderMessages(row.messages || [], "Bu görevde ileti yok.");
         bodyEl.scrollTop = 0;
@@ -209,14 +223,110 @@
     }
 
     function close() {
+        discardVoice = true;
+        if (recorder && recorder.state === "recording") recorder.stop();
         root.hidden = true;
         lock(false);
         mode = "";
         current = null;
         sending = false;
         showError("");
+        showActions(null);
         if (input) input.value = "";
+        if (fileInput) fileInput.value = "";
         if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    function showActions(task) {
+        if (!actionsEl) return;
+        var live = mode === "live" && !!task;
+        actionsEl.hidden = !live;
+        Array.prototype.forEach.call(actionsEl.querySelectorAll("[data-act]"), function (button) {
+            var act = button.getAttribute("data-act");
+            var on = false;
+            if (live) {
+                if (task.suspended) on = act === "sil" || act === "devam";
+                else on = act === "bitir" || act === "askiya";
+            }
+            button.hidden = !on;
+        });
+    }
+
+    function tokenValue() {
+        var tokenInput = form ? form.querySelector("input[name='__RequestVerificationToken']") : null;
+        if (!tokenInput) tokenInput = document.querySelector("input[name='__RequestVerificationToken']");
+        return tokenInput ? tokenInput.value : "";
+    }
+
+    function appendAttachment(item, line) {
+        if (!line.url) return;
+        var type = line.contentType || "";
+        if (line.kind === "voice" || type.indexOf("audio/") === 0) {
+            var audio = document.createElement("audio");
+            audio.controls = true;
+            audio.preload = "none";
+            audio.src = line.url;
+            item.appendChild(audio);
+            return;
+        }
+        if (line.kind !== "media") return;
+        if (type.indexOf("image/") === 0) {
+            var img = document.createElement("img");
+            img.src = line.url;
+            img.alt = line.name || "Görsel";
+            item.appendChild(img);
+            return;
+        }
+        if (type.indexOf("video/") === 0) {
+            var video = document.createElement("video");
+            video.controls = true;
+            video.preload = "none";
+            video.src = line.url;
+            item.appendChild(video);
+            return;
+        }
+        var link = document.createElement("a");
+        link.href = line.url;
+        link.textContent = line.name || "Dosya";
+        item.appendChild(link);
+    }
+
+    function previewOf(task) {
+        var lines = task.messages || [];
+        if (!lines.length) return "";
+        var last = lines[lines.length - 1];
+        var text = String(last.body || "").replace(/\s+/g, " ").trim();
+        if (!text && last.kind === "voice") return "Ses kaydı";
+        if (!text && last.name) return last.name;
+        if (text.length > 80) return text.slice(0, 77).trim() + "…";
+        return text;
+    }
+
+    function bumpArchive(slug) {
+        var card = document.getElementById("ilce-" + slug);
+        if (!card) return;
+        var badge = card.querySelector(".teskilat-board__archive-count");
+        if (!badge) return;
+        var n = parseInt(badge.textContent, 10);
+        if (!isFinite(n)) n = 0;
+        n += 1;
+        badge.textContent = String(n);
+        badge.setAttribute("aria-label", "Arşiv " + n);
+    }
+
+    function rememberLine(task, payload) {
+        task.messages = task.messages || [];
+        task.messages.push({
+            sender: payload.sender,
+            body: payload.body || "",
+            time: payload.time,
+            at: payload.at,
+            own: true,
+            kind: payload.kind || "",
+            name: payload.name || "",
+            url: payload.url || "",
+            contentType: payload.contentType || ""
+        });
     }
 
     document.querySelectorAll(".teskilat-board__district-link").forEach(function (link) {
@@ -240,46 +350,196 @@
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && !root.hidden) close();
     });
+    function postMessage(file, field) {
+        if (sending || mode !== "live" || !current) return;
+        var task = selectedLive(current);
+        if (!task) return;
+        var data = new FormData();
+        data.append("__RequestVerificationToken", tokenValue());
+        data.append("body", input ? input.value : "");
+        data.append("yanit", "json");
+        if (file && field) data.append(field, file, file.name || "ek");
+        sending = true;
+        fetch("/teskilat-alani/ilce/" + encodeURIComponent(current.slug) + "/gorev/" + task.id, {
+            method: "POST",
+            headers: { "Accept": "application/json" },
+            body: data
+        }).then(function (response) {
+            return response.json();
+        }).then(function (payload) {
+            sending = false;
+            if (!payload || !payload.ok) {
+                showError(payload && payload.error ? payload.error : "");
+                return;
+            }
+            showError("");
+            if (input) input.value = "";
+            if (fileInput) fileInput.value = "";
+            rememberLine(task, payload);
+            renderMessages(task.messages, "Bu görevde ileti yok.");
+        }).catch(function () {
+            sending = false;
+        });
+    }
+
+    function postAction(act) {
+        if (sending || mode !== "live" || !current) return;
+        var task = selectedLive(current);
+        if (!task) return;
+        var district = current;
+        var params = new URLSearchParams();
+        params.set("__RequestVerificationToken", tokenValue());
+        params.set("yanit", "json");
+        sending = true;
+        fetch("/teskilat-alani/ilce/" + encodeURIComponent(district.slug) + "/gorev/" + task.id + "/" + act, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                "Accept": "application/json"
+            },
+            body: params.toString()
+        }).then(function (response) {
+            return response.json();
+        }).then(function (payload) {
+            sending = false;
+            if (!payload || !payload.ok) {
+                showError(payload && payload.error ? payload.error : "");
+                return;
+            }
+            showError("");
+            if (act === "bitir") applyFinish(district, task, payload);
+            else if (act === "askiya") applySuspend(district, task);
+            else if (act === "devam") applyResume(district, task, payload);
+            else if (act === "sil") applyDelete(district, task, payload);
+        }).catch(function () {
+            sending = false;
+        });
+    }
+
+    function applyFinish(district, task, payload) {
+        district.archive = district.archive || [];
+        district.archive.unshift({
+            id: task.id,
+            title: task.title,
+            completed: payload.completed || "",
+            completedAt: payload.completedAt || "",
+            preview: previewOf(task),
+            state: "Bitti",
+            cable: "bitti",
+            messages: task.messages || []
+        });
+        district.live = (district.live || []).filter(function (item) { return item.id !== task.id; });
+        bumpArchive(district.slug);
+        if (window.TeskilatPool) window.TeskilatPool.detach(district.slug, task.id);
+        if (!payload.onBoard || !district.live.length) {
+            if (window.TeskilatPool) window.TeskilatPool.remove(district.slug);
+            close();
+            return;
+        }
+        district.selectedId = district.live[0].id;
+        renderLive(district);
+    }
+
+    function applySuspend(district, task) {
+        task.suspended = true;
+        if (window.TeskilatPool) window.TeskilatPool.detach(district.slug, task.id);
+        renderLive(district);
+    }
+
+    function applyResume(district, task, payload) {
+        task.suspended = false;
+        if (payload.state) task.state = payload.state;
+        if (payload.cable) task.cable = payload.cable;
+        if (window.TeskilatPool) window.TeskilatPool.attach(district.slug, task.id, task.title, task.state, task.cable);
+        renderLive(district);
+    }
+
+    function applyDelete(district, task, payload) {
+        district.live = (district.live || []).filter(function (item) { return item.id !== task.id; });
+        if (window.TeskilatPool) window.TeskilatPool.detach(district.slug, task.id);
+        if (!payload.onBoard || !district.live.length) {
+            if (window.TeskilatPool) window.TeskilatPool.remove(district.slug);
+            close();
+            return;
+        }
+        district.selectedId = district.live[0].id;
+        renderLive(district);
+    }
+
+    function stopVoiceUi() {
+        recording = false;
+        if (!voiceBtn) return;
+        voiceBtn.classList.remove("is-recording");
+        voiceBtn.setAttribute("aria-pressed", "false");
+    }
+
     if (form) {
         form.addEventListener("submit", function (event) {
             event.preventDefault();
-            if (sending || mode !== "live" || !current) return;
-            var task = selectedLive(current);
-            if (!task) return;
-            var tokenInput = document.querySelector("input[name='__RequestVerificationToken']");
-            var params = new URLSearchParams();
-            params.set("__RequestVerificationToken", tokenInput ? tokenInput.value : "");
-            params.set("body", input ? input.value : "");
-            params.set("yanit", "json");
-            sending = true;
-            fetch("/teskilat-alani/ilce/" + encodeURIComponent(current.slug) + "/gorev/" + task.id, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                    "Accept": "application/json"
-                },
-                body: params.toString()
-            }).then(function (response) {
-                return response.json();
-            }).then(function (payload) {
-                sending = false;
-                if (!payload || !payload.ok) {
-                    showError(payload && payload.error ? payload.error : "");
-                    return;
-                }
-                showError("");
-                if (input) input.value = "";
-                task.messages = task.messages || [];
-                task.messages.push({
-                    sender: payload.sender,
-                    body: payload.body,
-                    time: payload.time,
-                    at: payload.at,
-                    own: true
+            postMessage(null, null);
+        });
+    }
+    if (actionsEl) {
+        actionsEl.addEventListener("click", function (event) {
+            var button = event.target.closest("[data-act]");
+            if (!button || button.hidden) return;
+            var act = button.getAttribute("data-act");
+            if (act === "bitir" && !window.confirm("Bu görev bitirilsin ve arşive kaydedilsin mi?")) return;
+            if (act === "sil" && !window.confirm("Bu görev silinsin mi?")) return;
+            postAction(act);
+        });
+    }
+    if (fileBtn && fileInput) {
+        fileBtn.addEventListener("click", function () {
+            if (recording || sending || mode !== "live") return;
+            fileInput.click();
+        });
+        fileInput.addEventListener("change", function () {
+            var file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            postMessage(file, "dosya");
+        });
+    }
+    if (voiceBtn) {
+        voiceBtn.addEventListener("click", function () {
+            if (sending || mode !== "live") return;
+            if (recording && recorder && recorder.state === "recording") {
+                discardVoice = false;
+                recorder.stop();
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+                showError("Ses kaydı bu tarayıcıda açılamadı.");
+                return;
+            }
+            navigator.mediaDevices.getUserMedia({ audio: true }).then(function (mic) {
+                var chunks = [];
+                var options = {};
+                if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) options.mimeType = "audio/webm";
+                recorder = options.mimeType ? new MediaRecorder(mic, options) : new MediaRecorder(mic);
+                recorder.addEventListener("dataavailable", function (event) {
+                    if (event.data && event.data.size) chunks.push(event.data);
                 });
-                renderMessages(task.messages, "Bu görevde ileti yok.");
+                recorder.addEventListener("stop", function () {
+                    mic.getTracks().forEach(function (track) { track.stop(); });
+                    var dropped = discardVoice;
+                    discardVoice = false;
+                    stopVoiceUi();
+                    if (dropped || !chunks.length) return;
+                    var type = recorder.mimeType || "audio/webm";
+                    var ext = "webm";
+                    if (type.indexOf("mp4") >= 0) ext = "m4a";
+                    else if (type.indexOf("ogg") >= 0) ext = "ogg";
+                    postMessage(new File([new Blob(chunks, { type: type })], "ses." + ext, { type: type }), "ses");
+                });
+                discardVoice = false;
+                recorder.start();
+                recording = true;
+                voiceBtn.classList.add("is-recording");
+                voiceBtn.setAttribute("aria-pressed", "true");
+                showError("");
             }).catch(function () {
-                sending = false;
+                showError("Ses kaydı açılamadı.");
             });
         });
     }

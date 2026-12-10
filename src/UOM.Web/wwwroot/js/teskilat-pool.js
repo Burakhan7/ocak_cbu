@@ -304,7 +304,112 @@
         });
     }
 
+    function findCard(slug) {
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            if (cards[i].card.getAttribute("data-slug") === slug) return cards[i];
+        }
+        return null;
+    }
+
+    function paintCard(card) {
+        var nodeCard = card.card;
+        nodeCard.classList.remove(
+            "teskilat-board__node-card--verildi",
+            "teskilat-board__node-card--suruyor",
+            "teskilat-board__node-card--bitti",
+            "teskilat-board__node-card--askida");
+        if (!card.cables.length) {
+            nodeCard.classList.add("teskilat-board__node-card--askida");
+            return;
+        }
+        var kind = "verildi";
+        var first = card.cables[0].el;
+        if (first.classList.contains("teskilat-board__cable--suruyor")) kind = "suruyor";
+        else if (first.classList.contains("teskilat-board__cable--bitti")) kind = "bitti";
+        nodeCard.classList.add("teskilat-board__node-card--" + kind);
+    }
+
+    function dropCable(card, taskId) {
+        var id = String(taskId);
+        card.cables = card.cables.filter(function (cable) {
+            if (cable.el.getAttribute("data-task-id") !== id) return true;
+            if (cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
+            if (cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
+            if (cable.el.parentNode) cable.el.parentNode.removeChild(cable.el);
+            return false;
+        });
+        paintCard(card);
+    }
+
+    function addCable(card, taskId, title, state, kind) {
+        var id = String(taskId);
+        var i;
+        for (i = 0; i < card.cables.length; i++) {
+            if (card.cables[i].el.getAttribute("data-task-id") === id) {
+                paintCard(card);
+                return;
+            }
+        }
+        if (kind !== "suruyor" && kind !== "verildi") kind = "verildi";
+        var el = document.createElement("div");
+        el.className = "teskilat-board__cable teskilat-board__cable--" + kind;
+        el.setAttribute("data-task-id", id);
+        var titleEl = document.createElement("span");
+        titleEl.className = "teskilat-board__cable-title";
+        titleEl.textContent = title || "";
+        var stateEl = document.createElement("span");
+        stateEl.className = "teskilat-board__cable-state";
+        stateEl.textContent = state || "";
+        el.appendChild(titleEl);
+        el.appendChild(stateEl);
+        card.node.insertBefore(el, card.card);
+        var glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        var flow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        glow.setAttribute("class", "teskilat-wire teskilat-wire--glow");
+        flow.setAttribute("class", "teskilat-wire teskilat-wire--flow");
+        glow.setAttribute("stroke", colors[kind] || colors.verildi);
+        flow.setAttribute("stroke", colors[kind] || colors.verildi);
+        svg.appendChild(glow);
+        svg.appendChild(flow);
+        card.cables.push({ el: el, index: card.cables.length, glow: glow, flow: flow });
+        paintCard(card);
+    }
+
+    function showEmptyPool() {
+        pool.hidden = true;
+        var stage = document.getElementById("teskilat-stage");
+        if (!stage || stage.querySelector(".teskilat-board__empty")) return;
+        var empty = document.createElement("p");
+        empty.className = "teskilat-board__empty";
+        empty.textContent = "Aktif görev yok.";
+        stage.appendChild(empty);
+    }
+
+    window.TeskilatPool = {
+        detach: function (slug, taskId) {
+            var card = findCard(slug);
+            if (card) dropCable(card, taskId);
+        },
+        attach: function (slug, taskId, title, state, kind) {
+            var card = findCard(slug);
+            if (card) addCable(card, taskId, title, state, kind);
+        },
+        remove: function (slug) {
+            var card = findCard(slug);
+            if (!card) return;
+            card.cables.forEach(function (cable) {
+                if (cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
+                if (cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
+            });
+            if (card.node.parentNode) card.node.parentNode.removeChild(card.node);
+            cards = cards.filter(function (item) { return item !== card; });
+            if (!cards.length) showEmptyPool();
+        }
+    };
+
     function layout(reset) {
+        if (!cards.length) return;
         var m = metrics();
         if (m.width < 2 || m.hubRect.width < 2) return;
         rememberCable(m);
@@ -316,6 +421,10 @@
     }
 
     function tick(now) {
+        if (!cards.length) {
+            window.requestAnimationFrame(tick);
+            return;
+        }
         var m = metrics();
         if (dragCard && pointer) {
             dragCard.cx = pointer.x - dragCard.ox;

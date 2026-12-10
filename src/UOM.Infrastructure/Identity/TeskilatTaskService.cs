@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using UOM.Application.Abstractions;
 using UOM.Domain.Entities;
 using UOM.Domain.Enums;
 using UOM.Infrastructure.Persistence;
@@ -23,7 +24,7 @@ public sealed record TeskilatTaskView(
 
 public sealed record TeskilatTaskChildOption(int Id, string Name);
 
-public sealed record TeskilatBoardCable(string Title, TeskilatTaskProgress Progress);
+public sealed record TeskilatBoardCable(string Title, TeskilatTaskProgress Progress, int TaskId = 0);
 
 public sealed record TeskilatDistrictTask(int Id, string Title, TeskilatTaskProgress Progress);
 
@@ -39,6 +40,14 @@ public sealed record TeskilatBoardDistricts(
 
 public sealed record TeskilatTaskCommandResult(bool Succeeded, bool Forbidden, int? TaskId, string? Error)
 {
+    public bool OnBoard { get; init; }
+
+    public TeskilatTaskProgress Progress { get; init; }
+
+    public bool Suspended { get; init; }
+
+    public DateTime? AtUtc { get; init; }
+
     public static TeskilatTaskCommandResult Ok(int taskId) => new(true, false, taskId, null);
 
     public static TeskilatTaskCommandResult Fail(string error) => new(false, false, null, error);
@@ -46,7 +55,7 @@ public sealed record TeskilatTaskCommandResult(bool Succeeded, bool Forbidden, i
     public static TeskilatTaskCommandResult NotAllowed() => new(false, true, null, null);
 }
 
-public sealed class TeskilatTaskService(AppDbContext db)
+public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
 {
     public const int MaxTitleLength = 200;
 
@@ -181,9 +190,38 @@ public sealed class TeskilatTaskService(AppDbContext db)
         }
 
         task.Progress = progress;
+        if (progress == TeskilatTaskProgress.Bitti)
+        {
+            task.Suspended = false;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return TeskilatTaskCommandResult.Ok(task.Id);
     }
+
+    public Task<TeskilatTaskCommandResult> SuspendAsync(
+        TeskilatAccount actor,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        ChangeWindowAsync(actor, taskId, WindowChange.Suspend, cancellationToken);
+
+    public Task<TeskilatTaskCommandResult> ResumeAsync(
+        TeskilatAccount actor,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        ChangeWindowAsync(actor, taskId, WindowChange.Resume, cancellationToken);
+
+    public Task<TeskilatTaskCommandResult> FinishAsync(
+        TeskilatAccount actor,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        ChangeWindowAsync(actor, taskId, WindowChange.Finish, cancellationToken);
+
+    public Task<TeskilatTaskCommandResult> DeleteSuspendedAsync(
+        TeskilatAccount actor,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        ChangeWindowAsync(actor, taskId, WindowChange.Delete, cancellationToken);
 
     public async Task<IReadOnlyList<TeskilatDistrictTask>> ListForAssigneeAsync(
         int assigneeId,
@@ -205,7 +243,8 @@ public sealed class TeskilatTaskService(AppDbContext db)
             task => task.Id == taskId && task.AssigneeAccountId == assigneeId,
             cancellationToken);
 
-    // Biten görev panodan iner. Verildi ve Sürüyor kablo olarak kalır.
+    // Biten görev panodan iner. Askıdaki görev kartta kalır, kablosu çizilmez.
+    // Verildi ve Sürüyor kablo olarak kalır.
     public async Task<TeskilatBoardDistricts> GetBoardDistrictsAsync(CancellationToken cancellationToken = default)
     {
         var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
@@ -237,21 +276,23 @@ public sealed class TeskilatTaskService(AppDbContext db)
             .Where(task => task.Progress != TeskilatTaskProgress.Bitti)
             .OrderByDescending(task => task.CreatedAtUtc)
             .ThenByDescending(task => task.Id)
-            .Select(task => new { task.Title, task.Progress, task.AssigneeAccountId })
+            .Select(task => new { task.Id, task.Title, task.Progress, task.AssigneeAccountId, task.Suspended })
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
             return new TeskilatBoardDistricts([], districts);
         }
 
+        var poolAccounts = rows.Select(task => task.AssigneeAccountId).ToHashSet();
         var cablesByAccount = rows
+            .Where(task => !task.Suspended)
             .GroupBy(task => task.AssigneeAccountId)
             .ToDictionary(
                 group => group.Key,
                 group => (IReadOnlyList<TeskilatBoardCable>)group
-                    .Select(task => new TeskilatBoardCable(task.Title, task.Progress))
+                    .Select(task => new TeskilatBoardCable(task.Title, task.Progress, task.Id))
                     .ToList());
-        var assigneeIds = cablesByAccount.Keys.ToArray();
+        var assigneeIds = poolAccounts.ToArray();
         var accounts = await db.TeskilatAccounts.AsNoTracking()
             .Where(account => assigneeIds.Contains(account.Id))
             .Select(account => new { account.Id, account.Name, account.DistrictId })
@@ -271,6 +312,7 @@ public sealed class TeskilatTaskService(AppDbContext db)
         var connected = new List<TeskilatBoardDistrict>();
         foreach (var district in districts)
         {
+            var present = false;
             var cables = new List<TeskilatBoardCable>();
             foreach (var account in accounts)
             {
@@ -279,13 +321,19 @@ public sealed class TeskilatTaskService(AppDbContext db)
                     continue;
                 }
 
+                if (!poolAccounts.Contains(account.Id))
+                {
+                    continue;
+                }
+
+                present = true;
                 if (cablesByAccount.TryGetValue(account.Id, out var own))
                 {
                     cables.AddRange(own);
                 }
             }
 
-            if (cables.Count > 0)
+            if (present)
             {
                 connected.Add(district with { Cables = cables });
             }
@@ -316,6 +364,128 @@ public sealed class TeskilatTaskService(AppDbContext db)
     }
 
     private sealed record DistrictMatch(int Id, string Name, string Slug);
+
+    private enum WindowChange
+    {
+        Suspend,
+        Resume,
+        Finish,
+        Delete,
+    }
+
+    private async Task<TeskilatTaskCommandResult> ChangeWindowAsync(
+        TeskilatAccount actor,
+        int taskId,
+        WindowChange change,
+        CancellationToken cancellationToken)
+    {
+        if (actor.Rank != TeskilatRank.Parent)
+        {
+            return TeskilatTaskCommandResult.NotAllowed();
+        }
+
+        var task = await db.TeskilatTasks.FirstOrDefaultAsync(item => item.Id == taskId, cancellationToken);
+        if (task is null)
+        {
+            return TeskilatTaskCommandResult.Fail("Görev bulunamadı.");
+        }
+
+        if (task.Progress == TeskilatTaskProgress.Bitti)
+        {
+            return TeskilatTaskCommandResult.Fail("Arşivlenen görev değiştirilemez.");
+        }
+
+        switch (change)
+        {
+            case WindowChange.Suspend:
+                task.Suspended = true;
+                break;
+            case WindowChange.Resume:
+                if (!task.Suspended)
+                {
+                    return TeskilatTaskCommandResult.Fail("Görev askıda değil.");
+                }
+
+                task.Suspended = false;
+                break;
+            case WindowChange.Finish:
+                if (task.Suspended)
+                {
+                    return TeskilatTaskCommandResult.Fail("Askıdaki görev önce sürdürülür.");
+                }
+
+                task.Progress = TeskilatTaskProgress.Bitti;
+                task.Suspended = false;
+                break;
+            case WindowChange.Delete:
+                if (!task.Suspended)
+                {
+                    return TeskilatTaskCommandResult.Fail("Yalnız askıdaki görev silinir.");
+                }
+
+                await DeleteThreadAsync(task.Id, cancellationToken);
+                task.IsDeleted = true;
+                break;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var onBoard = change is WindowChange.Suspend or WindowChange.Resume
+            || await OthersOnBoardAsync(task.AssigneeAccountId, task.Id, cancellationToken);
+        return new TeskilatTaskCommandResult(true, false, task.Id, null)
+        {
+            OnBoard = onBoard,
+            Progress = task.Progress,
+            Suspended = task.Suspended,
+            AtUtc = task.UpdatedAtUtc ?? task.CreatedAtUtc,
+        };
+    }
+
+    private async Task DeleteThreadAsync(int taskId, CancellationToken cancellationToken)
+    {
+        var thread = await db.TeskilatThreads.FirstOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
+        if (thread is null)
+        {
+            return;
+        }
+
+        var messages = await db.TeskilatMessages
+            .Where(message => message.ThreadId == thread.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var message in messages)
+        {
+            TryDeleteFile(message.AttachmentPath);
+            message.IsDeleted = true;
+        }
+
+        thread.IsDeleted = true;
+    }
+
+    private void TryDeleteFile(string? relativePath)
+    {
+        if (!TeskilatAttachmentInspector.OwnedPath(relativePath))
+        {
+            return;
+        }
+
+        var path = relativePath!.Replace('\\', '/');
+        if (!storage.Exists(path))
+        {
+            return;
+        }
+
+        var full = storage.GetAbsolutePath(path);
+        if (File.Exists(full))
+        {
+            File.Delete(full);
+        }
+    }
+
+    private Task<bool> OthersOnBoardAsync(int assigneeId, int taskId, CancellationToken cancellationToken) =>
+        db.TeskilatTasks.AnyAsync(
+            task => task.AssigneeAccountId == assigneeId
+                && task.Id != taskId
+                && task.Progress != TeskilatTaskProgress.Bitti,
+            cancellationToken);
 
     private IQueryable<TeskilatTask> Visible(TeskilatAccount viewer)
     {
