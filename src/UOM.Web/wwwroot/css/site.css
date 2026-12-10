@@ -1900,34 +1900,53 @@ body.teskilat-board h3 {
   box-sizing: border-box;
   color: inherit;
   text-decoration: none;
-  background: rgba(255, 253, 251, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 253, 251, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   border-top-width: 1px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     0 8px 18px rgba(36, 28, 22, 0.1);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   cursor: pointer;
   user-select: none;
+  transform: none;
 }
 
 .teskilat-board__pool .teskilat-board__node-card--verildi,
 .teskilat-board__pool .teskilat-board__node-card--verildi:hover {
+  --teskilat-live: #6b7280;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 0 0 1px rgba(107, 114, 128, 0.42),
-    0 0 12px rgba(107, 114, 128, 0.2),
+    0 0 0 1px rgba(107, 114, 128, 0.45),
+    0 0 16px rgba(107, 114, 128, 0.32),
     0 8px 18px rgba(36, 28, 22, 0.1);
 }
 
 .teskilat-board__pool .teskilat-board__node-card--suruyor,
 .teskilat-board__pool .teskilat-board__node-card--suruyor:hover {
+  --teskilat-live: #c45c00;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 0 0 1px rgba(196, 92, 0, 0.4),
-    0 0 12px rgba(196, 92, 0, 0.18),
+    0 0 0 1px rgba(196, 92, 0, 0.42),
+    0 0 16px rgba(196, 92, 0, 0.3),
     0 8px 18px rgba(36, 28, 22, 0.1);
+}
+
+.teskilat-board__pool .teskilat-board__live {
+  flex: 0 0 auto;
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 999px;
+  background: var(--teskilat-live, #6b7280);
+  box-shadow: 0 0 0.55em var(--teskilat-live, #6b7280);
+  animation: teskilat-live-pulse 1.8s ease-out infinite;
+}
+
+@keyframes teskilat-live-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--teskilat-live, #6b7280) 55%, transparent); }
+  70% { box-shadow: 0 0 0 0.42em transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 .teskilat-board__pool .teskilat-board__node-card:focus-visible {
@@ -1941,10 +1960,15 @@ body.teskilat-board h3 {
 }
 
 .teskilat-board__pool .teskilat-board__logo--card {
-  width: 1.8em;
-  height: 1.8em;
+  width: 2em;
+  height: 2em;
   flex: 0 0 auto;
-  font-size: 0.78em;
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1c1814;
+  background: rgba(255, 253, 251, 0.96);
+  border-color: rgba(255, 255, 255, 0.95);
 }
 
 .teskilat-board__pool .teskilat-board__node-name {
@@ -2039,10 +2063,32 @@ body.teskilat-board h3 {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  background: rgba(255, 253, 251, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 1.15rem;
+  box-shadow: 0 1px 3px rgba(36, 28, 22, 0.05);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.teskilat-board__archive-count {
+  position: absolute;
+  z-index: 3;
+  top: 0.7rem;
+  right: 0.75rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 253, 251, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: var(--home-on-light);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+  pointer-events: none;
 }
 
 .teskilat-board__district h3 {
@@ -2080,7 +2126,7 @@ body.teskilat-board h3 {
   cursor: default;
 }
 
-/* İlçe kartı hover menüsü: cam katman ve yüzen kapsül. Kartın kendisi kalkmaz. */
+/* İlçe kartı hover menüsü: cam katman ve yüzen kapsül. Katalog kartı ayrıca az kalkar. */
 .teskilat-board__district:has(.teskilat-board__menu) {
   min-height: 13.25rem;
 }
@@ -2234,10 +2280,31 @@ body.teskilat-board h3 {
   transform: scale(1.05);
 }
 
+.teskilat-board__catalog .teskilat-board__district:hover,
+.teskilat-board__catalog .teskilat-board__district:focus-within,
+.teskilat-board__catalog .teskilat-board__district:hover:has(.teskilat-board__menu),
+.teskilat-board__catalog .teskilat-board__district:focus-within:has(.teskilat-board__menu) {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px rgba(36, 28, 22, 0.16);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .teskilat-wire--flow {
     animation: none;
     stroke-dasharray: none;
+  }
+
+  .teskilat-board__pool .teskilat-board__live {
+    animation: none;
+  }
+
+  .teskilat-board__catalog .teskilat-board__district,
+  .teskilat-board__catalog .teskilat-board__district:hover,
+  .teskilat-board__catalog .teskilat-board__district:focus-within,
+  .teskilat-board__catalog .teskilat-board__district:hover:has(.teskilat-board__menu),
+  .teskilat-board__catalog .teskilat-board__district:focus-within:has(.teskilat-board__menu) {
+    transition: none;
+    transform: none;
   }
 
   .teskilat-board__menu,
@@ -2256,6 +2323,326 @@ body.teskilat-board h3 {
   .teskilat-board__option--close:active {
     transform: none;
   }
+}
+
+html.teskilat-dialog-open,
+body.teskilat-dialog-open {
+  overflow: hidden;
+}
+
+.teskilat-dialog {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: rgba(28, 24, 20, 0.28);
+}
+
+.teskilat-dialog[hidden] {
+  display: none !important;
+}
+
+.teskilat-dialog__frame {
+  display: flex;
+  flex-direction: column;
+  width: 75vw;
+  height: 75vh;
+  overflow: hidden;
+  background: rgba(255, 252, 248, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 1.15rem;
+  box-shadow: 0 24px 60px rgba(28, 24, 20, 0.22);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.teskilat-dialog__bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.25rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(255, 252, 248, 0.94);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.teskilat-dialog__bar .teskilat-board__logo--card {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex-basis: 2.6rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1c1814;
+  background: rgba(255, 253, 251, 0.96);
+}
+
+.teskilat-dialog__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.teskilat-dialog__heading h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teskilat-dialog__state {
+  margin: 0.12rem 0 0;
+  overflow: hidden;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teskilat-dialog__state--verildi {
+  color: #6b7280;
+}
+
+.teskilat-dialog__state--suruyor {
+  color: #c45c00;
+}
+
+.teskilat-dialog__state--bitti {
+  color: var(--color-success);
+}
+
+.teskilat-dialog__tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.teskilat-dialog__tasks:empty {
+  display: none;
+}
+
+.teskilat-dialog__task {
+  max-width: 100%;
+  padding: 0.15rem 0.5rem;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(255, 253, 251, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.teskilat-dialog__task[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px #6e5742;
+}
+
+.teskilat-dialog__back,
+.teskilat-dialog__close,
+.teskilat-dialog__file {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.teskilat-dialog__back {
+  min-height: 2rem;
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+
+.teskilat-dialog__close,
+.teskilat-dialog__file {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+}
+
+.teskilat-dialog__close svg,
+.teskilat-dialog__file svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.teskilat-dialog__close:hover,
+.teskilat-dialog__close:focus-visible,
+.teskilat-dialog__back:hover,
+.teskilat-dialog__back:focus-visible,
+.teskilat-dialog__file:hover,
+.teskilat-dialog__file:focus-visible {
+  background: rgba(36, 28, 22, 0.08);
+}
+
+.teskilat-dialog__note {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.45rem 0.95rem 0;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.teskilat-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(110, 87, 66, 0.45) transparent;
+}
+
+.teskilat-dialog__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.teskilat-dialog__body::-webkit-scrollbar-thumb {
+  background: rgba(110, 87, 66, 0.45);
+  border-radius: 999px;
+}
+
+.teskilat-dialog__error {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.35rem 0.95rem 0;
+  color: var(--color-danger);
+  font-size: 0.85rem;
+}
+
+.teskilat-dialog__composer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  background: rgba(255, 252, 248, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.teskilat-dialog__composer input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  color: var(--color-text);
+  background: rgba(255, 255, 255, 0.88);
+  border: 0;
+  border-radius: 999px;
+}
+
+.teskilat-dialog__back[hidden],
+.teskilat-dialog__note[hidden],
+.teskilat-dialog__error[hidden],
+.teskilat-dialog__composer[hidden] {
+  display: none !important;
+}
+
+.teskilat-dialog__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.85rem 0.95rem 1rem;
+  list-style: none;
+}
+
+.teskilat-dialog__bubble {
+  display: flex;
+  flex-direction: column;
+  max-width: 78%;
+  margin: 0;
+  padding: 0.45rem 0.7rem 0.3rem;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.9rem 0.9rem 0.9rem 0.28rem;
+}
+
+.teskilat-dialog__bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.teskilat-dialog__bubble time {
+  align-self: flex-end;
+  margin-top: 0.15rem;
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+}
+
+.teskilat-dialog__bubble--own {
+  align-self: flex-end;
+  background: #e7f0ea;
+  border-radius: 0.9rem 0.9rem 0.28rem 0.9rem;
+}
+
+.teskilat-dialog__bubble--theirs {
+  align-self: flex-start;
+}
+
+.teskilat-dialog__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.9rem;
+  list-style: none;
+}
+
+.teskilat-dialog__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.28rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  color: inherit;
+  text-align: left;
+  background: rgba(255, 253, 251, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 1rem;
+  box-shadow: 0 8px 18px rgba(36, 28, 22, 0.06);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.teskilat-dialog__card-title {
+  font-weight: 700;
+}
+
+.teskilat-dialog__card-completed,
+.teskilat-dialog__card-preview {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.teskilat-dialog__card-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.teskilat-dialog__card-state {
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .teskilat-form {

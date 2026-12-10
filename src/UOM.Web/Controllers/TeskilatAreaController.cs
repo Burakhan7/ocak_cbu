@@ -433,13 +433,19 @@ public sealed class TeskilatAreaController(
         }
 
         var board = await tasks.GetBoardDistrictsAsync(cancellationToken);
+        var dialogs = await messages.DialogsForDistrictsAsync(
+            account.Id,
+            board.Districts.Select(district => (district.Slug, district.AccountId)).ToList(),
+            cancellationToken);
+        var bySlug = dialogs.ToDictionary(dialog => dialog.Slug, StringComparer.OrdinalIgnoreCase);
         return View(new TeskilatBoardPageModel
         {
             Name = account.Name,
             Monogram = TeskilatMonogram.From(account.Name),
             Error = TempData["BoardError"] as string,
             Connected = MapDistricts(board.Connected),
-            Districts = MapDistricts(board.Districts),
+            Districts = MapDistricts(board.Districts, bySlug),
+            Dialogs = board.Districts.Select(district => MapDialog(district, bySlug)).ToList(),
         });
     }
 
@@ -464,7 +470,7 @@ public sealed class TeskilatAreaController(
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("ilce/{slug}/gorev/{taskId:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SendDistrict(string slug, int taskId, string? body, CancellationToken cancellationToken)
+    public async Task<IActionResult> SendDistrict(string slug, int taskId, string? body, string? yanit, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
@@ -484,6 +490,11 @@ public sealed class TeskilatAreaController(
 
         if (!await tasks.AssigneeOwnsAsync(district.AccountId ?? 0, taskId, cancellationToken))
         {
+            if (WantsJson(yanit))
+            {
+                return Json(new { ok = false, error = "Görev bulunamadı." });
+            }
+
             var missing = await DistrictPageAsync(slug, null, null, cancellationToken);
             if (missing is null)
             {
@@ -497,6 +508,11 @@ public sealed class TeskilatAreaController(
         var result = await messages.SendOnTaskAsync(account, taskId, body, cancellationToken);
         if (!result.Succeeded)
         {
+            if (WantsJson(yanit))
+            {
+                return Json(new { ok = false, error = result.Error });
+            }
+
             var page = await DistrictPageAsync(slug, taskId, null, cancellationToken);
             if (page is null)
             {
@@ -508,6 +524,21 @@ public sealed class TeskilatAreaController(
         }
 
         logger.LogInformation("Teşkilat görev iletisi: {SenderId}, görev {TaskId}", account.Id, taskId);
+        if (WantsJson(yanit))
+        {
+            var latest = await messages.LatestMessageAsync(taskId, cancellationToken);
+            var sentAt = latest?.SentAtUtc ?? DateTime.UtcNow;
+            return Json(new
+            {
+                ok = true,
+                sender = latest?.SenderName ?? account.Name,
+                body = latest?.Body ?? body!.Trim(),
+                time = TeskilatDialogTime.Clock(sentAt),
+                at = TeskilatDialogTime.Iso(sentAt),
+                own = true,
+            });
+        }
+
         return RedirectToAction(nameof(District), new { slug, gorev = taskId });
     }
 
@@ -918,19 +949,76 @@ public sealed class TeskilatAreaController(
         }
     }
 
-    private static List<TeskilatBoardDistrictModel> MapDistricts(IReadOnlyList<TeskilatBoardDistrict> districts) =>
+    private static bool WantsJson(string? yanit) =>
+        string.Equals(yanit, "json", StringComparison.OrdinalIgnoreCase);
+
+    private static List<TeskilatBoardDistrictModel> MapDistricts(
+        IReadOnlyList<TeskilatBoardDistrict> districts,
+        IReadOnlyDictionary<string, TeskilatDistrictDialogData>? dialogs = null) =>
         districts.Select(district => new TeskilatBoardDistrictModel
         {
             Name = district.Name,
             Slug = district.Slug,
             Monogram = TeskilatMonogram.From(district.Name),
             AccountId = district.AccountId,
+            ArchiveCount = dialogs is not null && dialogs.TryGetValue(district.Slug, out var dialog)
+                ? dialog.Archive.Count
+                : 0,
             Cables = district.Cables.Select(cable => new TeskilatBoardCableModel
             {
                 Title = cable.Title,
                 Progress = cable.Progress,
             }).ToList(),
         }).ToList();
+
+    private static TeskilatBoardDialogModel MapDialog(
+        TeskilatBoardDistrict district,
+        IReadOnlyDictionary<string, TeskilatDistrictDialogData> dialogs)
+    {
+        dialogs.TryGetValue(district.Slug, out var dialog);
+        return new TeskilatBoardDialogModel
+        {
+            Slug = district.Slug,
+            Name = district.Name,
+            Monogram = TeskilatMonogram.From(district.Name),
+            ArchiveCount = dialog?.Archive.Count ?? 0,
+            Live = dialog?.Live.Select(MapLive).ToList() ?? [],
+            Archive = dialog?.Archive.Select(MapArchive).ToList() ?? [],
+        };
+    }
+
+    private static TeskilatLiveDialogModel MapLive(TeskilatLiveDialogData task) =>
+        new()
+        {
+            Id = task.Id,
+            Title = task.Title,
+            State = TeskilatTaskProgressText.Label(task.Progress),
+            Cable = TeskilatTaskProgressText.Cable(task.Progress),
+            Messages = task.Messages.Select(MapLine).ToList(),
+        };
+
+    private static TeskilatArchiveDialogModel MapArchive(TeskilatArchiveDialogData task) =>
+        new()
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Completed = TeskilatDialogTime.Stamp(task.CompletedAtUtc),
+            CompletedAt = TeskilatDialogTime.Iso(task.CompletedAtUtc),
+            Preview = task.Preview,
+            State = TeskilatTaskProgressText.Label(task.Progress),
+            Cable = TeskilatTaskProgressText.Cable(task.Progress),
+            Messages = task.Messages.Select(MapLine).ToList(),
+        };
+
+    private static TeskilatDialogLineModel MapLine(TeskilatDialogLineData line) =>
+        new()
+        {
+            Sender = line.SenderName,
+            Body = line.Body,
+            Time = TeskilatDialogTime.Clock(line.SentAtUtc),
+            At = TeskilatDialogTime.Iso(line.SentAtUtc),
+            Own = line.Own,
+        };
 
     private void RememberBoardError(string? error)
     {

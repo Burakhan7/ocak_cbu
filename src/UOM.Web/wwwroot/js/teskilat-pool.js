@@ -384,16 +384,25 @@
                 target.releasePointerCapture(event.pointerId);
             }
             if (open) {
-                var href = target.getAttribute("href");
-                if (href) window.location.assign(href);
+                suppressClick = true;
+                var slug = target.getAttribute("data-slug");
+                if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug);
+            } else if (event && event.type === "pointercancel") {
+                suppressClick = false;
             }
         }
         target.addEventListener("pointerup", end);
         target.addEventListener("pointercancel", end);
         target.addEventListener("click", function (event) {
-            if (!suppressClick) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (event.button !== undefined && event.button !== 0) return;
             event.preventDefault();
-            suppressClick = false;
+            if (suppressClick) {
+                suppressClick = false;
+                return;
+            }
+            var slug = target.getAttribute("data-slug");
+            if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug);
         });
     });
 
