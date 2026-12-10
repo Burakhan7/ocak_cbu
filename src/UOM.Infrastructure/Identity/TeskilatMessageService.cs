@@ -35,6 +35,29 @@ public sealed record TeskilatMessageCommandResult(bool Succeeded, bool Hidden, i
     public static TeskilatMessageCommandResult NotVisible() => new(false, true, null, null);
 }
 
+public sealed record TeskilatDialogLineData(string SenderName, string Body, DateTime SentAtUtc, bool Own);
+
+public sealed record TeskilatLiveDialogData(
+    int Id,
+    string Title,
+    TeskilatTaskProgress Progress,
+    IReadOnlyList<TeskilatDialogLineData> Messages);
+
+public sealed record TeskilatArchiveDialogData(
+    int Id,
+    string Title,
+    DateTime CompletedAtUtc,
+    string Preview,
+    TeskilatTaskProgress Progress,
+    IReadOnlyList<TeskilatDialogLineData> Messages);
+
+public sealed record TeskilatDistrictDialogData(
+    string Slug,
+    IReadOnlyList<TeskilatLiveDialogData> Live,
+    IReadOnlyList<TeskilatArchiveDialogData> Archive);
+
+public sealed record TeskilatStoredLine(string SenderName, string Body, DateTime SentAtUtc);
+
 public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy policy)
 {
     public const int MaxBodyLength = 2000;
@@ -336,6 +359,169 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             .ToList();
     }
 
+    public async Task<IReadOnlyList<TeskilatDistrictDialogData>> DialogsForDistrictsAsync(
+        int viewerId,
+        IReadOnlyList<(string Slug, int? AccountId)> districts,
+        CancellationToken cancellationToken = default)
+    {
+        var accountIds = districts
+            .Where(district => district.AccountId is int)
+            .Select(district => district.AccountId!.Value)
+            .Distinct()
+            .ToArray();
+        if (accountIds.Length == 0)
+        {
+            return districts
+                .Select(district => new TeskilatDistrictDialogData(district.Slug, [], []))
+                .ToList();
+        }
+
+        var tasks = await db.TeskilatTasks.AsNoTracking()
+            .Where(task => accountIds.Contains(task.AssigneeAccountId))
+            .Select(task => new DialogTaskRow(
+                task.Id,
+                task.Title,
+                task.Progress,
+                task.AssigneeAccountId,
+                task.CreatedAtUtc,
+                task.UpdatedAtUtc))
+            .ToListAsync(cancellationToken);
+        var taskIds = tasks.Select(task => task.Id).ToArray();
+        var threadRows = new List<DialogThreadRow>();
+        if (taskIds.Length > 0)
+        {
+            threadRows = await db.TeskilatThreads.AsNoTracking()
+                .Where(thread => thread.TaskId != null && taskIds.Contains(thread.TaskId.Value))
+                .Select(thread => new DialogThreadRow(thread.Id, thread.TaskId!.Value))
+                .ToListAsync(cancellationToken);
+        }
+
+        var threadByTask = new Dictionary<int, int>();
+        foreach (var thread in threadRows)
+        {
+            threadByTask.TryAdd(thread.TaskId, thread.Id);
+        }
+
+        var threadIds = threadByTask.Values.Distinct().ToArray();
+        var messageRows = new List<DialogMessageRow>();
+        if (threadIds.Length > 0)
+        {
+            messageRows = await db.TeskilatMessages.AsNoTracking()
+                .Where(message => threadIds.Contains(message.ThreadId))
+                .OrderBy(message => message.CreatedAtUtc)
+                .ThenBy(message => message.Id)
+                .Select(message => new DialogMessageRow(
+                    message.ThreadId,
+                    message.SenderAccountId,
+                    message.Body,
+                    message.CreatedAtUtc))
+                .ToListAsync(cancellationToken);
+        }
+
+        var names = await NamesAsync(cancellationToken);
+        var linesByThread = messageRows
+            .GroupBy(message => message.ThreadId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<TeskilatDialogLineData>)group
+                    .Select(message => new TeskilatDialogLineData(
+                        names.GetValueOrDefault(message.SenderAccountId, string.Empty),
+                        message.Body,
+                        message.CreatedAtUtc,
+                        message.SenderAccountId == viewerId))
+                    .ToList());
+
+        IReadOnlyList<TeskilatDialogLineData> Lines(int taskId) =>
+            threadByTask.TryGetValue(taskId, out var threadId) && linesByThread.TryGetValue(threadId, out var lines)
+                ? lines
+                : [];
+
+        var tasksByAccount = tasks
+            .GroupBy(task => task.AssigneeAccountId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+        var result = new List<TeskilatDistrictDialogData>(districts.Count);
+        foreach (var district in districts)
+        {
+            if (district.AccountId is not int accountId || !tasksByAccount.TryGetValue(accountId, out var own))
+            {
+                result.Add(new TeskilatDistrictDialogData(district.Slug, [], []));
+                continue;
+            }
+
+            var live = own
+                .Where(task => task.Progress != TeskilatTaskProgress.Bitti)
+                .OrderByDescending(task => task.CreatedAtUtc)
+                .ThenByDescending(task => task.Id)
+                .Select(task => new TeskilatLiveDialogData(task.Id, task.Title, task.Progress, Lines(task.Id)))
+                .ToList();
+            var archive = own
+                .Where(task => task.Progress == TeskilatTaskProgress.Bitti)
+                .OrderByDescending(task => task.UpdatedAtUtc ?? task.CreatedAtUtc)
+                .ThenByDescending(task => task.Id)
+                .Select(task =>
+                {
+                    var threadLines = Lines(task.Id);
+                    var preview = threadLines.Count == 0 ? string.Empty : ShortPreview(threadLines[^1].Body);
+                    return new TeskilatArchiveDialogData(
+                        task.Id,
+                        task.Title,
+                        task.UpdatedAtUtc ?? task.CreatedAtUtc,
+                        preview,
+                        task.Progress,
+                        threadLines);
+                })
+                .ToList();
+            result.Add(new TeskilatDistrictDialogData(district.Slug, live, archive));
+        }
+
+        return result;
+    }
+
+    public async Task<TeskilatStoredLine?> LatestMessageAsync(int taskId, CancellationToken cancellationToken = default)
+    {
+        var threadId = await db.TeskilatThreads.AsNoTracking()
+            .Where(thread => thread.TaskId == taskId)
+            .Select(thread => (int?)thread.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (threadId is null)
+        {
+            return null;
+        }
+
+        var message = await db.TeskilatMessages.AsNoTracking()
+            .Where(item => item.ThreadId == threadId)
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new { item.SenderAccountId, item.Body, item.CreatedAtUtc })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (message is null)
+        {
+            return null;
+        }
+
+        var names = await NamesAsync(cancellationToken);
+        return new TeskilatStoredLine(
+            names.GetValueOrDefault(message.SenderAccountId, string.Empty),
+            message.Body,
+            message.CreatedAtUtc);
+    }
+
+    private static string ShortPreview(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return string.Empty;
+        }
+
+        var text = string.Join(' ', body.Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length <= 80)
+        {
+            return text;
+        }
+
+        return text[..77].TrimEnd() + "…";
+    }
+
     private async Task<TeskilatMessageCommandResult> SendCoreAsync(
         TeskilatAccount sender,
         int recipientId,
@@ -456,4 +642,16 @@ public sealed class TeskilatMessageService(AppDbContext db, TeskilatSendPolicy p
             ? $"{lowName} — {highName}"
             : $"{highName} — {lowName}";
     }
+
+    private sealed record DialogTaskRow(
+        int Id,
+        string Title,
+        TeskilatTaskProgress Progress,
+        int AssigneeAccountId,
+        DateTime CreatedAtUtc,
+        DateTime? UpdatedAtUtc);
+
+    private sealed record DialogThreadRow(int Id, int TaskId);
+
+    private sealed record DialogMessageRow(int ThreadId, int SenderAccountId, string Body, DateTime CreatedAtUtc);
 }

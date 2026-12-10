@@ -1,7 +1,14 @@
+@using System.Text.Encodings.Web
+@using System.Text.Json
 @model TeskilatBoardPageModel
 @{
     ViewData["Title"] = "Merkez";
     Layout = null;
+    var dialogJson = JsonSerializer.Serialize(Model.Dialogs, new JsonSerializerOptions
+    {
+        Encoder = JavaScriptEncoder.Default,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    });
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -55,7 +62,8 @@
                                         <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
                                     </div>
                                 }
-                                <a class="teskilat-board__node-card teskilat-board__node-card--@TeskilatTaskProgressText.Cable(district.Cables[0].Progress)" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" draggable="false">
+                                <a class="teskilat-board__node-card teskilat-board__node-card--@TeskilatTaskProgressText.Cable(district.Cables[0].Progress)" id="bagli-@district.Slug" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug" draggable="false">
+                                    <span class="teskilat-board__live" aria-hidden="true"></span>
                                     <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                                     <p class="teskilat-board__node-name">@district.Name</p>
                                 </a>
@@ -73,10 +81,11 @@
             @foreach (var district in Model.Districts)
             {
                 <article class="teskilat-board__district" id="ilce-@district.Slug">
-                    <a class="teskilat-board__district-link" href="/teskilat-alani/ilce/@district.Slug">
+                    <a class="teskilat-board__district-link" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug">
                         <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
                         <h3>@district.Name</h3>
                     </a>
+                    <span class="teskilat-board__archive-count" aria-label="Arşiv @district.ArchiveCount">@district.ArchiveCount</span>
                     @if (district.AccountId is int accountId)
                     {
                         <div class="teskilat-board__menu">
@@ -95,6 +104,34 @@
         </div>
     </section>
 </div>
+<div class="teskilat-dialog" id="teskilat-dialog" hidden>
+    <div class="teskilat-dialog__frame" role="dialog" aria-modal="true" aria-labelledby="teskilat-dialog-title">
+        <header class="teskilat-dialog__bar">
+            <button type="button" class="teskilat-dialog__back" id="teskilat-dialog-back" hidden>Geri</button>
+            <span class="teskilat-board__logo teskilat-board__logo--card" id="teskilat-dialog-badge" aria-hidden="true"></span>
+            <div class="teskilat-dialog__heading">
+                <h2 id="teskilat-dialog-title"></h2>
+                <p class="teskilat-dialog__state" id="teskilat-dialog-state"></p>
+                <div class="teskilat-dialog__tasks" id="teskilat-dialog-tasks"></div>
+            </div>
+            <button type="button" class="teskilat-dialog__close" id="teskilat-dialog-close" aria-label="Kapat">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            </button>
+        </header>
+        <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
+        <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
+        <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
+        <form class="teskilat-dialog__composer" id="teskilat-dialog-composer" hidden>
+            <button type="button" class="teskilat-dialog__file" aria-label="Dosya">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.2 12.8l6.3-6.3a2.6 2.6 0 0 1 3.7 3.7l-7.6 7.6a4 4 0 0 1-5.7-5.7l7.2-7.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
+            <button type="submit" class="btn btn-primary">Gönder</button>
+        </form>
+    </div>
+</div>
+<script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
 <script src="~/js/teskilat-pool.js" asp-append-version="true"></script>
+<script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
 </body>
 </html>

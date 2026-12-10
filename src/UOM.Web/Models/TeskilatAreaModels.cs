@@ -164,6 +164,8 @@ public sealed class TeskilatBoardPageModel
     public IReadOnlyList<TeskilatBoardDistrictModel> Connected { get; set; } = [];
 
     public IReadOnlyList<TeskilatBoardDistrictModel> Districts { get; set; } = [];
+
+    public IReadOnlyList<TeskilatBoardDialogModel> Dialogs { get; set; } = [];
 }
 
 public sealed class TeskilatBoardDistrictModel
@@ -176,7 +178,69 @@ public sealed class TeskilatBoardDistrictModel
 
     public int? AccountId { get; set; }
 
+    public int ArchiveCount { get; set; }
+
     public IReadOnlyList<TeskilatBoardCableModel> Cables { get; set; } = [];
+}
+
+public sealed class TeskilatBoardDialogModel
+{
+    public string Slug { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public int ArchiveCount { get; set; }
+
+    public IReadOnlyList<TeskilatLiveDialogModel> Live { get; set; } = [];
+
+    public IReadOnlyList<TeskilatArchiveDialogModel> Archive { get; set; } = [];
+}
+
+public sealed class TeskilatLiveDialogModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string State { get; set; } = string.Empty;
+
+    public string Cable { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatDialogLineModel> Messages { get; set; } = [];
+}
+
+public sealed class TeskilatArchiveDialogModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Completed { get; set; } = string.Empty;
+
+    public string CompletedAt { get; set; } = string.Empty;
+
+    public string Preview { get; set; } = string.Empty;
+
+    public string State { get; set; } = string.Empty;
+
+    public string Cable { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatDialogLineModel> Messages { get; set; } = [];
+}
+
+public sealed class TeskilatDialogLineModel
+{
+    public string Sender { get; set; } = string.Empty;
+
+    public string Body { get; set; } = string.Empty;
+
+    public string Time { get; set; } = string.Empty;
+
+    public string At { get; set; } = string.Empty;
+
+    public bool Own { get; set; }
 }
 
 public sealed class TeskilatDistrictPageModel
