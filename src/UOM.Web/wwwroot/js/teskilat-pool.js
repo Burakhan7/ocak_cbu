@@ -5,7 +5,6 @@
     if (!pool || !hubEl || !svg) return;
 
     var nodes = Array.prototype.slice.call(pool.querySelectorAll(".teskilat-board__node"));
-    if (!nodes.length) return;
 
     var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var gap = 10;

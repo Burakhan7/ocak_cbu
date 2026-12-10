@@ -355,6 +355,141 @@ public class TeskilatTaskWindowIntegrationTests
         Regex.Matches(backNodes, "data-card=\"askida\"").Count.Should().Be(1);
     }
 
+    [Fact]
+    public async Task Archive_thread_can_return_to_the_pool_or_be_deleted()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var districtsBefore = await CountAsync(factory.Services, db => db.Districts.CountAsync());
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+
+        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var dialog = board[board.IndexOf("id=\"teskilat-dialog\"", StringComparison.Ordinal)..];
+        var actions = dialog[dialog.IndexOf("teskilat-dialog__actions", StringComparison.Ordinal)..dialog.IndexOf("teskilat-dialog__note", StringComparison.Ordinal)];
+        actions.Should().Contain("data-act=\"arsiv-devam\">Göreve devam et");
+        actions.Should().Contain("data-act=\"arsiv-sil\">Sil");
+        var script = await parent.GetStringAsync("/js/teskilat-dialog.js");
+        script.Should().Contain("act === \"arsiv-devam\" || act === \"arsiv-sil\"");
+        script.Should().Contain("mode = \"thread\"");
+        script.Should().Contain("form.hidden = true");
+        var catalog = Card(board, "id=\"ilce-ahmetli\"");
+        catalog.Should().NotContain("arsiv-sil");
+        catalog.Should().NotContain("arsiv-devam");
+        catalog.Should().Contain("Görev ekle");
+        catalog.Should().Contain(">Sil<");
+        catalog.Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+
+        var keptId = await AssignAsync(parent, ahmetliId, "Donen gorev", "Donen metin");
+        var running = await parent.PostAsync(
+            $"/teskilat-alani/gorevler/{keptId}/ilerleme",
+            Fields(await parent.GetStringAsync("/teskilat-alani/gorevler"), ("progress", "Sürüyor")));
+        running.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var noted = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}",
+            Fields(board, ("body", "Kalacak not"), ("yanit", "json")));
+        noted.StatusCode.Should().Be(HttpStatusCode.OK);
+        var goneId = await AssignAsync(parent, ahmetliId, "Silinen arsiv", "Silinen arsiv metni");
+        var goneNote = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}",
+            Fields(board, ("body", "Silinecek arsiv"), ("yanit", "json")));
+        goneNote.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var finishedKept = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}/bitir",
+            Fields(board, ("yanit", "json")));
+        finishedKept.StatusCode.Should().Be(HttpStatusCode.OK);
+        var finishedGone = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}/bitir",
+            Fields(board, ("yanit", "json")));
+        finishedGone.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var archived = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        archived.Should().Contain("Aktif görev yok.");
+        archived.Should().NotContain("teskilat-board__cable");
+        Card(archived, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Arşiv 2\"");
+        var archivedDialog = DistrictDialog(archived, "ahmetli");
+        Titles(archivedDialog.GetProperty("archive")).Should().BeEquivalentTo("Donen gorev", "Silinen arsiv");
+        Titles(archivedDialog.GetProperty("live")).Should().BeEmpty();
+        var archivePage = Text(await parent.GetStringAsync($"/teskilat-alani/arsiv/{goneId}"));
+        archivePage.Should().Contain("Bu yazışma salt okunur.");
+        archivePage.Should().NotContain("data-act=\"arsiv-sil\"");
+        archivePage.Should().NotContain("name=\"body\"");
+
+        var child = CreateClient(factory);
+        await SignInAsync(child, "Ahmetli", ChildPassword);
+        var blockedRestore = await child.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}/arsivden",
+            Fields(await child.GetStringAsync("/teskilat-alani"), ("yanit", "json")));
+        Location(blockedRestore).Should().Be("/teskilat-alani");
+        var blockedDelete = await child.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}/arsiv-sil",
+            Fields(await child.GetStringAsync("/teskilat-alani"), ("yanit", "json")));
+        Location(blockedDelete).Should().Be("/teskilat-alani");
+
+        var restored = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}/arsivden",
+            Fields(archived, ("yanit", "json")));
+        restored.StatusCode.Should().Be(HttpStatusCode.OK);
+        var restoredJson = JsonDocument.Parse(await restored.Content.ReadAsStringAsync());
+        restoredJson.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue();
+        restoredJson.RootElement.GetProperty("state").GetString().Should().Be("Sürüyor");
+        restoredJson.RootElement.GetProperty("cable").GetString().Should().Be("suruyor");
+        restoredJson.Dispose();
+        (await ProgressAsync(factory.Services, keptId)).Should().Be(TeskilatTaskProgress.Suruyor);
+        (await SuspendedAsync(factory.Services, keptId)).Should().BeFalse();
+
+        var back = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        back.Should().NotContain("Aktif görev yok.");
+        var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
+        var connected = NodeById(backNodes, "bagli-ahmetli");
+        connected.Should().Contain("Donen gorev");
+        connected.Should().Contain("teskilat-board__cable--suruyor");
+        connected.Should().NotContain("teskilat-board__node-task");
+        backNodes.Should().NotContain("Silinen arsiv");
+        Card(back, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Arşiv 1\"");
+        var backDialog = DistrictDialog(back, "ahmetli");
+        Titles(backDialog.GetProperty("live")).Should().Equal("Donen gorev");
+        Titles(backDialog.GetProperty("archive")).Should().Equal("Silinen arsiv");
+        backDialog.GetProperty("live")[0].GetProperty("suspended").GetBoolean().Should().BeFalse();
+        MessageBodies(backDialog.GetProperty("live")[0]).Should().Contain("Kalacak not");
+        var resumedWrite = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{keptId}",
+            Fields(back, ("body", "Yeniden not"), ("yanit", "json")));
+        JsonField(await resumedWrite.Content.ReadAsStringAsync(), "body").Should().Be("Yeniden not");
+
+        var removed = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}/arsiv-sil",
+            Fields(back, ("yanit", "json")));
+        removed.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await removed.Content.ReadAsStringAsync()).RootElement.GetProperty("ok").GetBoolean().Should().BeTrue();
+        var afterDelete = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        afterDelete.Should().Contain("Donen gorev");
+        afterDelete.Should().NotContain("Silinen arsiv");
+        Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Arşiv 0\"");
+        Titles(DistrictDialog(afterDelete, "ahmetli").GetProperty("archive")).Should().BeEmpty();
+        (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == goneId))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.TeskilatMessages.CountAsync(message => message.Body == "Silinecek arsiv"))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.TeskilatThreads.CountAsync(thread => thread.TaskId == goneId))).Should().Be(0);
+        (await CountAsync(factory.Services, db => db.Districts.CountAsync())).Should().Be(districtsBefore);
+        (await CountAsync(factory.Services, db => db.TeskilatAccounts.CountAsync(account => account.Id == ahmetliId && account.IsActive))).Should().Be(1);
+        Location(await parent.GetAsync($"/teskilat-alani/arsiv/{goneId}")).Should().Be("/teskilat-alani/arsiv");
+        Between(afterDelete, "teskilat-board__nodes", "teskilat-board__catalog").Should().NotContain("id=\"askida-ahmetli");
+
+        var oldId = await AddArchivedWithoutPriorAsync(factory.Services, ahmetliId);
+        var oldPage = await parent.GetStringAsync("/teskilat-alani/merkez");
+        var oldRestored = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{oldId}/arsivden",
+            Fields(oldPage, ("yanit", "json")));
+        JsonDocument.Parse(await oldRestored.Content.ReadAsStringAsync()).RootElement.GetProperty("state").GetString().Should().Be("Verildi");
+        (await ProgressAsync(factory.Services, oldId)).Should().Be(TeskilatTaskProgress.Verildi);
+        var withOld = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
+        withOld.Should().Contain("teskilat-board__cable--verildi");
+        withOld.Should().Contain("Eski arsiv");
+        Titles(DistrictDialog(withOld, "ahmetli").GetProperty("archive")).Should().BeEmpty();
+        NodeById(Between(withOld, "teskilat-board__nodes", "teskilat-board__catalog"), "bagli-ahmetli").Should().NotContain("teskilat-board__node-task");
+    }
+
     private static async Task<HttpResponseMessage> PostFileAsync(
         HttpClient client,
         string html,
@@ -463,6 +598,48 @@ public class TeskilatTaskWindowIntegrationTests
         var to = html.IndexOf(end, at, StringComparison.Ordinal);
         return html[at..to];
     }
+
+    private static async Task<int> AddArchivedWithoutPriorAsync(IServiceProvider services, int assigneeId)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var task = new TeskilatTask
+        {
+            AssigneeAccountId = assigneeId,
+            Title = "Eski arsiv",
+            Body = "Eski metin",
+            Progress = TeskilatTaskProgress.Bitti,
+            PriorProgress = null,
+            CreatedAtUtc = DateTime.UtcNow,
+        };
+        db.TeskilatTasks.Add(task);
+        await db.SaveChangesAsync();
+        return task.Id;
+    }
+
+    private static JsonElement DistrictDialog(string html, string slug)
+    {
+        var marker = "id=\"teskilat-dialog-data\"";
+        var at = html.IndexOf(marker, StringComparison.Ordinal);
+        var start = html.IndexOf('>', at) + 1;
+        var end = html.IndexOf("</script>", start, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(System.Net.WebUtility.HtmlDecode(html[start..end]));
+        foreach (var item in document.RootElement.EnumerateArray())
+        {
+            if (item.GetProperty("slug").GetString() == slug)
+            {
+                return item.Clone();
+            }
+        }
+
+        throw new InvalidOperationException(slug);
+    }
+
+    private static IEnumerable<string> Titles(JsonElement list) =>
+        list.EnumerateArray().Select(item => item.GetProperty("title").GetString()!);
+
+    private static IEnumerable<string> MessageBodies(JsonElement task) =>
+        task.GetProperty("messages").EnumerateArray().Select(item => item.GetProperty("body").GetString() ?? "");
 
     private static string DialogData(string html)
     {

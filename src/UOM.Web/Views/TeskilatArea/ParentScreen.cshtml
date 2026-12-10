@@ -44,13 +44,7 @@
                 <h1>@Model.Name</h1>
             </article>
 
-            @if (Model.Connected.Count == 0)
-            {
-                <p class="teskilat-board__empty">Aktif görev yok.</p>
-            }
-            else
-            {
-                <div class="teskilat-board__pool" id="teskilat-pool">
+            <div class="teskilat-board__pool" id="teskilat-pool"@(Model.Connected.Count == 0 ? " hidden" : "")>
                     <svg class="teskilat-board__wires" id="teskilat-wires" aria-hidden="true"></svg>
                     <ul class="teskilat-board__nodes" aria-label="Görevi olan ilçeler">
                         @foreach (var district in Model.Connected)
@@ -89,7 +83,10 @@
                             </li>
                         }
                     </ul>
-                </div>
+            </div>
+            @if (Model.Connected.Count == 0)
+            {
+                <p class="teskilat-board__empty">Aktif görev yok.</p>
             }
         </div>
     </section>
@@ -142,6 +139,8 @@
             <button type="button" class="btn teskilat-dialog__action" data-act="askiya">Görevi askıya al</button>
             <button type="button" class="btn teskilat-dialog__action" data-act="sil">Görevi sil</button>
             <button type="button" class="btn teskilat-dialog__action" data-act="devam">Göreve devam et</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="arsiv-devam">Göreve devam et</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="arsiv-sil">Sil</button>
         </div>
         <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
         <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
