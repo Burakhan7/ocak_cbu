@@ -597,6 +597,18 @@ public sealed class TeskilatAreaController(
         TaskWindowAsync(slug, taskId, yanit, (account, id, token) => tasks.DeleteSuspendedAsync(account, id, token), "Teşkilat görevi silindi: {TaskId}", cancellationToken);
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("ilce/{slug}/gorev/{taskId:int}/arsivden")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> RestoreArchivedTask(string slug, int taskId, string? yanit, CancellationToken cancellationToken) =>
+        TaskWindowAsync(slug, taskId, yanit, (account, id, token) => tasks.RestoreArchivedAsync(account, id, token), "Teşkilat arşiv görevi bağlandı: {TaskId}", cancellationToken);
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("ilce/{slug}/gorev/{taskId:int}/arsiv-sil")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> DeleteArchivedTask(string slug, int taskId, string? yanit, CancellationToken cancellationToken) =>
+        TaskWindowAsync(slug, taskId, yanit, (account, id, token) => tasks.DeleteArchivedAsync(account, id, token), "Teşkilat arşiv görevi silindi: {TaskId}", cancellationToken);
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpGet("iletler/{messageId:int}/ek")]
     public async Task<IActionResult> Attachment(int messageId, CancellationToken cancellationToken)
     {

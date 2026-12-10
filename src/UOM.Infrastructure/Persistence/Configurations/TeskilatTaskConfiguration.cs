@@ -9,9 +9,15 @@ public class TeskilatTaskConfiguration : IEntityTypeConfiguration<TeskilatTask>
 {
     public void Configure(EntityTypeBuilder<TeskilatTask> builder)
     {
-        builder.ToTable("TeskilatTasks", table => table.HasCheckConstraint(
-            "CK_TeskilatTasks_Progress",
-            "[Progress] IN (0, 1, 2)"));
+        builder.ToTable("TeskilatTasks", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_TeskilatTasks_Progress",
+                "[Progress] IN (0, 1, 2)");
+            table.HasCheckConstraint(
+                "CK_TeskilatTasks_PriorProgress",
+                "[PriorProgress] IS NULL OR [PriorProgress] IN (0, 1)");
+        });
         builder.ConfigureAuditFields();
 
         builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
@@ -20,6 +26,8 @@ public class TeskilatTaskConfiguration : IEntityTypeConfiguration<TeskilatTask>
             .HasConversion<int>()
             .HasDefaultValue(TeskilatTaskProgress.Verildi)
             .IsRequired();
+        builder.Property(e => e.PriorProgress)
+            .HasConversion<int?>();
         builder.Property(e => e.Suspended)
             .HasDefaultValue(false)
             .IsRequired();

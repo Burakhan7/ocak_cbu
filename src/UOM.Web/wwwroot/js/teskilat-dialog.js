@@ -32,6 +32,7 @@
     var fileInput = document.getElementById("teskilat-dialog-file");
     var mode = "";
     var current = null;
+    var archiveRow = null;
     var sending = false;
     var lastFocus = null;
     var recorder = null;
@@ -150,6 +151,7 @@
         badgeEl.textContent = district.monogram || "";
         titleEl.textContent = district.name || "";
         setState("Arşiv", "");
+        archiveRow = null;
         showActions(null);
         clearTasks();
         while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
@@ -205,7 +207,8 @@
         badgeEl.textContent = district.monogram || "";
         titleEl.textContent = district.name || "";
         setState((row.title || "") + " · " + (row.state || ""), row.cable || "bitti");
-        showActions(null);
+        archiveRow = row;
+        showActions(row);
         clearTasks();
         renderMessages(row.messages || [], "Bu görevde ileti yok.");
         bodyEl.scrollTop = 0;
@@ -229,6 +232,7 @@
         lock(false);
         mode = "";
         current = null;
+        archiveRow = null;
         sending = false;
         showError("");
         showActions(null);
@@ -240,13 +244,16 @@
     function showActions(task) {
         if (!actionsEl) return;
         var live = mode === "live" && !!task;
-        actionsEl.hidden = !live;
+        var archived = mode === "thread" && !!task;
+        actionsEl.hidden = !live && !archived;
         Array.prototype.forEach.call(actionsEl.querySelectorAll("[data-act]"), function (button) {
             var act = button.getAttribute("data-act");
             var on = false;
             if (live) {
                 if (task.suspended) on = act === "sil" || act === "devam";
                 else on = act === "bitir" || act === "askiya" || act === "sil";
+            } else if (archived) {
+                on = act === "arsiv-devam" || act === "arsiv-sil";
             }
             button.hidden = !on;
         });
@@ -302,16 +309,20 @@
         return text;
     }
 
-    function bumpArchive(slug) {
+    function shiftArchive(slug, delta) {
         var card = document.getElementById("ilce-" + slug);
         if (!card) return;
         var badge = card.querySelector(".teskilat-board__archive-count");
         if (!badge) return;
         var n = parseInt(badge.textContent, 10);
         if (!isFinite(n)) n = 0;
-        n += 1;
+        n = Math.max(0, n + delta);
         badge.textContent = String(n);
         badge.setAttribute("aria-label", "Arşiv " + n);
+    }
+
+    function bumpArchive(slug) {
+        shiftArchive(slug, 1);
     }
 
     function rememberLine(task, payload) {
@@ -464,6 +475,63 @@
         renderLive(district);
     }
 
+    function postArchive(act) {
+        if (sending || mode !== "thread" || !current || !archiveRow) return;
+        var row = archiveRow;
+        var district = current;
+        var params = new URLSearchParams();
+        params.set("__RequestVerificationToken", tokenValue());
+        params.set("yanit", "json");
+        sending = true;
+        fetch("/teskilat-alani/ilce/" + encodeURIComponent(district.slug) + "/gorev/" + row.id + "/" + act, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                "Accept": "application/json"
+            },
+            body: params.toString()
+        }).then(function (response) {
+            return response.json();
+        }).then(function (payload) {
+            sending = false;
+            if (!payload || !payload.ok) {
+                showError(payload && payload.error ? payload.error : "");
+                return;
+            }
+            showError("");
+            if (act === "arsiv-devam") applyRestore(district, row, payload);
+            else if (act === "arsiv-sil") applyArchiveDelete(district, row);
+        }).catch(function () {
+            sending = false;
+        });
+    }
+
+    function applyRestore(district, row, payload) {
+        district.archive = (district.archive || []).filter(function (item) { return item.id !== row.id; });
+        district.live = district.live || [];
+        district.live.unshift({
+            id: row.id,
+            title: row.title,
+            state: payload.state || "Verildi",
+            cable: payload.cable || "verildi",
+            suspended: false,
+            messages: row.messages || []
+        });
+        archiveRow = null;
+        shiftArchive(district.slug, -1);
+        if (window.TeskilatPool) {
+            window.TeskilatPool.resume(district.slug, row.id, row.title, payload.state, payload.cable, district.name, district.monogram);
+        }
+        renderArchiveList(district);
+    }
+
+    function applyArchiveDelete(district, row) {
+        district.archive = (district.archive || []).filter(function (item) { return item.id !== row.id; });
+        archiveRow = null;
+        shiftArchive(district.slug, -1);
+        renderArchiveList(district);
+    }
+
     function stopVoiceUi() {
         recording = false;
         if (!voiceBtn) return;
@@ -484,6 +552,11 @@
             var act = button.getAttribute("data-act");
             if (act === "bitir" && !window.confirm("Bu görev bitirilsin ve arşive kaydedilsin mi?")) return;
             if (act === "sil" && !window.confirm("Bu görev silinsin mi?")) return;
+            if (act === "arsiv-sil" && !window.confirm("Bu arşiv görevi silinsin mi?")) return;
+            if (act === "arsiv-devam" || act === "arsiv-sil") {
+                postArchive(act);
+                return;
+            }
             postAction(act);
         });
     }

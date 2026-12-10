@@ -191,11 +191,13 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
             return TeskilatTaskCommandResult.Fail("Görev bulunamadı.");
         }
 
-        task.Progress = progress;
         if (progress == TeskilatTaskProgress.Bitti)
         {
+            RememberOpenProgress(task);
             task.Suspended = false;
         }
+
+        task.Progress = progress;
 
         await db.SaveChangesAsync(cancellationToken);
         return TeskilatTaskCommandResult.Ok(task.Id);
@@ -224,6 +226,18 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
         int taskId,
         CancellationToken cancellationToken = default) =>
         ChangeWindowAsync(actor, taskId, WindowChange.Delete, cancellationToken);
+
+    public Task<TeskilatTaskCommandResult> RestoreArchivedAsync(
+        TeskilatAccount actor,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        ChangeArchiveAsync(actor, taskId, restore: true, cancellationToken);
+
+    public Task<TeskilatTaskCommandResult> DeleteArchivedAsync(
+        TeskilatAccount actor,
+        int taskId,
+        CancellationToken cancellationToken = default) =>
+        ChangeArchiveAsync(actor, taskId, restore: false, cancellationToken);
 
     public async Task<IReadOnlyList<TeskilatDistrictTask>> ListForAssigneeAsync(
         int assigneeId,
@@ -436,6 +450,7 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
                     return TeskilatTaskCommandResult.Fail("Askıdaki görev önce sürdürülür.");
                 }
 
+                RememberOpenProgress(task);
                 task.Progress = TeskilatTaskProgress.Bitti;
                 task.Suspended = false;
                 break;
@@ -456,6 +471,64 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
             AtUtc = task.UpdatedAtUtc ?? task.CreatedAtUtc,
         };
     }
+
+    private async Task<TeskilatTaskCommandResult> ChangeArchiveAsync(
+        TeskilatAccount actor,
+        int taskId,
+        bool restore,
+        CancellationToken cancellationToken)
+    {
+        if (actor.Rank != TeskilatRank.Parent)
+        {
+            return TeskilatTaskCommandResult.NotAllowed();
+        }
+
+        var task = await db.TeskilatTasks.FirstOrDefaultAsync(item => item.Id == taskId, cancellationToken);
+        if (task is null)
+        {
+            return TeskilatTaskCommandResult.Fail("Görev bulunamadı.");
+        }
+
+        if (task.Progress != TeskilatTaskProgress.Bitti)
+        {
+            return TeskilatTaskCommandResult.Fail("Görev arşivde değil.");
+        }
+
+        if (restore)
+        {
+            task.Progress = RestoredProgress(task);
+            task.PriorProgress = null;
+            task.Suspended = false;
+        }
+        else
+        {
+            await DeleteThreadAsync(task.Id, cancellationToken);
+            task.IsDeleted = true;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var onBoard = restore || await OthersOnBoardAsync(task.AssigneeAccountId, task.Id, cancellationToken);
+        return new TeskilatTaskCommandResult(true, false, task.Id, null)
+        {
+            OnBoard = onBoard,
+            Progress = task.Progress,
+            Suspended = task.Suspended,
+            AtUtc = task.UpdatedAtUtc ?? task.CreatedAtUtc,
+        };
+    }
+
+    private static void RememberOpenProgress(TeskilatTask task)
+    {
+        if (task.Progress is TeskilatTaskProgress.Verildi or TeskilatTaskProgress.Suruyor)
+        {
+            task.PriorProgress = task.Progress;
+        }
+    }
+
+    private static TeskilatTaskProgress RestoredProgress(TeskilatTask task) =>
+        task.PriorProgress is TeskilatTaskProgress.Verildi or TeskilatTaskProgress.Suruyor
+            ? task.PriorProgress.Value
+            : TeskilatTaskProgress.Verildi;
 
     private async Task DeleteThreadAsync(int taskId, CancellationToken cancellationToken)
     {

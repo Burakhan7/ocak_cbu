@@ -2242,6 +2242,9 @@ namespace UOM.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<int?>("PriorProgress")
+                        .HasColumnType("int");
+
                     b.Property<int>("Progress")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -2276,6 +2279,8 @@ namespace UOM.Infrastructure.Persistence.Migrations
 
                     b.ToTable("TeskilatTasks", null, t =>
                         {
+                            t.HasCheckConstraint("CK_TeskilatTasks_PriorProgress", "[PriorProgress] IS NULL OR [PriorProgress] IN (0, 1)");
+
                             t.HasCheckConstraint("CK_TeskilatTasks_Progress", "[Progress] IN (0, 1, 2)");
                         });
                 });

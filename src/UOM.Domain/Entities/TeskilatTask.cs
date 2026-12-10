@@ -13,6 +13,9 @@ public class TeskilatTask : BaseEntity
 
     public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
 
+    // Bitmeden önceki ilerleme. Arşivden dönüşte kullanılır; yoksa Verildi.
+    public TeskilatTaskProgress? PriorProgress { get; set; }
+
     // Kablo panodan ayrılır. İlerleme Verildi veya Sürüyor olarak kalır.
     public bool Suspended { get; set; }
 }
