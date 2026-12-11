@@ -3,8 +3,9 @@ import * as THREE from "three";
 // Parent Teşkilat alanı welcome only. Isometric-ish view: 42° elevation (about 45°),
 // 45° azimuth, slight perspective. The group yaws +90° so the province lies with
 // Yunusemre and Şehzadeler at the bottom-left and Demirci and Selendi at the top-right.
-// Box3 recenters the group on the origin. The camera is locked on (0,0,0);
-// there is no orbit. Hover lifts a district by 0.4. Click calls TeskilatMerkez.
+// Box3 recenters the group on the origin. The camera stays locked (no orbit),
+// closer to (0,0,0), with the province under the HUD and out to the right and bottom.
+// Hover lifts a district by 0.4. Click calls TeskilatMerkez.
 
 const GOLD = 0xc4a574;
 const TURQUOISE = 0x5f948f;
@@ -23,9 +24,14 @@ const ELEVATION = (42 * Math.PI) / 180;
 const AZIMUTH = (45 * Math.PI) / 180;
 const YAW = Math.PI / 2;
 const MAP_SCALE = 1.5;
-const VIEW_FILL = 0.8;
-const SPRITE_GAIN = 2.35;
-const BORDER_WIDTH = 0.04;
+const VIEW_FILL = 0.84;
+const CAMERA_CLOSER = 1.7;
+const BORDER = 0xf5d08a;
+const BORDER_WIDTH = 0.012;
+const LOOK_LEFT = -0.9;
+const LOOK_RIGHT = 0.9;
+const LOOK_TOP = 0.56;
+const LOOK_BOTTOM = -0.9;
 const DIORAMA_SLUGS = [
     "yunusemre", "sehzadeler", "salihli", "soma", "akhisar", "alasehir", "kula",
     "demirci", "turgutlu", "kirkagac", "gordes", "golmarmara", "koprubasi",
@@ -76,35 +82,40 @@ function mixChannel(a, b, t) {
 }
 
 function terrainRgb(h) {
-    const water = [72, 214, 204];
-    const valley = [138, 196, 92];
-    const mid = [226, 204, 162];
-    const ridge = [186, 150, 112];
-    const cream = [244, 228, 196];
+    const water = [38, 198, 190];
+    const olive = [98, 106, 54];
+    const soil = [158, 114, 70];
+    const rock = [128, 130, 126];
+    const peak = [176, 178, 172];
     let r;
     let g;
     let b;
-    if (h < 0.36) {
-        const t = h / 0.36;
-        r = mixChannel(water[0], valley[0], t);
-        g = mixChannel(water[1], valley[1], t);
-        b = mixChannel(water[2], valley[2], t);
-    } else if (h < 0.7) {
-        const t = (h - 0.36) / 0.34;
-        r = mixChannel(valley[0], mid[0], t);
-        g = mixChannel(valley[1], mid[1], t);
-        b = mixChannel(valley[2], mid[2], t);
+    if (h < 0.2) {
+        const t = h / 0.2;
+        r = mixChannel(water[0], olive[0], t);
+        g = mixChannel(water[1], olive[1], t);
+        b = mixChannel(water[2], olive[2], t);
+    } else if (h < 0.48) {
+        const t = (h - 0.2) / 0.28;
+        r = mixChannel(olive[0], soil[0], t);
+        g = mixChannel(olive[1], soil[1], t);
+        b = mixChannel(olive[2], soil[2], t);
+    } else if (h < 0.76) {
+        const t = (h - 0.48) / 0.28;
+        r = mixChannel(soil[0], rock[0], t);
+        g = mixChannel(soil[1], rock[1], t);
+        b = mixChannel(soil[2], rock[2], t);
     } else {
-        const t = Math.min(1, (h - 0.7) / 0.3);
-        r = mixChannel(mid[0], ridge[0], t);
-        g = mixChannel(mid[1], ridge[1], t);
-        b = mixChannel(mid[2], ridge[2], t);
-        if (h > 0.84) {
-            const k = Math.min(1, (h - 0.84) / 0.16);
-            r = mixChannel(r, cream[0], k);
-            g = mixChannel(g, cream[1], k);
-            b = mixChannel(b, cream[2], k);
-        }
+        const t = Math.min(1, (h - 0.76) / 0.24);
+        r = mixChannel(rock[0], peak[0], t);
+        g = mixChannel(rock[1], peak[1], t);
+        b = mixChannel(rock[2], peak[2], t);
+    }
+    const contour = (h * 8) % 1;
+    if (contour < 0.07) {
+        r *= 0.78;
+        g *= 0.78;
+        b *= 0.8;
     }
     return [r, g, b];
 }
@@ -321,28 +332,40 @@ function makeSoilTexture() {
 }
 
 function makeTerrainTexture(ring, box, riverLines) {
-    const size = 256;
+    const size = 512;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
+    const bumpCanvas = document.createElement("canvas");
+    bumpCanvas.width = size;
+    bumpCanvas.height = size;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const bumpCtx = bumpCanvas.getContext("2d");
     const image = ctx.createImageData(size, size);
+    const bumpImage = bumpCtx.createImageData(size, size);
     const spanX = Math.max(1e-6, box.maxX - box.minX);
     const spanY = Math.max(1e-6, box.maxY - box.minY);
     for (let py = 0; py < size; py++) {
         const y = box.maxY - ((py + 0.5) / size) * spanY;
         for (let px = 0; px < size; px++) {
             const x = box.minX + ((px + 0.5) / size) * spanX;
-            const rgb = terrainRgb(relief(x, y));
-            const grain = (hash2(px, py) - 0.5) * 28;
+            const h = relief(x, y);
+            const rgb = terrainRgb(h);
+            const grain = (hash2(px, py) - 0.5) * 22;
             const index = (py * size + px) * 4;
             image.data[index] = Math.max(0, Math.min(255, rgb[0] + grain));
             image.data[index + 1] = Math.max(0, Math.min(255, rgb[1] + grain));
-            image.data[index + 2] = Math.max(0, Math.min(255, rgb[2] + grain * 0.65));
+            image.data[index + 2] = Math.max(0, Math.min(255, rgb[2] + grain * 0.55));
             image.data[index + 3] = 255;
+            const height = Math.max(0, Math.min(255, (h - 0.18) * 360));
+            bumpImage.data[index] = height;
+            bumpImage.data[index + 1] = height;
+            bumpImage.data[index + 2] = height;
+            bumpImage.data[index + 3] = 255;
         }
     }
     ctx.putImageData(image, 0, 0);
+    bumpCtx.putImageData(bumpImage, 0, 0);
     if (riverLines.length && riverHits(riverLines, ring)) {
         ctx.save();
         ctx.beginPath();
@@ -354,34 +377,43 @@ function makeTerrainTexture(ring, box, riverLines) {
         ctx.clip();
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.beginPath();
+        const pixelWidth = Math.max(2.4, (0.04 / spanX) * size);
         riverLines.forEach(function (line) {
-            let started = false;
+            for (let i = 0; i < line.length; i += 6) {
+                if (!insideRing(line[i][0], line[i][1], ring)) continue;
+                const px = ((line[i][0] - box.minX) / spanX) * size;
+                const py = ((box.maxY - line[i][1]) / spanY) * size;
+                ctx.fillStyle = "rgba(46, 210, 200, 0.95)";
+                ctx.beginPath();
+                ctx.ellipse(px, py, pixelWidth * 3.4, pixelWidth * 2.1, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.beginPath();
             for (let i = 0; i < line.length; i++) {
                 const px = ((line[i][0] - box.minX) / spanX) * size;
                 const py = ((box.maxY - line[i][1]) / spanY) * size;
-                if (!started) {
-                    ctx.moveTo(px, py);
-                    started = true;
-                } else ctx.lineTo(px, py);
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
             }
+            ctx.strokeStyle = "rgba(168, 255, 246, 0.7)";
+            ctx.lineWidth = pixelWidth * 3.6;
+            ctx.stroke();
+            ctx.strokeStyle = "#3ee0d4";
+            ctx.lineWidth = pixelWidth * 1.7;
+            ctx.stroke();
+            ctx.strokeStyle = "#f3fffd";
+            ctx.lineWidth = Math.max(1.2, pixelWidth * 0.45);
+            ctx.stroke();
         });
-        const pixelWidth = Math.max(2.2, (0.045 / spanX) * size);
-        ctx.strokeStyle = "rgba(186, 255, 246, 0.72)";
-        ctx.lineWidth = pixelWidth * 4.4;
-        ctx.stroke();
-        ctx.strokeStyle = "#5ef0e4";
-        ctx.lineWidth = pixelWidth * 2.1;
-        ctx.stroke();
-        ctx.strokeStyle = "#f4fffd";
-        ctx.lineWidth = Math.max(1.4, pixelWidth * 0.55);
-        ctx.stroke();
         ctx.restore();
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    return texture;
+    texture.anisotropy = 8;
+    const bump = new THREE.CanvasTexture(bumpCanvas);
+    bump.colorSpace = THREE.NoColorSpace;
+    bump.anisotropy = 4;
+    return { map: texture, bump: bump };
 }
 
 function linePositions(ring, y) {
@@ -424,11 +456,11 @@ function makeBorderRibbon(ring, y, width) {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const material = new THREE.MeshStandardMaterial({
-        color: 0xfff6e8,
-        emissive: 0xe2b15a,
-        emissiveIntensity: 0.8,
-        roughness: 0.32,
-        metalness: 0.12,
+        color: BORDER,
+        emissive: BORDER,
+        emissiveIntensity: 0.45,
+        roughness: 0.4,
+        metalness: 0.08,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -4,
@@ -700,6 +732,28 @@ function makeLandmark(slug) {
     return { group: group, spinners: spinners, height: height };
 }
 
+function maskDiorama(image) {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    const cx = image.width * 0.5;
+    const cy = image.height * 0.48;
+    const radius = Math.min(image.width, image.height) * 0.5;
+    const gradient = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius);
+    gradient.addColorStop(0, "rgba(0,0,0,1)");
+    gradient.addColorStop(0.46, "rgba(0,0,0,1)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return map;
+}
+
 function attachDiorama(district, lift) {
     if (DIORAMA_SLUGS.indexOf(district.slug) < 0) return;
     const loader = new THREE.TextureLoader();
@@ -707,16 +761,20 @@ function attachDiorama(district, lift) {
         "/images/manisa/" + district.slug + ".png",
         function (texture) {
             const image = texture.image;
-            if (!image || !image.width || !image.height) return;
-            texture.colorSpace = THREE.SRGBColorSpace;
+            if (!image || !image.width || !image.height) {
+                texture.dispose();
+                return;
+            }
+            texture.dispose();
             const material = new THREE.SpriteMaterial({
-                map: texture,
+                map: maskDiorama(image),
                 transparent: true,
                 depthWrite: false,
             });
             const sprite = new THREE.Sprite(material);
             const aspect = image.width / image.height;
-            const longSide = 0.3 * SPRITE_GAIN;
+            const footprint = Math.min(district.spanX || 0.6, district.spanY || 0.6);
+            const longSide = Math.max(0.2, footprint * 0.68);
             const width = aspect >= 1 ? longSide : longSide * aspect;
             const height = aspect >= 1 ? longSide / aspect : longSide;
             sprite.scale.set(width, height, 1);
@@ -747,15 +805,24 @@ function main() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = "teskilat-map__canvas";
     stage.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 80);
-    scene.add(new THREE.HemisphereLight(0xfff8ee, 0xd8c4a4, 1.05));
-    const sun = new THREE.DirectionalLight(0xfff6ea, 1.45);
+    scene.add(new THREE.HemisphereLight(0xfff8ee, 0xd8c4a4, 0.62));
+    const sun = new THREE.DirectionalLight(0xffc98a, 1.9);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.025;
+    sun.shadow.radius = 2.5;
     sun.position.set(-5.5, 8.5, 3.2);
     scene.add(sun);
+    scene.add(sun.target);
+    let shadowGround = null;
     const rim = new THREE.DirectionalLight(TURQUOISE, 0.22);
     rim.position.set(6, 2.4, -4);
     scene.add(rim);
@@ -855,13 +922,17 @@ function main() {
             const materials = [
                 soilMaterial,
                 new THREE.MeshStandardMaterial({
-                    map: terrain,
-                    color: 0xfffaf4,
-                    roughness: 0.72,
+                    map: terrain.map,
+                    bumpMap: terrain.bump,
+                    bumpScale: 0.16,
+                    color: 0xffffff,
+                    roughness: 0.84,
                     metalness: 0.02,
                 }),
             ];
             const mesh = new THREE.Mesh(geometry, materials);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
             mesh.userData.slug = slug;
             const root = new THREE.Group();
             const lift = new THREE.Group();
@@ -916,6 +987,8 @@ function main() {
                     return { x: point[0], z: -point[1] };
                 }),
                 centroid: { x: centroid[0], z: -centroid[1] },
+                spanX: box.maxX - box.minX,
+                spanY: box.maxY - box.minY,
                 y: 0,
                 vy: 0,
                 target: 0,
@@ -928,11 +1001,16 @@ function main() {
             const landmark = makeLandmark(slug);
             landmark.group.position.set(centroid[0], BLOCK + 0.012, -centroid[1]);
             lift.add(landmark.group);
+            landmark.group.traverse(function (obj) {
+                if (obj.isMesh) {
+                    obj.castShadow = true;
+                    obj.receiveShadow = true;
+                }
+            });
             district.landmark = landmark.group;
             district.spinners = landmark.spinners;
-            district.labelY = BLOCK + Math.max(landmark.height, 0.3 * SPRITE_GAIN) + 0.1;
-            district.labelEl = makeDistrictLabel(district);
-            district.cardEl = makeDistrictCard(district);
+            district.labelY = BLOCK * 0.55;
+            district.pillEl = makeDistrictPill(district);
             attachDiorama(district, lift);
         });
         addRoads();
@@ -966,34 +1044,18 @@ function main() {
         mapHome.copy(mapGroup.position);
     }
 
-    function makeDistrictLabel(district) {
+    function makeDistrictPill(district) {
         const el = document.createElement("div");
-        el.className = "teskilat-map__label";
-        const dot = document.createElement("span");
-        dot.className = "teskilat-map__label-dot";
-        dot.setAttribute("aria-hidden", "true");
+        el.className = "teskilat-map__pill";
         const name = document.createElement("p");
-        name.className = "teskilat-map__label-name";
-        name.textContent = district.name;
-        el.append(dot, name);
-        labelsRoot.appendChild(el);
-        district.nameEl = name;
-        return el;
-    }
-
-    function makeDistrictCard(district) {
-        const el = document.createElement("div");
-        el.className = "teskilat-map__card";
-        el.hidden = true;
-        const name = document.createElement("p");
-        name.className = "teskilat-map__card-name";
+        name.className = "teskilat-map__pill-name";
         name.textContent = district.name;
         const state = document.createElement("p");
-        state.className = "teskilat-map__card-state";
+        state.className = "teskilat-map__pill-state";
         el.append(name, state);
         labelsRoot.appendChild(el);
-        district.cardNameEl = name;
-        district.cardStateEl = state;
+        district.nameEl = name;
+        district.stateEl = state;
         return el;
     }
 
@@ -1001,10 +1063,8 @@ function main() {
         const dialog = dialogs[district.slug];
         const name = (dialog && dialog.name) || district.name;
         if (district.nameEl.textContent !== name) district.nameEl.textContent = name;
-        if (district.cardNameEl.textContent !== name) district.cardNameEl.textContent = name;
         const durum = gorevDurum(dialog);
-        district.cardStateEl.textContent = durum;
-        district.cardStateEl.hidden = !durum;
+        if (district.stateEl.textContent !== durum) district.stateEl.textContent = durum;
     }
 
     function placeLabels() {
@@ -1016,20 +1076,42 @@ function main() {
             point.set(district.centroid.x, district.labelY, district.centroid.z);
             district.lift.localToWorld(point);
             point.project(camera);
+            const el = district.pillEl;
             const off = point.z < -1 || point.z > 1;
-            const on = district.slug === hover;
-            const el = district.labelEl;
-            const card = district.cardEl;
-            el.hidden = off || on;
-            card.hidden = off || !on;
+            el.hidden = off;
             if (off) return;
-            const left = (point.x * 0.5 + 0.5) * width + "px";
-            const top = (-point.y * 0.5 + 0.5) * height + "px";
-            el.style.left = left;
-            el.style.top = top;
-            card.style.left = left;
-            card.style.top = top;
+            el.style.left = (point.x * 0.5 + 0.5) * width + "px";
+            el.style.top = (-point.y * 0.5 + 0.5) * height + "px";
+            el.classList.toggle("is-open", district.slug === hover);
         });
+    }
+
+    function fitSun() {
+        const box = new THREE.Box3().setFromObject(mapGroup);
+        if (box.isEmpty()) return;
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const span = Math.max(size.x, size.y, size.z) * 0.9;
+        sun.position.set(center.x - span * 0.9, center.y + span * 1.25, center.z + span * 0.4);
+        sun.target.position.copy(center);
+        const shadowCamera = sun.shadow.camera;
+        shadowCamera.left = shadowCamera.bottom = -span;
+        shadowCamera.right = shadowCamera.top = span;
+        shadowCamera.near = 0.2;
+        shadowCamera.far = span * 6;
+        shadowCamera.updateProjectionMatrix();
+        if (!shadowGround) {
+            shadowGround = new THREE.Mesh(
+                new THREE.PlaneGeometry(1, 1),
+                new THREE.ShadowMaterial({ opacity: 0.34, color: 0x1c1814 })
+            );
+            shadowGround.rotation.x = -Math.PI / 2;
+            shadowGround.receiveShadow = true;
+            shadowGround.raycast = function () {};
+            scene.add(shadowGround);
+        }
+        shadowGround.scale.set(Math.max(size.x, 1) * 1.8, Math.max(size.z, 1) * 1.8, 1);
+        shadowGround.position.set(center.x, box.min.y + 0.006, center.z);
     }
 
     function frameCamera() {
@@ -1042,15 +1124,20 @@ function main() {
         const dirX = Math.cos(ELEVATION) * Math.sin(AZIMUTH);
         const dirY = Math.sin(ELEVATION);
         const dirZ = Math.cos(ELEVATION) * Math.cos(AZIMUTH);
+        const look = new THREE.Vector3();
         const corner = new THREE.Vector3();
         const xs = [box.min.x, box.max.x];
         const ys = [box.min.y, box.max.y];
         const zs = [box.min.z, box.max.z];
         function place(distance) {
-            camera.position.set(distance * dirX, distance * dirY, distance * dirZ);
-            camera.lookAt(0, 0, 0);
-            camera.near = Math.max(0.05, distance / 100);
-            camera.far = distance * 8;
+            camera.position.set(
+                look.x + distance * dirX,
+                look.y + distance * dirY,
+                look.z + distance * dirZ
+            );
+            camera.lookAt(look);
+            camera.near = Math.max(0.05, distance / 80);
+            camera.far = distance * 12;
             camera.updateProjectionMatrix();
             camera.updateMatrixWorld();
         }
@@ -1080,6 +1167,34 @@ function main() {
             dist *= covered / (VIEW_FILL * 2);
             place(dist);
         }
+        const fitted = dist;
+        dist = fitted / CAMERA_CLOSER;
+        place(dist);
+        const tan = Math.tan(fov / 2);
+        for (let pass = 0; pass < 8; pass++) {
+            const span = bounds();
+            const overflow = Math.max(
+                span.maxX - LOOK_RIGHT,
+                LOOK_LEFT - span.minX,
+                span.maxY - LOOK_TOP,
+                LOOK_BOTTOM - span.minY,
+                0
+            );
+            if (overflow > 0.02 && dist < fitted) {
+                dist = Math.min(fitted, dist * (1 + overflow * 0.85));
+                place(dist);
+                continue;
+            }
+            const errorX = (span.minX + span.maxX) / 2 - (LOOK_LEFT + LOOK_RIGHT) / 2;
+            const errorY = (span.minY + span.maxY) / 2 - (LOOK_BOTTOM + LOOK_TOP) / 2;
+            if (Math.abs(errorX) < 0.02 && Math.abs(errorY) < 0.02) break;
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+            look.addScaledVector(right, errorX * dist * tan * camera.aspect);
+            look.addScaledVector(up, errorY * dist * tan);
+            place(dist);
+        }
+        fitSun();
     }
 
     function resize() {
@@ -1259,8 +1374,8 @@ function main() {
             district.root.position.x = shakeX;
             district.root.position.z = shakeZ;
             const glow = Math.max(0, Math.min(1, district.y / LIFT));
-            district.gold.emissive.setRGB(0.86 + glow * 0.14, 0.58 + glow * 0.16, 0.22 - glow * 0.1);
-            district.gold.emissiveIntensity = 0.75 + glow * 1.55;
+            district.gold.emissive.setHex(BORDER);
+            district.gold.emissiveIntensity = 0.4 + glow * 0.7;
             district.footprint.opacity = glow * 0.5;
             district.footprintAqua.opacity = glow * 0.28;
             district.ground.opacity = glow * 0.85;
