@@ -3119,9 +3119,17 @@ body.teskilat-board--map .teskilat-board__catalog {
   -webkit-backdrop-filter: blur(14px);
 }
 
+.teskilat-map__labels {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .teskilat-map__hud {
   position: absolute;
-  z-index: 4;
+  z-index: 6;
   top: 1rem;
   left: 1rem;
   max-width: min(22rem, calc(100% - 2rem));
@@ -3143,14 +3151,21 @@ body.teskilat-board--map .teskilat-board__catalog {
 
 .teskilat-map__label {
   position: absolute;
-  z-index: 5;
-  max-width: 16rem;
+  z-index: 1;
+  max-width: 8.75rem;
   margin: 0;
-  padding: 0.55rem 0.75rem 0.62rem;
+  padding: 0.28rem 0.45rem 0.32rem;
+  font-size: 0.75rem;
   pointer-events: none;
   border-top: 2px solid #c4a574;
   border-radius: 0.85rem;
-  transform: translate(-50%, calc(-100% - 12px));
+  opacity: 0.78;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+.teskilat-map__label.is-clear {
+  z-index: 2;
+  opacity: 1;
 }
 
 .teskilat-map__label[hidden] {

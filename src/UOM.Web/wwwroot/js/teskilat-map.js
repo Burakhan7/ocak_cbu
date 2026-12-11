@@ -3,6 +3,8 @@ import * as THREE from "three";
 // Parent Teşkilat alanı welcome only. Isometric-ish view: 42° elevation (about 45°),
 // 45° azimuth, slight perspective. The group yaws +90° so the province lies with
 // Yunusemre and Şehzadeler at the bottom-left and Demirci and Selendi at the top-right.
+// The group is scaled 1.5× and the camera frames it toward the side edges, below the HUD.
+// Low-poly landmarks sit on each district centroid and rise with the lift spring.
 // Hover lifts a district by 0.35 with a custom spring.
 // The first 400ms spills 40–60 soil crumbs; neighbors that share an edge shake
 // about 0.015 on X/Z for about 250ms. Click calls TeskilatMerkez.
@@ -23,7 +25,9 @@ const KM = 111.32;
 const ELEVATION = (42 * Math.PI) / 180;
 const AZIMUTH = (45 * Math.PI) / 180;
 const YAW = Math.PI / 2;
-const MAP_FILL = 0.78;
+const MAP_SCALE = 1.5;
+const WIDTH_FILL = 0.92;
+const TOP_NDC = 0.62;
 const PARTICLE_SLOTS = 64;
 const CRUMBS = [0x6b4e32, 0x8a6244, 0x5c5348, 0x4a433c, 0x7a756e, 0xc4a574];
 
@@ -447,13 +451,151 @@ function shakeOffset(elapsed, phase) {
     return SHAKE * Math.exp(-elapsed / 0.07) * Math.cos(elapsed * 48 + phase);
 }
 
+function landmarkMaterials() {
+    if (landmarkMaterials.cache) return landmarkMaterials.cache;
+    function mat(color, extra) {
+        return new THREE.MeshStandardMaterial(Object.assign({
+            color: color,
+            roughness: 0.72,
+            metalness: 0.12,
+        }, extra));
+    }
+    landmarkMaterials.cache = {
+        glass: mat(0xd7ebe9, { transparent: true, opacity: 0.46, metalness: 0.62, roughness: 0.16, emissive: 0x163330, emissiveIntensity: 0.18 }),
+        metal: mat(0xb7a48a, { metalness: 0.74, roughness: 0.28 }),
+        gold: mat(GOLD, { metalness: 0.48, roughness: 0.38 }),
+        marble: mat(0xf4efe6, { roughness: 0.48, metalness: 0.02 }),
+        green: mat(0x6a7a52, { roughness: 0.92, metalness: 0 }),
+        rock: mat(0x6a6258, { roughness: 0.96, metalness: 0 }),
+        stone: mat(0x8a8178, { roughness: 0.9, metalness: 0 }),
+        dark: mat(0x3e3832, { roughness: 0.62, metalness: 0.28 }),
+        wood: mat(0x8a6244, { roughness: 0.84, metalness: 0 }),
+        plaster: mat(0xe7d8c4, { roughness: 0.78, metalness: 0 }),
+        concrete: mat(0xc8c2b8, { roughness: 0.88, metalness: 0.04 }),
+        neon: mat(TURQUOISE, { emissive: TURQUOISE, emissiveIntensity: 0.7, roughness: 0.32, metalness: 0.18 }),
+        crystal: mat(0xf6f1e6, { transparent: true, opacity: 0.72, metalness: 0.35, roughness: 0.12, emissive: GOLD, emissiveIntensity: 0.22 }),
+    };
+    return landmarkMaterials.cache;
+}
+
+function putPart(parent, geometry, material, x, y, z) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.raycast = function () {};
+    parent.add(mesh);
+    return mesh;
+}
+
+function makeLandmark(slug) {
+    const m = landmarkMaterials();
+    const u = 0.072;
+    const group = new THREE.Group();
+    const spinners = [];
+    let height = u * 3;
+
+    function box(parent, w, h, d, material, x, y, z) {
+        return putPart(parent, new THREE.BoxGeometry(w, h, d), material, x, y + h / 2, z);
+    }
+    function column(parent, radius, h, material, x, z, sides) {
+        return putPart(parent, new THREE.CylinderGeometry(radius, radius, h, sides || 8), material, x, h / 2, z);
+    }
+
+    if (slug === "yunusemre") {
+        box(group, u * 3.4, u * 0.35, u * 3.4, m.metal, 0, 0, 0);
+        for (let floor = 0; floor < 4; floor++) {
+            const w = u * (2.5 - floor * 0.22);
+            const y = u * (0.35 + floor * 0.95);
+            box(group, w, u * 0.82, w, m.glass, 0, y, 0);
+            box(group, w * 1.08, u * 0.08, w * 1.08, m.metal, 0, y + u * 0.82, 0);
+        }
+        const ring = putPart(group, new THREE.TorusGeometry(u * 1.65, u * 0.055, 8, 24), m.neon, 0, u * 2.3, 0);
+        ring.rotation.x = Math.PI / 2;
+        const radar = new THREE.Group();
+        radar.position.y = u * 4.55;
+        radar.userData.spin = 0.9;
+        column(radar, u * 0.07, u * 0.55, m.metal, 0, 0, 6);
+        const dish = putPart(radar, new THREE.CylinderGeometry(u * 0.72, u * 0.72, u * 0.07, 12), m.metal, 0, u * 0.62, 0);
+        dish.rotation.x = 0.55;
+        putPart(radar, new THREE.BoxGeometry(u * 1.15, u * 0.045, u * 0.1), m.gold, 0, u * 0.78, 0);
+        group.add(radar);
+        spinners.push(radar);
+        height = u * 5.4;
+    } else if (slug === "sehzadeler") {
+        box(group, u * 2.4, u * 0.28, u * 2.4, m.marble, 0, 0, 0);
+        putPart(group, new THREE.CylinderGeometry(u * 0.85, u * 0.95, u * 1.15, 10), m.marble, 0, u * 0.86, 0);
+        putPart(group, new THREE.SphereGeometry(u * 0.78, 12, 8), m.marble, 0, u * 1.7, 0).scale.y = 0.62;
+        [-1, 1].forEach(function (side) {
+            column(group, u * 0.09, u * 2.7, m.marble, side * u * 1.15, 0, 6);
+            putPart(group, new THREE.ConeGeometry(u * 0.16, u * 0.42, 6), m.gold, side * u * 1.15, u * 2.9, 0);
+        });
+        putPart(group, new THREE.ConeGeometry(u * 1.15, u * 2.5, 7), m.green, u * 2.7, u * 1.25, u * 0.35);
+        height = u * 3.3;
+    } else if (slug === "salihli") {
+        box(group, u * 3.6, u * 0.22, u * 1.15, m.marble, 0, 0, 0);
+        for (let i = 0; i < 6; i++) {
+            column(group, u * 0.11, u * 1.85, m.marble, (i - 2.5) * u * 0.55, 0, 8);
+        }
+        box(group, u * 3.5, u * 0.18, u * 1.05, m.marble, 0, u * 2.07, 0);
+        height = u * 2.3;
+    } else if (slug === "soma") {
+        box(group, u * 1.55, u * 1.25, u * 1.1, m.dark, -u * 1.45, 0, 0);
+        box(group, u * 1.55, u * 0.1, u * 0.16, m.gold, -u * 1.45, u * 0.62, u * 0.56);
+        [0.55, 1.7].forEach(function (x) {
+            putPart(group, new THREE.CylinderGeometry(u * 0.38, u * 0.55, u * 2.2, 10), m.concrete, u * x, u * 1.1, 0);
+            putPart(group, new THREE.TorusGeometry(u * 0.42, u * 0.045, 6, 12), m.metal, u * x, u * 2.05, 0).rotation.x = Math.PI / 2;
+        });
+        height = u * 2.6;
+    } else if (slug === "kula") {
+        putPart(group, new THREE.ConeGeometry(u * 0.7, u * 1.35, 7), m.rock, -u * 0.85, u * 0.68, u * 0.15);
+        putPart(group, new THREE.ConeGeometry(u * 0.48, u * 0.95, 6), m.dark, u * 0.15, u * 0.48, -u * 0.55);
+        putPart(group, new THREE.ConeGeometry(u * 0.32, u * 0.6, 6), m.stone, -u * 0.2, u * 0.3, u * 0.7);
+        box(group, u * 1.15, u * 0.85, u * 0.95, m.plaster, u * 1.45, 0, u * 0.25);
+        putPart(group, new THREE.ConeGeometry(u * 0.85, u * 0.55, 4), m.wood, u * 1.45, u * 1.12, u * 0.25);
+        height = u * 1.7;
+    } else if (slug === "demirci" || slug === "gordes") {
+        if (slug === "gordes") group.rotation.y = 0.7;
+        box(group, u * 0.16, u * 2.15, u * 0.16, m.wood, -u * 0.85, 0, 0);
+        box(group, u * 0.16, u * 2.15, u * 0.16, m.wood, u * 0.85, 0, 0);
+        box(group, u * 2.05, u * 0.14, u * 0.16, m.wood, 0, u * 2.15, 0);
+        box(group, u * 1.7, u * 0.1, u * 0.1, m.gold, 0, u * 1.55, 0);
+        for (let i = 0; i < 4; i++) {
+            box(group, u * 0.04, u * 1.35, u * 0.04, i % 2 ? m.neon : m.gold, (i - 1.5) * u * 0.38, u * 0.15, 0);
+        }
+        box(group, u * 1.05, u * 0.48, u * 0.8, m.rock, u * 1.7, 0, u * 0.35);
+        putPart(group, new THREE.ConeGeometry(u * 0.55, u * 0.95, 5), m.stone, u * 2.15, u * 0.48, -u * 0.25);
+        box(group, u * 0.7, u * 0.32, u * 0.85, m.rock, -u * 1.7, 0, u * 0.45);
+        height = u * 2.4;
+    } else if (slug === "akhisar" || slug === "turgutlu" || slug === "alasehir" || slug === "kirkagac") {
+        const turn = { akhisar: 0.35, turgutlu: 1.15, alasehir: 2.05, kirkagac: -0.55 };
+        group.rotation.y = turn[slug] || 0;
+        box(group, u * 1.55, u * 1.7, u * 1.15, m.glass, -u * 0.95, 0, 0);
+        box(group, u * 1.62, u * 0.08, u * 1.22, m.metal, -u * 0.95, u * 1.7, 0);
+        box(group, u * 0.42, u * 2.7, u * 0.42, m.plaster, u * 0.85, 0, u * 0.15);
+        putPart(group, new THREE.ConeGeometry(u * 0.32, u * 0.48, 4), m.gold, u * 0.85, u * 2.94, u * 0.15);
+        putPart(group, new THREE.CylinderGeometry(u * 0.16, u * 0.16, u * 0.04, 10), m.gold, u * 0.85, u * 1.7, u * 0.37);
+        putPart(group, new THREE.TorusGeometry(u * 0.48, u * 0.07, 6, 14, Math.PI), m.marble, u * 0.15, u * 0.48, u * 1.05);
+        column(group, u * 0.045, u * 3.15, m.metal, u * 1.85, -u * 0.2, 6);
+        putPart(group, new THREE.BoxGeometry(u * 0.22, u * 0.08, u * 0.22), m.gold, u * 1.85, u * 3.2, -u * 0.2);
+        height = u * 3.5;
+    } else {
+        const turn = { ahmetli: 0.2, golmarmara: 0.8, koprubasi: 1.4, sarigol: 2.1, saruhanli: 2.7, selendi: -0.4 };
+        group.rotation.y = turn[slug] || 0;
+        box(group, u * 0.34, u * 2.15, u * 0.34, m.metal, 0, 0, 0);
+        box(group, u * 0.5, u * 0.08, u * 0.5, m.gold, 0, u * 2.15, 0);
+        const crystal = putPart(group, new THREE.OctahedronGeometry(u * 0.32, 0), m.crystal, 0, u * 2.62, 0);
+        crystal.userData.spin = 0.7;
+        spinners.push(crystal);
+        height = u * 3.05;
+    }
+
+    return { group: group, spinners: spinners, height: height };
+}
+
 function main() {
     const section = document.getElementById("teskilat-map");
     const stage = document.getElementById("teskilat-map-stage");
-    const label = document.getElementById("teskilat-map-label");
-    const nameEl = label ? label.querySelector(".teskilat-map__label-name") : null;
-    const taskEl = label ? label.querySelector(".teskilat-map__label-task") : null;
-    if (!section || !stage || !label || !nameEl || !taskEl) return;
+    const labelsRoot = document.getElementById("teskilat-map-labels");
+    if (!section || !stage || !labelsRoot) return;
 
     document.documentElement.classList.add("teskilat-map-page");
     const dialogs = readDialogs();
@@ -479,6 +621,7 @@ function main() {
 
     const mapGroup = new THREE.Group();
     mapGroup.rotation.y = YAW;
+    mapGroup.scale.setScalar(MAP_SCALE);
     scene.add(mapGroup);
     const soilTexture = makeSoilTexture();
     const soilMaterial = new THREE.MeshStandardMaterial({
@@ -509,8 +652,6 @@ function main() {
     const raycaster = new THREE.Raycaster();
     let hover = null;
     let down = null;
-    let labelText = "";
-    let labelTask = "";
 
     renderer.domElement.addEventListener("pointermove", function (event) {
         setHover(pick(event));
@@ -642,6 +783,55 @@ function main() {
             districts.push(district);
             bySlug[slug] = district;
             pickables.push(mesh);
+            const landmark = makeLandmark(slug);
+            landmark.group.position.set(centroid[0], BLOCK + 0.012, -centroid[1]);
+            lift.add(landmark.group);
+            district.spinners = landmark.spinners;
+            district.labelY = BLOCK + landmark.height + 0.05;
+            district.labelEl = makeDistrictLabel(district);
+        });
+    }
+
+    function makeDistrictLabel(district) {
+        const dialog = dialogs[district.slug];
+        const el = document.createElement("div");
+        el.className = "teskilat-map__label";
+        const name = document.createElement("p");
+        name.className = "teskilat-map__label-name";
+        name.textContent = (dialog && dialog.name) || district.name;
+        const task = document.createElement("p");
+        task.className = "teskilat-map__label-task";
+        task.hidden = true;
+        el.append(name, task);
+        labelsRoot.appendChild(el);
+        district.taskEl = task;
+        return el;
+    }
+
+    function syncLabel(district) {
+        const summary = taskSummary(dialogs[district.slug]);
+        if (district.taskEl.textContent !== summary) {
+            district.taskEl.textContent = summary;
+            district.taskEl.hidden = !summary;
+        }
+    }
+
+    function placeLabels() {
+        const width = stage.clientWidth;
+        const height = stage.clientHeight;
+        const point = new THREE.Vector3();
+        districts.forEach(function (district) {
+            syncLabel(district);
+            point.set(district.centroid.x, district.labelY, district.centroid.z);
+            district.lift.localToWorld(point);
+            point.project(camera);
+            const el = district.labelEl;
+            const off = point.z < -1 || point.z > 1;
+            el.hidden = off;
+            if (off) return;
+            el.style.left = (point.x * 0.5 + 0.5) * width + "px";
+            el.style.top = (-point.y * 0.5 + 0.5) * height + "px";
+            el.classList.toggle("is-clear", district.slug === hover);
         });
     }
 
@@ -673,7 +863,7 @@ function main() {
             camera.updateProjectionMatrix();
             camera.updateMatrixWorld();
         }
-        function coveredSpan() {
+        function bounds() {
             let minX = Infinity;
             let maxX = -Infinity;
             let minY = Infinity;
@@ -689,14 +879,28 @@ function main() {
                     });
                 });
             });
-            return Math.max(maxX - minX, maxY - minY);
+            return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
         }
         place(dist);
-        for (let pass = 0; pass < 2; pass++) {
-            const covered = coveredSpan();
-            if (covered < 0.05) break;
-            dist *= covered / (MAP_FILL * 2);
+        for (let pass = 0; pass < 3; pass++) {
+            const span = bounds();
+            const width = span.maxX - span.minX;
+            if (width < 0.05) break;
+            dist *= width / (WIDTH_FILL * 2);
             place(dist);
+        }
+        const look = new THREE.Vector3(center.x, lookY, center.z);
+        const tan = Math.tan(fov / 2);
+        for (let pass = 0; pass < 4; pass++) {
+            const span = bounds();
+            const error = span.maxY - TOP_NDC;
+            if (Math.abs(error) < 0.012) break;
+            const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+            const delta = error * dist * tan;
+            look.addScaledVector(camUp, delta);
+            camera.position.addScaledVector(camUp, delta);
+            camera.lookAt(look);
+            camera.updateMatrixWorld();
         }
     }
 
@@ -733,11 +937,7 @@ function main() {
             district.aqua.opacity = on ? 0.9 : 0.3;
         });
         renderer.domElement.style.cursor = slug ? "pointer" : "default";
-        if (!slug) {
-            label.hidden = true;
-            return;
-        }
-        separate(slug);
+        if (slug) separate(slug);
     }
 
     function separate(slug) {
@@ -771,31 +971,6 @@ function main() {
         if (!api || !slug) return;
         if (hasLive(dialogs[slug])) api.openLive(slug);
         else api.openArchive(slug);
-    }
-
-    function placeLabel(district) {
-        const dialog = dialogs[district.slug];
-        const name = (dialog && dialog.name) || district.name;
-        const summary = taskSummary(dialog);
-        if (labelText !== name) {
-            nameEl.textContent = name;
-            labelText = name;
-        }
-        if (labelTask !== summary) {
-            taskEl.textContent = summary;
-            taskEl.hidden = !summary;
-            labelTask = summary;
-        }
-        const point = new THREE.Vector3(district.centroid.x, BLOCK + 0.18, district.centroid.z);
-        district.lift.localToWorld(point);
-        point.project(camera);
-        const width = stage.clientWidth;
-        const height = stage.clientHeight;
-        const x = Math.min(width - 16, Math.max(16, (point.x * 0.5 + 0.5) * width));
-        const y = Math.min(height - 16, Math.max(16, (-point.y * 0.5 + 0.5) * height));
-        label.style.left = x + "px";
-        label.style.top = y + "px";
-        label.hidden = false;
     }
 
     function emit(district, item, now) {
@@ -910,10 +1085,15 @@ function main() {
             district.footprint.opacity = glow * 0.5;
             district.footprintAqua.opacity = glow * 0.28;
             district.ground.opacity = glow * 0.85;
+            if (!reduced && district.spinners) {
+                district.spinners.forEach(function (part) {
+                    part.rotation.y += dt * (part.userData.spin || 1);
+                });
+            }
         });
         updateSpills(dt, now);
         updateParticles(dt, now);
-        if (hover && bySlug[hover]) placeLabel(bySlug[hover]);
+        placeLabels();
         renderer.render(scene, camera);
         requestAnimationFrame(tick);
     }
