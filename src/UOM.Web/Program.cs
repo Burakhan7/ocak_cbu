@@ -167,8 +167,11 @@ try
 
     app.UseMiddleware<RobotsNoIndexMiddleware>();
     app.UseMiddleware<UploadGuardMiddleware>();
+    var contentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    contentTypes.Mappings[".geojson"] = "application/geo+json";
     app.UseStaticFiles(new StaticFileOptions
     {
+        ContentTypeProvider = contentTypes,
         OnPrepareResponse = ctx =>
         {
             var path = ctx.Context.Request.Path.Value ?? string.Empty;

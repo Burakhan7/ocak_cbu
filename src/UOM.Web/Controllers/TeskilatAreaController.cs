@@ -441,6 +441,7 @@ public sealed class TeskilatAreaController(
         return View(new TeskilatBoardPageModel
         {
             Name = account.Name,
+            Rank = RankName(account.Rank),
             Monogram = TeskilatMonogram.From(account.Name),
             Error = TempData["BoardError"] as string,
             Connected = MapDistricts(board.Connected),
