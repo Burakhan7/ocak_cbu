@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board teskilat-board--map">
+<body class="teskilat-board">
 <div class="teskilat-board__shell">
     <partial name="_Topbar" />
 
@@ -30,20 +30,7 @@
         <p class="teskilat-board__alert" role="alert">@Model.Error</p>
     }
 
-    <section class="teskilat-map" id="teskilat-map" data-geojson="/maps/manisa-ilceler.geojson" aria-label="İlçeler">
-        <aside class="teskilat-map__hud">
-            <p class="teskilat-map__hud-kicker">Teşkilat alanı</p>
-            <p>Giriş yapan: <strong>@Model.Name</strong></p>
-            <p>Rütbe: <strong>@Model.Rank</strong></p>
-        </aside>
-        <div class="teskilat-map__stage" id="teskilat-map-stage"></div>
-        <div class="teskilat-map__label" id="teskilat-map-label" hidden>
-            <p class="teskilat-map__label-name"></p>
-            <p class="teskilat-map__label-task" hidden></p>
-        </div>
-    </section>
-
-    <section class="teskilat-board__tree" inert aria-label="Yunusemre ve görevi olan ilçeler">
+    <section class="teskilat-board__tree" aria-label="Yunusemre ve görevi olan ilçeler">
         @if (Model.Connected.Any(item => item.Cables.Count > 0))
         {
             <ul class="teskilat-board__legend" aria-label="Kablo renkleri">
@@ -104,7 +91,7 @@
         </div>
     </section>
 
-    <section class="teskilat-board__catalog" inert aria-labelledby="ilceler-baslik">
+    <section class="teskilat-board__catalog" aria-labelledby="ilceler-baslik">
         <h2 id="ilceler-baslik">İlçeler</h2>
         <div class="teskilat-board__grid">
             @foreach (var district in Model.Districts)
@@ -175,14 +162,5 @@
 <script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
 <script src="~/js/teskilat-pool.js" asp-append-version="true"></script>
 <script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
-@* The built-in script tag helper binds type=importmap and drops that attribute when the map has a body. The ! opts this element out; CspNonceMiddleware fills the placeholder. *@
-<!script type="importmap" nonce="__UOM_CSP_NONCE__">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-  }
-}
-</!script>
-<script type="module" src="~/js/teskilat-map.js" asp-append-version="true"></script>
 </body>
 </html>
