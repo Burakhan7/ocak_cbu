@@ -165,6 +165,8 @@ public sealed class TeskilatBoardPageModel
 {
     public string Name { get; set; } = string.Empty;
 
+    public string Rank { get; set; } = string.Empty;
+
     public string Monogram { get; set; } = string.Empty;
 
     public string? Error { get; set; }
