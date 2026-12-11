@@ -1,18 +1,16 @@
 import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 // Parent Teşkilat alanı welcome only. Isometric-ish view: 42° elevation (about 45°),
 // 45° azimuth, slight perspective. The group yaws +90° so the province lies with
 // Yunusemre and Şehzadeler at the bottom-left and Demirci and Selendi at the top-right.
-// The group is scaled 1.5× and the camera frames it toward the side edges, below the HUD.
-// Low-poly landmarks sit on each district centroid and rise with the lift spring.
-// Hover lifts a district by 0.35 with a custom spring.
-// The first 400ms spills 40–60 soil crumbs; neighbors that share an edge shake
-// about 0.015 on X/Z for about 250ms. Click calls TeskilatMerkez.
+// Box3 recenters the group on the origin; the camera and OrbitControls look at (0,0,0).
+// Hover lifts a district by 0.4. Click calls TeskilatMerkez.
 
 const GOLD = 0xc4a574;
 const TURQUOISE = 0x5f948f;
 const BLOCK = 0.28;
-const LIFT = 0.35;
+const LIFT = 0.4;
 const SHAKE = 0.015;
 const SHAKE_TIME = 0.25;
 const SPILL_TIME = 0.4;
@@ -26,8 +24,12 @@ const ELEVATION = (42 * Math.PI) / 180;
 const AZIMUTH = (45 * Math.PI) / 180;
 const YAW = Math.PI / 2;
 const MAP_SCALE = 1.5;
-const WIDTH_FILL = 0.92;
-const TOP_NDC = 0.62;
+const VIEW_FILL = 0.8;
+const DIORAMA_SLUGS = [
+    "yunusemre", "sehzadeler", "salihli", "soma", "akhisar", "alasehir", "kula",
+    "demirci", "turgutlu", "kirkagac", "gordes", "golmarmara", "koprubasi",
+    "selendi", "ahmetli", "saruhanli", "sarigol",
+];
 const PARTICLE_SLOTS = 64;
 const CRUMBS = [0x6b4e32, 0x8a6244, 0x5c5348, 0x4a433c, 0x7a756e, 0xc4a574];
 
@@ -117,18 +119,17 @@ function readDialogs() {
     return bySlug;
 }
 
-function taskSummary(dialog) {
+function labelCaption(dialog, fallbackName) {
+    const name = (dialog && dialog.name) || fallbackName || "";
     const live = dialog && dialog.live;
-    if (!live || !live.length) return "";
-    return live
+    if (!live || !live.length) return name;
+    const durum = live
         .map(function (task) {
-            const title = task && task.title ? String(task.title) : "";
-            const state = task && task.state ? String(task.state) : "";
-            if (title && state) return title + " · " + state;
-            return title || state;
+            return task && task.state ? String(task.state) : "";
         })
         .filter(Boolean)
         .join(" · ");
+    return durum ? name + " | " + durum : name;
 }
 
 function hasLive(dialog) {
@@ -591,6 +592,36 @@ function makeLandmark(slug) {
     return { group: group, spinners: spinners, height: height };
 }
 
+function attachDiorama(district, lift) {
+    if (DIORAMA_SLUGS.indexOf(district.slug) < 0) return;
+    const loader = new THREE.TextureLoader();
+    loader.load(
+        "/images/manisa/" + district.slug + ".png",
+        function (texture) {
+            const image = texture.image;
+            if (!image || !image.width || !image.height) return;
+            texture.colorSpace = THREE.SRGBColorSpace;
+            const material = new THREE.SpriteMaterial({
+                map: texture,
+                transparent: true,
+                depthWrite: false,
+            });
+            const sprite = new THREE.Sprite(material);
+            const aspect = image.width / image.height;
+            const longSide = 0.3;
+            const width = aspect >= 1 ? longSide : longSide * aspect;
+            const height = aspect >= 1 ? longSide / aspect : longSide;
+            sprite.scale.set(width, height, 1);
+            sprite.position.set(district.centroid.x, BLOCK + height * 0.5, district.centroid.z);
+            sprite.raycast = function () {};
+            lift.add(sprite);
+            if (district.landmark) district.landmark.visible = false;
+        },
+        undefined,
+        function () {}
+    );
+}
+
 function main() {
     const section = document.getElementById("teskilat-map");
     const stage = document.getElementById("teskilat-map-stage");
@@ -623,6 +654,15 @@ function main() {
     mapGroup.rotation.y = YAW;
     mapGroup.scale.setScalar(MAP_SCALE);
     scene.add(mapGroup);
+    const mapHome = new THREE.Vector3();
+    let baseShakeStart = null;
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.target.set(0, 0, 0);
+    controls.maxPolarAngle = Math.PI / 2.05;
+    controls.update();
     const soilTexture = makeSoilTexture();
     const soilMaterial = new THREE.MeshStandardMaterial({
         map: soilTexture,
@@ -786,34 +826,41 @@ function main() {
             const landmark = makeLandmark(slug);
             landmark.group.position.set(centroid[0], BLOCK + 0.012, -centroid[1]);
             lift.add(landmark.group);
+            district.landmark = landmark.group;
             district.spinners = landmark.spinners;
             district.labelY = BLOCK + landmark.height + 0.05;
             district.labelEl = makeDistrictLabel(district);
+            attachDiorama(district, lift);
         });
+        centerMapGroup();
+    }
+
+    function centerMapGroup() {
+        mapGroup.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(mapGroup);
+        if (box.isEmpty()) return;
+        const center = box.getCenter(new THREE.Vector3());
+        mapGroup.position.x -= center.x;
+        mapGroup.position.y -= center.y;
+        mapGroup.position.z -= center.z;
+        mapGroup.updateMatrixWorld(true);
+        mapHome.copy(mapGroup.position);
     }
 
     function makeDistrictLabel(district) {
-        const dialog = dialogs[district.slug];
         const el = document.createElement("div");
         el.className = "teskilat-map__label";
         const name = document.createElement("p");
         name.className = "teskilat-map__label-name";
-        name.textContent = (dialog && dialog.name) || district.name;
-        const task = document.createElement("p");
-        task.className = "teskilat-map__label-task";
-        task.hidden = true;
-        el.append(name, task);
+        el.appendChild(name);
         labelsRoot.appendChild(el);
-        district.taskEl = task;
+        district.nameEl = name;
         return el;
     }
 
     function syncLabel(district) {
-        const summary = taskSummary(dialogs[district.slug]);
-        if (district.taskEl.textContent !== summary) {
-            district.taskEl.textContent = summary;
-            district.taskEl.hidden = !summary;
-        }
+        const line = labelCaption(dialogs[district.slug], district.name);
+        if (district.nameEl.textContent !== line) district.nameEl.textContent = line;
     }
 
     function placeLabels() {
@@ -838,12 +885,10 @@ function main() {
     function frameCamera() {
         const box = new THREE.Box3().setFromObject(mapGroup);
         if (box.isEmpty()) return;
-        const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         const radius = 0.5 * Math.hypot(size.x, size.y, size.z);
         const fov = (camera.fov * Math.PI) / 180;
         let dist = radius / Math.sin(fov / 2);
-        const lookY = center.y + BLOCK * 0.2;
         const dirX = Math.cos(ELEVATION) * Math.sin(AZIMUTH);
         const dirY = Math.sin(ELEVATION);
         const dirZ = Math.cos(ELEVATION) * Math.cos(AZIMUTH);
@@ -852,16 +897,13 @@ function main() {
         const ys = [box.min.y, box.max.y];
         const zs = [box.min.z, box.max.z];
         function place(distance) {
-            camera.position.set(
-                center.x + distance * dirX,
-                center.y + distance * dirY,
-                center.z + distance * dirZ
-            );
-            camera.lookAt(center.x, lookY, center.z);
+            camera.position.set(distance * dirX, distance * dirY, distance * dirZ);
+            camera.lookAt(0, 0, 0);
             camera.near = Math.max(0.05, distance / 100);
             camera.far = distance * 8;
             camera.updateProjectionMatrix();
             camera.updateMatrixWorld();
+            controls.target.set(0, 0, 0);
         }
         function bounds() {
             let minX = Infinity;
@@ -882,26 +924,14 @@ function main() {
             return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
         }
         place(dist);
-        for (let pass = 0; pass < 3; pass++) {
-            const span = bounds();
-            const width = span.maxX - span.minX;
-            if (width < 0.05) break;
-            dist *= width / (WIDTH_FILL * 2);
-            place(dist);
-        }
-        const look = new THREE.Vector3(center.x, lookY, center.z);
-        const tan = Math.tan(fov / 2);
         for (let pass = 0; pass < 4; pass++) {
             const span = bounds();
-            const error = span.maxY - TOP_NDC;
-            if (Math.abs(error) < 0.012) break;
-            const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-            const delta = error * dist * tan;
-            look.addScaledVector(camUp, delta);
-            camera.position.addScaledVector(camUp, delta);
-            camera.lookAt(look);
-            camera.updateMatrixWorld();
+            const covered = Math.max(span.maxX - span.minX, span.maxY - span.minY);
+            if (covered < 0.05) break;
+            dist *= covered / (VIEW_FILL * 2);
+            place(dist);
         }
+        controls.update();
     }
 
     function resize() {
@@ -945,6 +975,7 @@ function main() {
         if (!district || reduced) return;
         if (!district.spill || district.spill.t >= SPILL_TIME) startSpill(district);
         const now = performance.now();
+        baseShakeStart = now;
         (district.neighbors || []).forEach(function (id) {
             const other = bySlug[id];
             if (!other || other === district) return;
@@ -1091,6 +1122,18 @@ function main() {
                 });
             }
         });
+        let baseX = 0;
+        let baseZ = 0;
+        if (baseShakeStart !== null) {
+            const elapsed = (now - baseShakeStart) / 1000;
+            baseX = shakeOffset(elapsed, 0.4);
+            baseZ = shakeOffset(elapsed, 1.2);
+            if (elapsed >= SHAKE_TIME) baseShakeStart = null;
+        }
+        mapGroup.position.x = mapHome.x + baseX;
+        mapGroup.position.z = mapHome.z + baseZ;
+        controls.target.set(0, 0, 0);
+        controls.update();
         updateSpills(dt, now);
         updateParticles(dt, now);
         placeLabels();
