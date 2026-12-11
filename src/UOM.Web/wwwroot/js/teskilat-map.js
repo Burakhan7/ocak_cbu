@@ -1,15 +1,13 @@
 import * as THREE from "three";
 
-// Parent Teşkilat alanı welcome only. Isometric-ish view: 42° elevation (about 45°),
-// 45° azimuth, slight perspective. The group yaws +90° so the province lies with
-// Yunusemre and Şehzadeler at the bottom-left and Demirci and Selendi at the top-right.
-// Box3 recenters the group on the origin. The camera stays locked (no orbit),
-// closer to (0,0,0), with the province under the HUD and out to the right and bottom.
-// Hover lifts a district by 0.4. Click calls TeskilatMerkez.
+// Parent Teşkilat alanı welcome only. Fixed isometric camera, no orbit.
+// The group yaws +90° so Yunusemre and Şehzadeler sit bottom-left and
+// Demirci and Selendi sit top-right. Districts are one terrain mass: buildings,
+// trees and peaks sit on the land. Hover lifts a district by 0.4. Click calls TeskilatMerkez.
 
 const GOLD = 0xc4a574;
 const TURQUOISE = 0x5f948f;
-const BLOCK = 0.28;
+const BLOCK = 0.36;
 const LIFT = 0.4;
 const SHAKE = 0.015;
 const SHAKE_TIME = 0.25;
@@ -24,19 +22,14 @@ const ELEVATION = (42 * Math.PI) / 180;
 const AZIMUTH = (45 * Math.PI) / 180;
 const YAW = Math.PI / 2;
 const MAP_SCALE = 1.5;
-const VIEW_FILL = 0.84;
-const CAMERA_CLOSER = 1.7;
+const VIEW_FILL = 0.85;
+const CAMERA_CLOSER = 1.08;
 const BORDER = 0xf5d08a;
-const BORDER_WIDTH = 0.012;
+const BORDER_WIDTH = 0.011;
 const LOOK_LEFT = -0.9;
-const LOOK_RIGHT = 0.9;
-const LOOK_TOP = 0.56;
-const LOOK_BOTTOM = -0.9;
-const DIORAMA_SLUGS = [
-    "yunusemre", "sehzadeler", "salihli", "soma", "akhisar", "alasehir", "kula",
-    "demirci", "turgutlu", "kirkagac", "gordes", "golmarmara", "koprubasi",
-    "selendi", "ahmetli", "saruhanli", "sarigol",
-];
+const LOOK_RIGHT = 0.92;
+const LOOK_TOP = 0.58;
+const LOOK_BOTTOM = -0.92;
 const PARTICLE_SLOTS = 64;
 const CRUMBS = [0x6b4e32, 0x8a6244, 0x5c5348, 0x4a433c, 0x7a756e, 0xc4a574];
 
@@ -82,40 +75,40 @@ function mixChannel(a, b, t) {
 }
 
 function terrainRgb(h) {
-    const water = [38, 198, 190];
-    const olive = [98, 106, 54];
-    const soil = [158, 114, 70];
-    const rock = [128, 130, 126];
-    const peak = [176, 178, 172];
+    const water = [46, 210, 198];
+    const meadow = [112, 156, 72];
+    const olive = [86, 122, 58];
+    const field = [168, 148, 86];
+    const rock = [138, 136, 128];
+    const peak = [214, 216, 210];
     let r;
     let g;
     let b;
-    if (h < 0.2) {
-        const t = h / 0.2;
-        r = mixChannel(water[0], olive[0], t);
-        g = mixChannel(water[1], olive[1], t);
-        b = mixChannel(water[2], olive[2], t);
-    } else if (h < 0.48) {
-        const t = (h - 0.2) / 0.28;
-        r = mixChannel(olive[0], soil[0], t);
-        g = mixChannel(olive[1], soil[1], t);
-        b = mixChannel(olive[2], soil[2], t);
-    } else if (h < 0.76) {
-        const t = (h - 0.48) / 0.28;
-        r = mixChannel(soil[0], rock[0], t);
-        g = mixChannel(soil[1], rock[1], t);
-        b = mixChannel(soil[2], rock[2], t);
+    if (h < 0.16) {
+        const t = h / 0.16;
+        r = mixChannel(water[0], meadow[0], t);
+        g = mixChannel(water[1], meadow[1], t);
+        b = mixChannel(water[2], meadow[2], t);
+    } else if (h < 0.62) {
+        const t = (h - 0.16) / 0.46;
+        r = mixChannel(meadow[0], olive[0], t);
+        g = mixChannel(meadow[1], olive[1], t);
+        b = mixChannel(meadow[2], olive[2], t);
+        if (t > 0.45 && t < 0.62) {
+            r = mixChannel(r, field[0], 0.45);
+            g = mixChannel(g, field[1], 0.45);
+            b = mixChannel(b, field[2], 0.45);
+        }
+    } else if (h < 0.84) {
+        const t = (h - 0.62) / 0.22;
+        r = mixChannel(olive[0], rock[0], t);
+        g = mixChannel(olive[1], rock[1], t);
+        b = mixChannel(olive[2], rock[2], t);
     } else {
-        const t = Math.min(1, (h - 0.76) / 0.24);
+        const t = Math.min(1, (h - 0.84) / 0.16);
         r = mixChannel(rock[0], peak[0], t);
         g = mixChannel(rock[1], peak[1], t);
         b = mixChannel(rock[2], peak[2], t);
-    }
-    const contour = (h * 8) % 1;
-    if (contour < 0.07) {
-        r *= 0.78;
-        g *= 0.78;
-        b *= 0.8;
     }
     return [r, g, b];
 }
@@ -477,49 +470,17 @@ function makeRoad(a, b) {
     const len = Math.hypot(dx, dz);
     if (len < 0.04) return null;
     const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.012, 0.006, len),
+        new THREE.BoxGeometry(0.026, 0.008, len),
         new THREE.MeshStandardMaterial({
-            color: 0xfff4e4,
-            emissive: 0xc4a574,
-            emissiveIntensity: 0.28,
-            roughness: 0.55,
-            metalness: 0.04,
+            color: 0xf6f1e6,
+            emissive: 0xd8c7a4,
+            emissiveIntensity: 0.12,
+            roughness: 0.62,
+            metalness: 0.02,
         })
     );
-    mesh.position.set((a.x + b.x) / 2, BLOCK + 0.02, (a.z + b.z) / 2);
+    mesh.position.set((a.x + b.x) / 2, BLOCK + 0.028, (a.z + b.z) / 2);
     mesh.rotation.y = Math.atan2(dx, dz);
-    mesh.raycast = function () {};
-    return mesh;
-}
-
-function makeContactShadow(x, z, width) {
-    if (!makeContactShadow.material) {
-        const canvas = document.createElement("canvas");
-        canvas.width = 128;
-        canvas.height = 128;
-        const ctx = canvas.getContext("2d");
-        const glow = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-        glow.addColorStop(0, "rgba(28, 24, 20, 0.42)");
-        glow.addColorStop(0.42, "rgba(28, 24, 20, 0.2)");
-        glow.addColorStop(1, "rgba(28, 24, 20, 0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, 128, 128);
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        makeContactShadow.material = new THREE.MeshBasicMaterial({
-            map: texture,
-            transparent: true,
-            depthWrite: false,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1,
-        });
-        makeContactShadow.geometry = new THREE.CircleGeometry(0.5, 28);
-    }
-    const mesh = new THREE.Mesh(makeContactShadow.geometry, makeContactShadow.material);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.scale.set(width * 0.62, width * 0.3, 1);
-    mesh.position.set(x, BLOCK + 0.02, z);
     mesh.raycast = function () {};
     return mesh;
 }
@@ -627,167 +588,213 @@ function putPart(parent, geometry, material, x, y, z) {
     return mesh;
 }
 
-function makeLandmark(slug) {
+function settlementUnit(slug, n) {
+    let h = 2166136261;
+    for (let i = 0; i < slug.length; i++) h = Math.imul(h ^ slug.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ (n + 1), 2246822519);
+    return ((h >>> 0) % 10000) / 10000;
+}
+
+function makeSettlement(slug) {
     const m = landmarkMaterials();
-    const u = 0.072;
     const group = new THREE.Group();
     const spinners = [];
-    let height = u * 3;
+    const s = 0.052;
 
     function box(parent, w, h, d, material, x, y, z) {
         return putPart(parent, new THREE.BoxGeometry(w, h, d), material, x, y + h / 2, z);
     }
     function column(parent, radius, h, material, x, z, sides) {
-        return putPart(parent, new THREE.CylinderGeometry(radius, radius, h, sides || 8), material, x, h / 2, z);
+        return putPart(parent, new THREE.CylinderGeometry(radius, radius * 0.92, h, sides || 8), material, x, h / 2, z);
+    }
+    function treeAt(x, z, scale) {
+        const k = s * scale;
+        putPart(group, new THREE.CylinderGeometry(k * 0.07, k * 0.1, k * 0.32, 5), m.wood, x, k * 0.16, z);
+        putPart(group, new THREE.ConeGeometry(k * 0.26, k * 0.62, 6), m.green, x, k * 0.55, z);
+    }
+    function houseAt(x, z, rot, wall, roof) {
+        const home = new THREE.Group();
+        home.position.set(x, 0, z);
+        home.rotation.y = rot;
+        box(home, s * 0.95, s * 0.72, s * 0.78, wall, 0, 0, 0);
+        putPart(home, new THREE.ConeGeometry(s * 0.68, s * 0.38, 4), roof, 0, s * 0.9, 0);
+        group.add(home);
+    }
+    function peakAt(x, z, scale) {
+        const h = s * 2.8 * scale;
+        const r = s * 1.15 * scale;
+        putPart(group, new THREE.ConeGeometry(r, h, 6), m.rock, x, h * 0.5, z);
+        putPart(group, new THREE.ConeGeometry(r * 0.38, h * 0.22, 5), m.marble, x, h * 0.92, z);
+    }
+
+    for (let i = 0; i < 6; i++) {
+        const angle = settlementUnit(slug, i) * Math.PI * 2;
+        const radius = s * (2.4 + settlementUnit(slug, i + 30) * 2.6);
+        treeAt(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.75 + settlementUnit(slug, i + 60) * 0.7);
+    }
+    for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2 + 0.5;
+        const wall = i % 2 ? m.plaster : m.wood;
+        houseAt(Math.cos(angle) * s * 2.15, Math.sin(angle) * s * 2.15, angle, wall, i % 2 ? m.wood : m.rock);
+    }
+
+    const highland = { demirci: 1.15, selendi: 1.05, gordes: 0.95, kula: 1.1, koprubasi: 0.8, soma: 0.55 };
+    if (highland[slug]) {
+        peakAt(-s * 2.6, s * 1.1, highland[slug]);
+        peakAt(s * 2.2, -s * 0.6, highland[slug] * 0.72);
     }
 
     if (slug === "yunusemre") {
-        box(group, u * 3.4, u * 0.35, u * 3.4, m.metal, 0, 0, 0);
+        box(group, s * 2.4, s * 0.22, s * 2.4, m.concrete, 0, 0, 0);
         for (let floor = 0; floor < 4; floor++) {
-            const w = u * (2.5 - floor * 0.22);
-            const y = u * (0.35 + floor * 0.95);
-            box(group, w, u * 0.82, w, m.glass, 0, y, 0);
-            box(group, w * 1.08, u * 0.08, w * 1.08, m.metal, 0, y + u * 0.82, 0);
+            const w = s * (1.7 - floor * 0.16);
+            const y = s * (0.22 + floor * 0.72);
+            box(group, w, s * 0.64, w, m.glass, 0, y, 0);
+            box(group, w * 1.08, s * 0.06, w * 1.08, m.metal, 0, y + s * 0.64, 0);
         }
-        const ring = putPart(group, new THREE.TorusGeometry(u * 1.65, u * 0.055, 8, 24), m.neon, 0, u * 2.3, 0);
-        ring.rotation.x = Math.PI / 2;
-        const radar = new THREE.Group();
-        radar.position.y = u * 4.55;
-        radar.userData.spin = 0.9;
-        column(radar, u * 0.07, u * 0.55, m.metal, 0, 0, 6);
-        const dish = putPart(radar, new THREE.CylinderGeometry(u * 0.72, u * 0.72, u * 0.07, 12), m.metal, 0, u * 0.62, 0);
-        dish.rotation.x = 0.55;
-        putPart(radar, new THREE.BoxGeometry(u * 1.15, u * 0.045, u * 0.1), m.gold, 0, u * 0.78, 0);
-        group.add(radar);
-        spinners.push(radar);
-        height = u * 5.4;
+        const mast = column(group, s * 0.04, s * 0.55, m.metal, 0, 0, 6);
+        mast.position.y = s * 3.15;
+        const dish = putPart(group, new THREE.CylinderGeometry(s * 0.36, s * 0.36, s * 0.04, 12), m.metal, 0, s * 3.45, 0);
+        dish.rotation.x = 0.6;
     } else if (slug === "sehzadeler") {
-        box(group, u * 2.4, u * 0.28, u * 2.4, m.marble, 0, 0, 0);
-        putPart(group, new THREE.CylinderGeometry(u * 0.85, u * 0.95, u * 1.15, 10), m.marble, 0, u * 0.86, 0);
-        putPart(group, new THREE.SphereGeometry(u * 0.78, 12, 8), m.marble, 0, u * 1.7, 0).scale.y = 0.62;
+        box(group, s * 2.1, s * 0.2, s * 2.1, m.marble, 0, 0, 0);
+        putPart(group, new THREE.CylinderGeometry(s * 0.72, s * 0.82, s * 0.9, 12), m.marble, 0, s * 0.65, 0);
+        const dome = putPart(group, new THREE.SphereGeometry(s * 0.66, 14, 10), m.marble, 0, s * 1.25, 0);
+        dome.scale.y = 0.62;
         [-1, 1].forEach(function (side) {
-            column(group, u * 0.09, u * 2.7, m.marble, side * u * 1.15, 0, 6);
-            putPart(group, new THREE.ConeGeometry(u * 0.16, u * 0.42, 6), m.gold, side * u * 1.15, u * 2.9, 0);
+            column(group, s * 0.07, s * 2.15, m.marble, side * s * 0.95, 0, 8);
+            putPart(group, new THREE.ConeGeometry(s * 0.12, s * 0.32, 6), m.gold, side * s * 0.95, s * 2.3, 0);
         });
-        putPart(group, new THREE.ConeGeometry(u * 1.15, u * 2.5, 7), m.green, u * 2.7, u * 1.25, u * 0.35);
-        height = u * 3.3;
+        box(group, s * 1.1, s * 0.7, s * 0.85, m.concrete, s * 1.7, 0, s * 0.2);
+        box(group, s * 0.7, s * 1.15, s * 0.6, m.glass, -s * 1.55, 0, -s * 0.2);
     } else if (slug === "salihli") {
-        box(group, u * 3.6, u * 0.22, u * 1.15, m.marble, 0, 0, 0);
-        for (let i = 0; i < 6; i++) {
-            column(group, u * 0.11, u * 1.85, m.marble, (i - 2.5) * u * 0.55, 0, 8);
-        }
-        box(group, u * 3.5, u * 0.18, u * 1.05, m.marble, 0, u * 2.07, 0);
-        height = u * 2.3;
+        box(group, s * 2.6, s * 0.16, s * 0.9, m.marble, 0, 0, 0);
+        for (let i = 0; i < 6; i++) column(group, s * 0.07, s * 1.25, m.marble, (i - 2.5) * s * 0.4, 0, 8);
+        box(group, s * 2.5, s * 0.12, s * 0.82, m.marble, 0, s * 1.4, 0);
+        putPart(group, new THREE.CylinderGeometry(s * 0.55, s * 0.55, s * 0.18, 16), m.stone, s * 1.5, s * 0.1, s * 1.1);
     } else if (slug === "soma") {
-        box(group, u * 1.55, u * 1.25, u * 1.1, m.dark, -u * 1.45, 0, 0);
-        box(group, u * 1.55, u * 0.1, u * 0.16, m.gold, -u * 1.45, u * 0.62, u * 0.56);
-        [0.55, 1.7].forEach(function (x) {
-            putPart(group, new THREE.CylinderGeometry(u * 0.38, u * 0.55, u * 2.2, 10), m.concrete, u * x, u * 1.1, 0);
-            putPart(group, new THREE.TorusGeometry(u * 0.42, u * 0.045, 6, 12), m.metal, u * x, u * 2.05, 0).rotation.x = Math.PI / 2;
+        box(group, s * 1.3, s * 0.95, s * 0.9, m.dark, -s * 1.2, 0, 0);
+        [0.4, 1.35].forEach(function (x) {
+            putPart(group, new THREE.CylinderGeometry(s * 0.32, s * 0.46, s * 1.7, 12), m.concrete, s * x, s * 0.85, 0);
         });
-        height = u * 2.6;
-    } else if (slug === "kula") {
-        putPart(group, new THREE.ConeGeometry(u * 0.7, u * 1.35, 7), m.rock, -u * 0.85, u * 0.68, u * 0.15);
-        putPart(group, new THREE.ConeGeometry(u * 0.48, u * 0.95, 6), m.dark, u * 0.15, u * 0.48, -u * 0.55);
-        putPart(group, new THREE.ConeGeometry(u * 0.32, u * 0.6, 6), m.stone, -u * 0.2, u * 0.3, u * 0.7);
-        box(group, u * 1.15, u * 0.85, u * 0.95, m.plaster, u * 1.45, 0, u * 0.25);
-        putPart(group, new THREE.ConeGeometry(u * 0.85, u * 0.55, 4), m.wood, u * 1.45, u * 1.12, u * 0.25);
-        height = u * 1.7;
-    } else if (slug === "demirci" || slug === "gordes") {
-        if (slug === "gordes") group.rotation.y = 0.7;
-        box(group, u * 0.16, u * 2.15, u * 0.16, m.wood, -u * 0.85, 0, 0);
-        box(group, u * 0.16, u * 2.15, u * 0.16, m.wood, u * 0.85, 0, 0);
-        box(group, u * 2.05, u * 0.14, u * 0.16, m.wood, 0, u * 2.15, 0);
-        box(group, u * 1.7, u * 0.1, u * 0.1, m.gold, 0, u * 1.55, 0);
-        for (let i = 0; i < 4; i++) {
-            box(group, u * 0.04, u * 1.35, u * 0.04, i % 2 ? m.neon : m.gold, (i - 1.5) * u * 0.38, u * 0.15, 0);
+    } else if (slug === "akhisar") {
+        box(group, s * 1.35, s * 1.55, s * 1.05, m.glass, -s * 0.7, 0, 0);
+        box(group, s * 0.85, s * 1.05, s * 0.75, m.concrete, s * 0.85, 0, s * 0.35);
+        box(group, s * 0.55, s * 1.9, s * 0.55, m.plaster, s * 1.55, 0, -s * 0.2);
+        putPart(group, new THREE.ConeGeometry(s * 0.28, s * 0.4, 4), m.gold, s * 1.55, s * 2.1, -s * 0.2);
+    } else if (slug === "turgutlu") {
+        box(group, s * 1.6, s * 0.7, s * 0.9, m.wood, -s * 0.5, 0, 0);
+        box(group, s * 1.1, s * 0.95, s * 0.75, m.plaster, s * 0.9, 0, s * 0.3);
+        column(group, s * 0.08, s * 1.8, m.metal, s * 1.6, -s * 0.4, 6);
+    } else if (slug === "alasehir") {
+        box(group, s * 1.8, s * 0.35, s * 1.2, m.stone, 0, 0, 0);
+        for (let i = 0; i < 5; i++) column(group, s * 0.07, s * (0.7 + (i % 3) * 0.25), m.marble, (i - 2) * s * 0.32, 0, 8);
+        box(group, s * 0.9, s * 0.85, s * 0.7, m.rock, s * 1.3, 0, s * 0.4);
+    } else if (slug === "kirkagac") {
+        box(group, s * 1.15, s * 0.8, s * 0.9, m.plaster, -s * 0.4, 0, 0);
+        column(group, s * 0.16, s * 1.7, m.stone, s * 0.85, 0, 8);
+        putPart(group, new THREE.ConeGeometry(s * 0.28, s * 0.45, 8), m.wood, s * 0.85, s * 1.95, 0);
+    } else if (slug === "demirci") {
+        box(group, s * 1.7, s * 0.55, s * 1.25, m.stone, 0, 0, 0);
+        box(group, s * 1.15, s * 0.7, s * 0.85, m.plaster, 0, s * 0.55, 0);
+        putPart(group, new THREE.CylinderGeometry(s * 0.48, s * 0.55, s * 0.4, 10), m.marble, 0, s * 1.45, 0);
+        putPart(group, new THREE.SphereGeometry(s * 0.4, 12, 8), m.marble, 0, s * 1.85, 0).scale.y = 0.55;
+        column(group, s * 0.06, s * 1.5, m.stone, -s * 0.7, s * 0.35, 6);
+    } else if (slug === "gordes") {
+        for (let row = 0; row < 3; row++) {
+            box(group, s * (1.5 - row * 0.25), s * 0.42, s * 0.7, row % 2 ? m.plaster : m.stone, 0, row * s * 0.42, row * s * 0.15);
         }
-        box(group, u * 1.05, u * 0.48, u * 0.8, m.rock, u * 1.7, 0, u * 0.35);
-        putPart(group, new THREE.ConeGeometry(u * 0.55, u * 0.95, 5), m.stone, u * 2.15, u * 0.48, -u * 0.25);
-        box(group, u * 0.7, u * 0.32, u * 0.85, m.rock, -u * 1.7, 0, u * 0.45);
-        height = u * 2.4;
-    } else if (slug === "akhisar" || slug === "turgutlu" || slug === "alasehir" || slug === "kirkagac") {
-        const turn = { akhisar: 0.35, turgutlu: 1.15, alasehir: 2.05, kirkagac: -0.55 };
-        group.rotation.y = turn[slug] || 0;
-        box(group, u * 1.55, u * 1.7, u * 1.15, m.glass, -u * 0.95, 0, 0);
-        box(group, u * 1.62, u * 0.08, u * 1.22, m.metal, -u * 0.95, u * 1.7, 0);
-        box(group, u * 0.42, u * 2.7, u * 0.42, m.plaster, u * 0.85, 0, u * 0.15);
-        putPart(group, new THREE.ConeGeometry(u * 0.32, u * 0.48, 4), m.gold, u * 0.85, u * 2.94, u * 0.15);
-        putPart(group, new THREE.CylinderGeometry(u * 0.16, u * 0.16, u * 0.04, 10), m.gold, u * 0.85, u * 1.7, u * 0.37);
-        putPart(group, new THREE.TorusGeometry(u * 0.48, u * 0.07, 6, 14, Math.PI), m.marble, u * 0.15, u * 0.48, u * 1.05);
-        column(group, u * 0.045, u * 3.15, m.metal, u * 1.85, -u * 0.2, 6);
-        putPart(group, new THREE.BoxGeometry(u * 0.22, u * 0.08, u * 0.22), m.gold, u * 1.85, u * 3.2, -u * 0.2);
-        height = u * 3.5;
+    } else if (slug === "golmarmara") {
+        const lake = putPart(group, new THREE.CircleGeometry(s * 1.35, 20), new THREE.MeshStandardMaterial({
+            color: 0x3ad4c8,
+            emissive: 0x14968c,
+            emissiveIntensity: 0.45,
+            roughness: 0.2,
+            metalness: 0.05,
+        }), 0, 0.02, 0);
+        lake.rotation.x = -Math.PI / 2;
+        houseAt(s * 1.5, s * 0.2, 0.4, m.plaster, m.wood);
+    } else if (slug === "koprubasi") {
+        box(group, s * 2.4, s * 0.12, s * 0.28, m.stone, 0, s * 0.28, 0);
+        column(group, s * 0.08, s * 0.4, m.stone, -s * 0.8, 0, 6);
+        column(group, s * 0.08, s * 0.4, m.stone, s * 0.8, 0, 6);
+        const water = putPart(group, new THREE.BoxGeometry(s * 2.6, 0.02, s * 0.55), new THREE.MeshStandardMaterial({
+            color: 0x3ad4c8,
+            emissive: 0x14968c,
+            emissiveIntensity: 0.4,
+            roughness: 0.22,
+        }), 0, 0.02, 0);
+        water.position.y = 0.03;
+    } else if (slug === "sarigol") {
+        for (let row = 0; row < 4; row++) {
+            box(group, s * 1.6, s * 0.12, s * 0.18, m.green, 0, 0, (row - 1.5) * s * 0.32);
+        }
+        houseAt(s * 1.2, 0, 0.2, m.plaster, m.wood);
+    } else if (slug === "saruhanli") {
+        putPart(group, new THREE.SphereGeometry(s * 0.42, 12, 8), m.marble, -s * 0.45, s * 0.38, 0).scale.y = 0.7;
+        putPart(group, new THREE.SphereGeometry(s * 0.32, 12, 8), m.marble, s * 0.4, s * 0.28, s * 0.15).scale.y = 0.7;
+        box(group, s * 1.2, s * 0.4, s * 0.8, m.plaster, 0, 0, -s * 0.7);
+    } else if (slug === "kula") {
+        putPart(group, new THREE.ConeGeometry(s * 0.55, s * 1.05, 7), m.dark, -s * 0.5, s * 0.52, 0);
+        putPart(group, new THREE.ConeGeometry(s * 0.35, s * 0.7, 6), m.rock, s * 0.45, s * 0.35, s * 0.2);
+        houseAt(s * 1.15, -s * 0.2, 0.6, m.stone, m.rock);
+    } else if (slug === "ahmetli") {
+        houseAt(0, 0, 0.3, m.plaster, m.wood);
+        houseAt(s * 0.9, s * 0.35, 1.1, m.wood, m.rock);
     } else {
-        const turn = { ahmetli: 0.2, golmarmara: 0.8, koprubasi: 1.4, sarigol: 2.1, saruhanli: 2.7, selendi: -0.4 };
-        group.rotation.y = turn[slug] || 0;
-        box(group, u * 0.34, u * 2.15, u * 0.34, m.metal, 0, 0, 0);
-        box(group, u * 0.5, u * 0.08, u * 0.5, m.gold, 0, u * 2.15, 0);
-        const crystal = putPart(group, new THREE.OctahedronGeometry(u * 0.32, 0), m.crystal, 0, u * 2.62, 0);
-        crystal.userData.spin = 0.7;
-        spinners.push(crystal);
-        height = u * 3.05;
+        houseAt(0, 0, 0.2, m.plaster, m.wood);
+        column(group, s * 0.06, s * 1.4, m.metal, s * 0.8, 0, 6);
     }
 
-    return { group: group, spinners: spinners, height: height };
+    return { group: group, spinners: spinners, height: s * 4.2 };
 }
 
-function maskDiorama(image) {
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(image, 0, 0);
-    ctx.globalCompositeOperation = "destination-in";
-    const cx = image.width * 0.5;
-    const cy = image.height * 0.48;
-    const radius = Math.min(image.width, image.height) * 0.5;
-    const gradient = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius);
-    gradient.addColorStop(0, "rgba(0,0,0,1)");
-    gradient.addColorStop(0.46, "rgba(0,0,0,1)");
-    gradient.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-}
-
-function attachDiorama(district, lift) {
-    if (DIORAMA_SLUGS.indexOf(district.slug) < 0) return;
-    const loader = new THREE.TextureLoader();
-    loader.load(
-        "/images/manisa/" + district.slug + ".png",
-        function (texture) {
-            const image = texture.image;
-            if (!image || !image.width || !image.height) {
-                texture.dispose();
-                return;
-            }
-            texture.dispose();
-            const material = new THREE.SpriteMaterial({
-                map: maskDiorama(image),
-                transparent: true,
-                depthWrite: false,
-            });
-            const sprite = new THREE.Sprite(material);
-            const aspect = image.width / image.height;
-            const footprint = Math.min(district.spanX || 0.6, district.spanY || 0.6);
-            const longSide = Math.max(0.2, footprint * 0.68);
-            const width = aspect >= 1 ? longSide : longSide * aspect;
-            const height = aspect >= 1 ? longSide / aspect : longSide;
-            sprite.scale.set(width, height, 1);
-            sprite.center.set(0.5, 0.15);
-            sprite.position.set(district.centroid.x, BLOCK + height * 0.15, district.centroid.z);
-            sprite.raycast = function () {};
-            lift.add(makeContactShadow(district.centroid.x, district.centroid.z, width));
-            lift.add(sprite);
-            if (district.landmark) district.landmark.visible = false;
-        },
-        undefined,
-        function () {}
-    );
+function makeRiverRibbon(lines) {
+    const positions = [];
+    const indices = [];
+    const half = 0.05;
+    const y = BLOCK + 0.04;
+    lines.forEach(function (line) {
+        for (let i = 0; i < line.length - 1; i++) {
+            const ax = line[i][0];
+            const az = -line[i][1];
+            const bx = line[i + 1][0];
+            const bz = -line[i + 1][1];
+            const dx = bx - ax;
+            const dz = bz - az;
+            const len = Math.hypot(dx, dz);
+            if (len < 1e-5) continue;
+            const nx = (-dz / len) * half;
+            const nz = (dx / len) * half;
+            const base = positions.length / 3;
+            positions.push(
+                ax + nx, y, az + nz,
+                ax - nx, y, az - nz,
+                bx + nx, y, bz + nz,
+                bx - nx, y, bz - nz
+            );
+            indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+        }
+    });
+    if (!positions.length) return null;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+        color: 0x3ee0d4,
+        emissive: 0x14968c,
+        emissiveIntensity: 0.7,
+        roughness: 0.22,
+        metalness: 0.06,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+    }));
+    mesh.raycast = function () {};
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    return mesh;
 }
 
 function main() {
@@ -934,6 +941,7 @@ function main() {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
             mesh.userData.slug = slug;
+            const lid = materials[1];
             const root = new THREE.Group();
             const lift = new THREE.Group();
             root.add(lift);
@@ -979,6 +987,7 @@ function main() {
                 root: root,
                 lift: lift,
                 mesh: mesh,
+                lid: lid,
                 gold: gold.material,
                 footprint: footprint.material,
                 footprintAqua: footprintAqua.material,
@@ -998,22 +1007,26 @@ function main() {
             districts.push(district);
             bySlug[slug] = district;
             pickables.push(mesh);
-            const landmark = makeLandmark(slug);
-            landmark.group.position.set(centroid[0], BLOCK + 0.012, -centroid[1]);
-            lift.add(landmark.group);
-            landmark.group.traverse(function (obj) {
+            const settlement = makeSettlement(slug);
+            const fit = Math.min(box.maxX - box.minX, box.maxY - box.minY);
+            const scale = Math.max(0.62, Math.min(1.35, fit / 1.05));
+            settlement.group.scale.setScalar(scale);
+            settlement.group.position.set(centroid[0], BLOCK + 0.01, -centroid[1]);
+            lift.add(settlement.group);
+            settlement.group.traverse(function (obj) {
                 if (obj.isMesh) {
                     obj.castShadow = true;
                     obj.receiveShadow = true;
                 }
             });
-            district.landmark = landmark.group;
-            district.spinners = landmark.spinners;
-            district.labelY = BLOCK * 0.55;
-            district.pillEl = makeDistrictPill(district);
-            attachDiorama(district, lift);
+            district.landmark = settlement.group;
+            district.spinners = settlement.spinners;
+            district.labelY = BLOCK + 0.16 * scale;
+            makeDistrictMarks(district);
         });
         addRoads();
+        const river = makeRiverRibbon(rivers);
+        if (river) mapGroup.add(river);
         centerMapGroup();
     }
 
@@ -1044,25 +1057,38 @@ function main() {
         mapHome.copy(mapGroup.position);
     }
 
-    function makeDistrictPill(district) {
-        const el = document.createElement("div");
-        el.className = "teskilat-map__pill";
-        const name = document.createElement("p");
-        name.className = "teskilat-map__pill-name";
+    function makeDistrictMarks(district) {
+        const pin = document.createElement("div");
+        pin.className = "teskilat-map__pin";
+        const mark = document.createElement("span");
+        mark.className = "teskilat-map__pin-mark";
+        mark.setAttribute("aria-hidden", "true");
+        const name = document.createElement("span");
+        name.className = "teskilat-map__pin-name";
         name.textContent = district.name;
+        pin.append(mark, name);
+        const card = document.createElement("div");
+        card.className = "teskilat-map__card";
+        card.hidden = true;
+        const cardName = document.createElement("p");
+        cardName.className = "teskilat-map__card-name";
+        cardName.textContent = district.name;
         const state = document.createElement("p");
-        state.className = "teskilat-map__pill-state";
-        el.append(name, state);
-        labelsRoot.appendChild(el);
+        state.className = "teskilat-map__card-state";
+        card.append(cardName, state);
+        labelsRoot.append(pin, card);
+        district.pinEl = pin;
+        district.cardEl = card;
         district.nameEl = name;
+        district.cardNameEl = cardName;
         district.stateEl = state;
-        return el;
     }
 
     function syncLabel(district) {
         const dialog = dialogs[district.slug];
         const name = (dialog && dialog.name) || district.name;
         if (district.nameEl.textContent !== name) district.nameEl.textContent = name;
+        if (district.cardNameEl.textContent !== name) district.cardNameEl.textContent = name;
         const durum = gorevDurum(dialog);
         if (district.stateEl.textContent !== durum) district.stateEl.textContent = durum;
     }
@@ -1076,13 +1102,17 @@ function main() {
             point.set(district.centroid.x, district.labelY, district.centroid.z);
             district.lift.localToWorld(point);
             point.project(camera);
-            const el = district.pillEl;
             const off = point.z < -1 || point.z > 1;
-            el.hidden = off;
+            const on = district.slug === hover;
+            district.pinEl.hidden = off;
+            district.cardEl.hidden = off || !on;
             if (off) return;
-            el.style.left = (point.x * 0.5 + 0.5) * width + "px";
-            el.style.top = (-point.y * 0.5 + 0.5) * height + "px";
-            el.classList.toggle("is-open", district.slug === hover);
+            const left = (point.x * 0.5 + 0.5) * width + "px";
+            const top = (-point.y * 0.5 + 0.5) * height + "px";
+            district.pinEl.style.left = left;
+            district.pinEl.style.top = top;
+            district.cardEl.style.left = left;
+            district.cardEl.style.top = top;
         });
     }
 
@@ -1374,9 +1404,11 @@ function main() {
             district.root.position.x = shakeX;
             district.root.position.z = shakeZ;
             const glow = Math.max(0, Math.min(1, district.y / LIFT));
-            district.gold.emissive.setHex(BORDER);
-            district.gold.emissiveIntensity = 0.4 + glow * 0.7;
-            district.footprint.opacity = glow * 0.5;
+            district.gold.emissive.setRGB(0.96, 0.82 - glow * 0.08, 0.54 - glow * 0.22);
+            district.gold.emissiveIntensity = 0.35 + glow * 1.65;
+            district.lid.emissive.setHex(0xf0c36a);
+            district.lid.emissiveIntensity = glow * 0.62;
+            district.footprint.opacity = glow * 0.55;
             district.footprintAqua.opacity = glow * 0.28;
             district.ground.opacity = glow * 0.85;
             if (!reduced && district.spinners) {
