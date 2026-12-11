@@ -1,11 +1,10 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 // Parent Teşkilat alanı welcome only. Isometric-ish view: 42° elevation (about 45°),
 // 45° azimuth, slight perspective. The group yaws +90° so the province lies with
 // Yunusemre and Şehzadeler at the bottom-left and Demirci and Selendi at the top-right.
-// Box3 recenters the group on the origin; the camera and OrbitControls look at (0,0,0).
-// Hover lifts a district by 0.4. Click calls TeskilatMerkez.
+// Box3 recenters the group on the origin. The camera is locked on (0,0,0);
+// there is no orbit. Hover lifts a district by 0.4. Click calls TeskilatMerkez.
 
 const GOLD = 0xc4a574;
 const TURQUOISE = 0x5f948f;
@@ -25,6 +24,8 @@ const AZIMUTH = (45 * Math.PI) / 180;
 const YAW = Math.PI / 2;
 const MAP_SCALE = 1.5;
 const VIEW_FILL = 0.8;
+const SPRITE_GAIN = 2.35;
+const BORDER_WIDTH = 0.04;
 const DIORAMA_SLUGS = [
     "yunusemre", "sehzadeler", "salihli", "soma", "akhisar", "alasehir", "kula",
     "demirci", "turgutlu", "kirkagac", "gordes", "golmarmara", "koprubasi",
@@ -75,29 +76,35 @@ function mixChannel(a, b, t) {
 }
 
 function terrainRgb(h) {
-    const valley = [90, 104, 70];
-    const mid = [198, 176, 138];
-    const high = [122, 96, 68];
-    const gold = [196, 165, 116];
+    const water = [72, 214, 204];
+    const valley = [138, 196, 92];
+    const mid = [226, 204, 162];
+    const ridge = [186, 150, 112];
+    const cream = [244, 228, 196];
     let r;
     let g;
     let b;
-    if (h < 0.52) {
-        const t = h / 0.52;
+    if (h < 0.36) {
+        const t = h / 0.36;
+        r = mixChannel(water[0], valley[0], t);
+        g = mixChannel(water[1], valley[1], t);
+        b = mixChannel(water[2], valley[2], t);
+    } else if (h < 0.7) {
+        const t = (h - 0.36) / 0.34;
         r = mixChannel(valley[0], mid[0], t);
         g = mixChannel(valley[1], mid[1], t);
         b = mixChannel(valley[2], mid[2], t);
     } else {
-        const t = (h - 0.52) / 0.48;
-        r = mixChannel(mid[0], high[0], t);
-        g = mixChannel(mid[1], high[1], t);
-        b = mixChannel(mid[2], high[2], t);
-    }
-    if (h > 0.74) {
-        const t = ((h - 0.74) / 0.26) * 0.55;
-        r = mixChannel(r, gold[0], t);
-        g = mixChannel(g, gold[1], t);
-        b = mixChannel(b, gold[2], t);
+        const t = Math.min(1, (h - 0.7) / 0.3);
+        r = mixChannel(mid[0], ridge[0], t);
+        g = mixChannel(mid[1], ridge[1], t);
+        b = mixChannel(mid[2], ridge[2], t);
+        if (h > 0.84) {
+            const k = Math.min(1, (h - 0.84) / 0.16);
+            r = mixChannel(r, cream[0], k);
+            g = mixChannel(g, cream[1], k);
+            b = mixChannel(b, cream[2], k);
+        }
     }
     return [r, g, b];
 }
@@ -119,17 +126,15 @@ function readDialogs() {
     return bySlug;
 }
 
-function labelCaption(dialog, fallbackName) {
-    const name = (dialog && dialog.name) || fallbackName || "";
+function gorevDurum(dialog) {
     const live = dialog && dialog.live;
-    if (!live || !live.length) return name;
-    const durum = live
+    if (!live || !live.length) return "";
+    return live
         .map(function (task) {
             return task && task.state ? String(task.state) : "";
         })
         .filter(Boolean)
         .join(" · ");
-    return durum ? name + " | " + durum : name;
 }
 
 function hasLive(dialog) {
@@ -289,13 +294,13 @@ function makeSoilTexture() {
     canvas.height = 128;
     const ctx = canvas.getContext("2d");
     const bands = [
-        [0, 16, "#3a2c22"],
-        [16, 34, "#6b4e34"],
-        [34, 46, "#5a554c"],
-        [46, 68, "#7d5a3a"],
-        [68, 82, "#2f2c29"],
-        [82, 104, "#8a6844"],
-        [104, 128, "#4a382c"],
+        [0, 16, "#e7d3b4"],
+        [16, 34, "#f3e6cf"],
+        [34, 46, "#d9c4a2"],
+        [46, 68, "#f7efe2"],
+        [68, 82, "#e4cba6"],
+        [82, 104, "#fff6ea"],
+        [104, 128, "#d8b88a"],
     ];
     bands.forEach(function (band) {
         ctx.fillStyle = band[2];
@@ -304,7 +309,7 @@ function makeSoilTexture() {
     for (let i = 0; i < 220; i++) {
         const x = (i * 47) % 128;
         const y = (i * 29) % 128;
-        ctx.fillStyle = i % 4 === 0 ? "rgba(196,165,116,0.38)" : "rgba(32,28,24,0.38)";
+        ctx.fillStyle = i % 4 === 0 ? "rgba(255,248,236,0.7)" : "rgba(176,132,86,0.28)";
         ctx.fillRect(x, y, i % 5 === 0 ? 3 : 2, 2);
     }
     const texture = new THREE.CanvasTexture(canvas);
@@ -329,10 +334,11 @@ function makeTerrainTexture(ring, box, riverLines) {
         for (let px = 0; px < size; px++) {
             const x = box.minX + ((px + 0.5) / size) * spanX;
             const rgb = terrainRgb(relief(x, y));
+            const grain = (hash2(px, py) - 0.5) * 28;
             const index = (py * size + px) * 4;
-            image.data[index] = rgb[0];
-            image.data[index + 1] = rgb[1];
-            image.data[index + 2] = rgb[2];
+            image.data[index] = Math.max(0, Math.min(255, rgb[0] + grain));
+            image.data[index + 1] = Math.max(0, Math.min(255, rgb[1] + grain));
+            image.data[index + 2] = Math.max(0, Math.min(255, rgb[2] + grain * 0.65));
             image.data[index + 3] = 255;
         }
     }
@@ -360,12 +366,15 @@ function makeTerrainTexture(ring, box, riverLines) {
                 } else ctx.lineTo(px, py);
             }
         });
-        const pixelWidth = Math.max(1.6, (0.03 / spanX) * size);
-        ctx.strokeStyle = "rgba(58, 72, 48, 0.55)";
-        ctx.lineWidth = pixelWidth * 3.6;
+        const pixelWidth = Math.max(2.2, (0.045 / spanX) * size);
+        ctx.strokeStyle = "rgba(186, 255, 246, 0.72)";
+        ctx.lineWidth = pixelWidth * 4.4;
         ctx.stroke();
-        ctx.strokeStyle = "#3f7578";
-        ctx.lineWidth = pixelWidth;
+        ctx.strokeStyle = "#5ef0e4";
+        ctx.lineWidth = pixelWidth * 2.1;
+        ctx.stroke();
+        ctx.strokeStyle = "#f4fffd";
+        ctx.lineWidth = Math.max(1.4, pixelWidth * 0.55);
         ctx.stroke();
         ctx.restore();
     }
@@ -382,6 +391,105 @@ function linePositions(ring, y) {
         positions.push(ring[i][0], y, -ring[i][1], next[0], y, -next[1]);
     }
     return positions;
+}
+
+function makeBorderRibbon(ring, y, width) {
+    const half = width * 0.5;
+    const positions = [];
+    const indices = [];
+    for (let i = 0; i < ring.length; i++) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        const ax = a[0];
+        const az = -a[1];
+        const bx = b[0];
+        const bz = -b[1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const len = Math.hypot(dx, dz);
+        if (len < 1e-6) continue;
+        const nx = (-dz / len) * half;
+        const nz = (dx / len) * half;
+        const base = positions.length / 3;
+        positions.push(
+            ax + nx, y, az + nz,
+            ax - nx, y, az - nz,
+            bx + nx, y, bz + nz,
+            bx - nx, y, bz - nz
+        );
+        indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshStandardMaterial({
+        color: 0xfff6e8,
+        emissive: 0xe2b15a,
+        emissiveIntensity: 0.8,
+        roughness: 0.32,
+        metalness: 0.12,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.raycast = function () {};
+    return mesh;
+}
+
+function makeRoad(a, b) {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.04) return null;
+    const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, 0.006, len),
+        new THREE.MeshStandardMaterial({
+            color: 0xfff4e4,
+            emissive: 0xc4a574,
+            emissiveIntensity: 0.28,
+            roughness: 0.55,
+            metalness: 0.04,
+        })
+    );
+    mesh.position.set((a.x + b.x) / 2, BLOCK + 0.02, (a.z + b.z) / 2);
+    mesh.rotation.y = Math.atan2(dx, dz);
+    mesh.raycast = function () {};
+    return mesh;
+}
+
+function makeContactShadow(x, z, width) {
+    if (!makeContactShadow.material) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        const glow = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+        glow.addColorStop(0, "rgba(28, 24, 20, 0.42)");
+        glow.addColorStop(0.42, "rgba(28, 24, 20, 0.2)");
+        glow.addColorStop(1, "rgba(28, 24, 20, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 128, 128);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        makeContactShadow.material = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+        });
+        makeContactShadow.geometry = new THREE.CircleGeometry(0.5, 28);
+    }
+    const mesh = new THREE.Mesh(makeContactShadow.geometry, makeContactShadow.material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.scale.set(width * 0.62, width * 0.3, 1);
+    mesh.position.set(x, BLOCK + 0.02, z);
+    mesh.raycast = function () {};
+    return mesh;
 }
 
 function makeLines(ring, y, color, opacity) {
@@ -608,12 +716,14 @@ function attachDiorama(district, lift) {
             });
             const sprite = new THREE.Sprite(material);
             const aspect = image.width / image.height;
-            const longSide = 0.3;
+            const longSide = 0.3 * SPRITE_GAIN;
             const width = aspect >= 1 ? longSide : longSide * aspect;
             const height = aspect >= 1 ? longSide / aspect : longSide;
             sprite.scale.set(width, height, 1);
-            sprite.position.set(district.centroid.x, BLOCK + height * 0.5, district.centroid.z);
+            sprite.center.set(0.5, 0.15);
+            sprite.position.set(district.centroid.x, BLOCK + height * 0.15, district.centroid.z);
             sprite.raycast = function () {};
+            lift.add(makeContactShadow(district.centroid.x, district.centroid.z, width));
             lift.add(sprite);
             if (district.landmark) district.landmark.visible = false;
         },
@@ -642,8 +752,8 @@ function main() {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 80);
-    scene.add(new THREE.HemisphereLight(0xf6f0e6, 0x6e5742, 0.78));
-    const sun = new THREE.DirectionalLight(0xfff6ea, 1.2);
+    scene.add(new THREE.HemisphereLight(0xfff8ee, 0xd8c4a4, 1.05));
+    const sun = new THREE.DirectionalLight(0xfff6ea, 1.45);
     sun.position.set(-5.5, 8.5, 3.2);
     scene.add(sun);
     const rim = new THREE.DirectionalLight(TURQUOISE, 0.22);
@@ -656,17 +766,11 @@ function main() {
     scene.add(mapGroup);
     const mapHome = new THREE.Vector3();
     let baseShakeStart = null;
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.enablePan = false;
-    controls.target.set(0, 0, 0);
-    controls.maxPolarAngle = Math.PI / 2.05;
-    controls.update();
     const soilTexture = makeSoilTexture();
     const soilMaterial = new THREE.MeshStandardMaterial({
         map: soilTexture,
-        roughness: 1,
+        color: 0xfff8ef,
+        roughness: 0.68,
         metalness: 0,
     });
 
@@ -752,7 +856,8 @@ function main() {
                 soilMaterial,
                 new THREE.MeshStandardMaterial({
                     map: terrain,
-                    roughness: 0.94,
+                    color: 0xfffaf4,
+                    roughness: 0.72,
                     metalness: 0.02,
                 }),
             ];
@@ -762,10 +867,8 @@ function main() {
             const lift = new THREE.Group();
             root.add(lift);
             lift.add(mesh);
-            const gold = makeLines(ring, BLOCK + 0.012, GOLD, 0.78);
-            const aqua = makeLines(ring, BLOCK + 0.012, TURQUOISE, 0.32);
+            const gold = makeBorderRibbon(ring, BLOCK + 0.02, BORDER_WIDTH);
             lift.add(gold);
-            lift.add(aqua);
             const footprint = new THREE.Mesh(
                 new THREE.ShapeGeometry(shape),
                 new THREE.MeshBasicMaterial({
@@ -806,7 +909,6 @@ function main() {
                 lift: lift,
                 mesh: mesh,
                 gold: gold.material,
-                aqua: aqua.material,
                 footprint: footprint.material,
                 footprintAqua: footprintAqua.material,
                 ground: ground.material,
@@ -828,11 +930,28 @@ function main() {
             lift.add(landmark.group);
             district.landmark = landmark.group;
             district.spinners = landmark.spinners;
-            district.labelY = BLOCK + landmark.height + 0.05;
+            district.labelY = BLOCK + Math.max(landmark.height, 0.3 * SPRITE_GAIN) + 0.1;
             district.labelEl = makeDistrictLabel(district);
+            district.cardEl = makeDistrictCard(district);
             attachDiorama(district, lift);
         });
+        addRoads();
         centerMapGroup();
+    }
+
+    function addRoads() {
+        const seen = {};
+        districts.forEach(function (district) {
+            (district.neighbors || []).forEach(function (id) {
+                const other = bySlug[id];
+                if (!other) return;
+                const key = district.slug < id ? district.slug + "|" + id : id + "|" + district.slug;
+                if (seen[key]) return;
+                seen[key] = true;
+                const road = makeRoad(district.centroid, other.centroid);
+                if (road) mapGroup.add(road);
+            });
+        });
     }
 
     function centerMapGroup() {
@@ -850,17 +969,42 @@ function main() {
     function makeDistrictLabel(district) {
         const el = document.createElement("div");
         el.className = "teskilat-map__label";
+        const dot = document.createElement("span");
+        dot.className = "teskilat-map__label-dot";
+        dot.setAttribute("aria-hidden", "true");
         const name = document.createElement("p");
         name.className = "teskilat-map__label-name";
-        el.appendChild(name);
+        name.textContent = district.name;
+        el.append(dot, name);
         labelsRoot.appendChild(el);
         district.nameEl = name;
         return el;
     }
 
+    function makeDistrictCard(district) {
+        const el = document.createElement("div");
+        el.className = "teskilat-map__card";
+        el.hidden = true;
+        const name = document.createElement("p");
+        name.className = "teskilat-map__card-name";
+        name.textContent = district.name;
+        const state = document.createElement("p");
+        state.className = "teskilat-map__card-state";
+        el.append(name, state);
+        labelsRoot.appendChild(el);
+        district.cardNameEl = name;
+        district.cardStateEl = state;
+        return el;
+    }
+
     function syncLabel(district) {
-        const line = labelCaption(dialogs[district.slug], district.name);
-        if (district.nameEl.textContent !== line) district.nameEl.textContent = line;
+        const dialog = dialogs[district.slug];
+        const name = (dialog && dialog.name) || district.name;
+        if (district.nameEl.textContent !== name) district.nameEl.textContent = name;
+        if (district.cardNameEl.textContent !== name) district.cardNameEl.textContent = name;
+        const durum = gorevDurum(dialog);
+        district.cardStateEl.textContent = durum;
+        district.cardStateEl.hidden = !durum;
     }
 
     function placeLabels() {
@@ -872,13 +1016,19 @@ function main() {
             point.set(district.centroid.x, district.labelY, district.centroid.z);
             district.lift.localToWorld(point);
             point.project(camera);
-            const el = district.labelEl;
             const off = point.z < -1 || point.z > 1;
-            el.hidden = off;
+            const on = district.slug === hover;
+            const el = district.labelEl;
+            const card = district.cardEl;
+            el.hidden = off || on;
+            card.hidden = off || !on;
             if (off) return;
-            el.style.left = (point.x * 0.5 + 0.5) * width + "px";
-            el.style.top = (-point.y * 0.5 + 0.5) * height + "px";
-            el.classList.toggle("is-clear", district.slug === hover);
+            const left = (point.x * 0.5 + 0.5) * width + "px";
+            const top = (-point.y * 0.5 + 0.5) * height + "px";
+            el.style.left = left;
+            el.style.top = top;
+            card.style.left = left;
+            card.style.top = top;
         });
     }
 
@@ -903,7 +1053,6 @@ function main() {
             camera.far = distance * 8;
             camera.updateProjectionMatrix();
             camera.updateMatrixWorld();
-            controls.target.set(0, 0, 0);
         }
         function bounds() {
             let minX = Infinity;
@@ -931,7 +1080,6 @@ function main() {
             dist *= covered / (VIEW_FILL * 2);
             place(dist);
         }
-        controls.update();
     }
 
     function resize() {
@@ -963,8 +1111,6 @@ function main() {
         districts.forEach(function (district) {
             const on = district.slug === slug;
             district.target = on ? LIFT : 0;
-            district.gold.opacity = on ? 1 : 0.74;
-            district.aqua.opacity = on ? 0.9 : 0.3;
         });
         renderer.domElement.style.cursor = slug ? "pointer" : "default";
         if (slug) separate(slug);
@@ -1113,6 +1259,8 @@ function main() {
             district.root.position.x = shakeX;
             district.root.position.z = shakeZ;
             const glow = Math.max(0, Math.min(1, district.y / LIFT));
+            district.gold.emissive.setRGB(0.86 + glow * 0.14, 0.58 + glow * 0.16, 0.22 - glow * 0.1);
+            district.gold.emissiveIntensity = 0.75 + glow * 1.55;
             district.footprint.opacity = glow * 0.5;
             district.footprintAqua.opacity = glow * 0.28;
             district.ground.opacity = glow * 0.85;
@@ -1132,8 +1280,6 @@ function main() {
         }
         mapGroup.position.x = mapHome.x + baseX;
         mapGroup.position.z = mapHome.z + baseZ;
-        controls.target.set(0, 0, 0);
-        controls.update();
         updateSpills(dt, now);
         updateParticles(dt, now);
         placeLabels();

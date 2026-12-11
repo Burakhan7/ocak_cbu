@@ -3063,9 +3063,13 @@ body.teskilat-board--map .teskilat-board__shell > .teskilat-map {
   min-height: 0;
   margin: 0;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 78% 46% at 50% 42%, rgba(201, 181, 154, 0.38), transparent 72%),
-    var(--home-paper-2);
+  background-color: var(--home-paper-2);
+  background-image:
+    linear-gradient(30deg, rgba(196, 165, 116, 0.18) 1px, transparent 1px),
+    linear-gradient(-30deg, rgba(95, 148, 143, 0.14) 1px, transparent 1px),
+    radial-gradient(ellipse 78% 46% at 50% 42%, rgba(201, 181, 154, 0.34), transparent 72%);
+  background-size: 46px 26px, 46px 26px, auto;
+  background-position: center;
 }
 
 body.teskilat-board--map .teskilat-board__alert {
@@ -3108,7 +3112,7 @@ body.teskilat-board--map .teskilat-board__catalog {
 }
 
 .teskilat-map__hud,
-.teskilat-map__label {
+.teskilat-map__card {
   color: var(--home-on-light);
   background: rgba(251, 248, 244, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.82);
@@ -3152,30 +3156,74 @@ body.teskilat-board--map .teskilat-board__catalog {
 .teskilat-map__label {
   position: absolute;
   z-index: 1;
-  max-width: 8.75rem;
+  display: inline-flex;
+  align-items: center;
+  max-width: 7.5rem;
   margin: 0;
-  padding: 0.28rem 0.45rem 0.32rem;
-  font-size: 0.75rem;
+  padding: 0;
+  color: #1c1814;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15;
   pointer-events: none;
-  border-top: 2px solid #c4a574;
-  border-radius: 0.85rem;
-  opacity: 0.78;
-  transform: translate(-50%, calc(-100% - 10px));
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transform: translate(-50%, calc(-100% - 4px));
 }
 
-.teskilat-map__label.is-clear {
-  z-index: 2;
-  opacity: 1;
+.teskilat-map__label-dot {
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.32rem;
+  background: #e7c27a;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgba(255, 248, 236, 0.92),
+    0 0 8px rgba(196, 165, 116, 0.85);
 }
 
-.teskilat-map__label[hidden] {
+.teskilat-map__label[hidden],
+.teskilat-map__card[hidden] {
   display: none !important;
 }
 
 .teskilat-map__label-name {
   margin: 0;
   font-weight: 700;
+  line-height: 1.15;
+  text-shadow:
+    0 1px 0 rgba(255, 248, 236, 0.95),
+    0 0 6px rgba(255, 248, 236, 0.9);
+}
+
+.teskilat-map__card {
+  position: absolute;
+  z-index: 3;
+  min-width: 9.5rem;
+  max-width: 16rem;
+  margin: 0;
+  padding: 0.85rem 1rem 0.95rem;
+  pointer-events: none;
+  border-top: 3px solid #e2b15a;
+  border-radius: 1.05rem;
+  transform: translate(-50%, calc(-100% - 16px));
+}
+
+.teskilat-map__card-name {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
   line-height: 1.2;
+}
+
+.teskilat-map__card-state {
+  margin: 0.35rem 0 0;
+  color: #3f746f;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .teskilat-map__label-task {
