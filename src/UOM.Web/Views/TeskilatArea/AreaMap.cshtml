@@ -1,0 +1,96 @@
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@model TeskilatBoardPageModel
+@{
+    ViewData["Title"] = "Teşkilat alanı";
+    Layout = null;
+    var dialogJson = JsonSerializer.Serialize(Model.Dialogs, new JsonSerializerOptions
+    {
+        Encoder = JavaScriptEncoder.Default,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    });
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teşkilat alanı</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="teskilat-board teskilat-board--map">
+<div class="teskilat-board__shell">
+    <partial name="_Topbar" />
+
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="teskilat-board__alert" role="alert">@Model.Error</p>
+    }
+
+    <section class="teskilat-map" id="teskilat-map" data-geojson="/maps/manisa-ilceler.geojson" aria-label="İlçeler">
+        <aside class="teskilat-map__hud">
+            <p class="teskilat-map__hud-kicker">Teşkilat alanı</p>
+            <p>Giriş yapan: <strong>@Model.Name</strong></p>
+            <p>Rütbe: <strong>@Model.Rank</strong></p>
+        </aside>
+        <div class="teskilat-map__stage" id="teskilat-map-stage"></div>
+        <div class="teskilat-map__label" id="teskilat-map-label" hidden>
+            <p class="teskilat-map__label-name"></p>
+            <p class="teskilat-map__label-task" hidden></p>
+        </div>
+    </section>
+</div>
+<div class="teskilat-dialog" id="teskilat-dialog" hidden>
+    <div class="teskilat-dialog__frame" role="dialog" aria-modal="true" aria-labelledby="teskilat-dialog-title">
+        <header class="teskilat-dialog__bar">
+            <button type="button" class="teskilat-dialog__back" id="teskilat-dialog-back" hidden>Geri</button>
+            <span class="teskilat-board__logo teskilat-board__logo--card" id="teskilat-dialog-badge" aria-hidden="true"></span>
+            <div class="teskilat-dialog__heading">
+                <h2 id="teskilat-dialog-title"></h2>
+                <p class="teskilat-dialog__state" id="teskilat-dialog-state"></p>
+                <div class="teskilat-dialog__tasks" id="teskilat-dialog-tasks"></div>
+            </div>
+            <button type="button" class="teskilat-dialog__close" id="teskilat-dialog-close" aria-label="Kapat">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            </button>
+        </header>
+        <div class="teskilat-dialog__actions" id="teskilat-dialog-actions" hidden>
+            <button type="button" class="btn teskilat-dialog__action" data-act="bitir">Görevi bitir ve kaydet</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="askiya">Görevi askıya al</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="sil">Görevi sil</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="devam">Göreve devam et</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="arsiv-devam">Göreve devam et</button>
+            <button type="button" class="btn teskilat-dialog__action" data-act="arsiv-sil">Sil</button>
+        </div>
+        <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
+        <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
+        <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
+        <form class="teskilat-dialog__composer" id="teskilat-dialog-composer" hidden>
+            @Html.AntiForgeryToken()
+            <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
+            <button type="button" class="teskilat-dialog__voice" id="teskilat-dialog-voice" aria-label="Ses" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.5a2.2 2.2 0 0 0-2.2 2.2v5.1a2.2 2.2 0 0 0 4.4 0V6.7A2.2 2.2 0 0 0 12 4.5z" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M7.2 11.2a4.8 4.8 0 0 0 9.6 0M12 16v3.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            </button>
+            <button type="button" class="teskilat-dialog__file" id="teskilat-dialog-file-button" aria-label="Dosya">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.2 12.8l6.3-6.3a2.6 2.6 0 0 1 3.7 3.7l-7.6 7.6a4 4 0 0 1-5.7-5.7l7.2-7.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <input type="file" id="teskilat-dialog-file" name="dosya" hidden accept="image/*,video/*,audio/*,.pdf,.docx,.pptx,.xlsx,.zip,.webp,.gif,.png,.jpg,.jpeg" />
+            <button type="submit" class="btn btn-primary">Gönder</button>
+        </form>
+    </div>
+</div>
+<script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
+<script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
+@* The built-in script tag helper binds type=importmap and drops that attribute when the map has a body. The ! opts this element out; CspNonceMiddleware fills the placeholder. *@
+<!script type="importmap" nonce="__UOM_CSP_NONCE__">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</!script>
+<script type="module" src="~/js/teskilat-map.js" asp-append-version="true"></script>
+</body>
+</html>

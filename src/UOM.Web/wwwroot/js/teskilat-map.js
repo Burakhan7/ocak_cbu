@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
-// Parent merkez only. Isometric-ish view: 42° elevation (about 45°), 45° azimuth,
-// slight perspective. Hover lifts a district by 0.35 with a custom spring.
+// Parent Teşkilat alanı welcome only. Isometric-ish view: 42° elevation (about 45°),
+// 45° azimuth, slight perspective. The group yaws +90° so the province lies with
+// Yunusemre and Şehzadeler at the bottom-left and Demirci and Selendi at the top-right.
+// Hover lifts a district by 0.35 with a custom spring.
 // The first 400ms spills 40–60 soil crumbs; neighbors that share an edge shake
 // about 0.015 on X/Z for about 250ms. Click calls TeskilatMerkez.
 
@@ -20,6 +22,8 @@ const COS = Math.cos((LAT0 * Math.PI) / 180);
 const KM = 111.32;
 const ELEVATION = (42 * Math.PI) / 180;
 const AZIMUTH = (45 * Math.PI) / 180;
+const YAW = Math.PI / 2;
+const MAP_FILL = 0.78;
 const PARTICLE_SLOTS = 64;
 const CRUMBS = [0x6b4e32, 0x8a6244, 0x5c5348, 0x4a433c, 0x7a756e, 0xc4a574];
 
@@ -474,6 +478,7 @@ function main() {
     scene.add(rim);
 
     const mapGroup = new THREE.Group();
+    mapGroup.rotation.y = YAW;
     scene.add(mapGroup);
     const soilTexture = makeSoilTexture();
     const soilMaterial = new THREE.MeshStandardMaterial({
@@ -645,19 +650,54 @@ function main() {
         if (box.isEmpty()) return;
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
-        const radius = 0.5 * Math.hypot(size.x, size.z);
+        const radius = 0.5 * Math.hypot(size.x, size.y, size.z);
         const fov = (camera.fov * Math.PI) / 180;
         let dist = radius / Math.sin(fov / 2);
-        dist *= 1.12;
-        camera.position.set(
-            center.x + dist * Math.cos(ELEVATION) * Math.sin(AZIMUTH),
-            center.y + dist * Math.sin(ELEVATION),
-            center.z + dist * Math.cos(ELEVATION) * Math.cos(AZIMUTH)
-        );
-        camera.lookAt(center.x, center.y + BLOCK * 0.2, center.z);
-        camera.near = Math.max(0.05, dist / 100);
-        camera.far = dist * 8;
-        camera.updateProjectionMatrix();
+        const lookY = center.y + BLOCK * 0.2;
+        const dirX = Math.cos(ELEVATION) * Math.sin(AZIMUTH);
+        const dirY = Math.sin(ELEVATION);
+        const dirZ = Math.cos(ELEVATION) * Math.cos(AZIMUTH);
+        const corner = new THREE.Vector3();
+        const xs = [box.min.x, box.max.x];
+        const ys = [box.min.y, box.max.y];
+        const zs = [box.min.z, box.max.z];
+        function place(distance) {
+            camera.position.set(
+                center.x + distance * dirX,
+                center.y + distance * dirY,
+                center.z + distance * dirZ
+            );
+            camera.lookAt(center.x, lookY, center.z);
+            camera.near = Math.max(0.05, distance / 100);
+            camera.far = distance * 8;
+            camera.updateProjectionMatrix();
+            camera.updateMatrixWorld();
+        }
+        function coveredSpan() {
+            let minX = Infinity;
+            let maxX = -Infinity;
+            let minY = Infinity;
+            let maxY = -Infinity;
+            xs.forEach(function (x) {
+                ys.forEach(function (y) {
+                    zs.forEach(function (z) {
+                        corner.set(x, y, z).project(camera);
+                        if (corner.x < minX) minX = corner.x;
+                        if (corner.x > maxX) maxX = corner.x;
+                        if (corner.y < minY) minY = corner.y;
+                        if (corner.y > maxY) maxY = corner.y;
+                    });
+                });
+            });
+            return Math.max(maxX - minX, maxY - minY);
+        }
+        place(dist);
+        for (let pass = 0; pass < 2; pass++) {
+            const covered = coveredSpan();
+            if (covered < 0.05) break;
+            dist *= covered / (MAP_FILL * 2);
+            place(dist);
+        }
     }
 
     function resize() {

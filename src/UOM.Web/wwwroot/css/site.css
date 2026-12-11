@@ -3025,8 +3025,7 @@ body.teskilat-board .btn-primary {
   transform: none;
 }
 
-/* Parent merkez: the 3D map is the view under the sticky teşkilat nav.
-   The pool and catalog stay in the document for görev, hesap, and dialog actions. */
+/* Teşkilat alanı welcome: the 3D map fills the view under the sticky nav. */
 html:has(body.teskilat-board--map),
 html.teskilat-map-page {
   height: 100%;

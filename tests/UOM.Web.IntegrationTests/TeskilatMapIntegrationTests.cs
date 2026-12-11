@@ -20,25 +20,34 @@ public class TeskilatMapIntegrationTests
     private const string ChildPassword = "AhmetliHarita!2026";
 
     [Fact]
-    public async Task Parent_merkez_includes_the_map_module_and_geojson_and_a_child_does_not()
+    public async Task Parent_welcome_includes_the_map_module_and_geojson_and_pano_and_a_child_do_not()
     {
         using var factory = CreateFactory();
         var ahmetliId = await SeedAsync(factory.Services);
 
         var parent = CreateClient(factory);
-        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
-        var board = await parent.GetStringAsync("/teskilat-alani/merkez");
-        board.Should().Contain("teskilat-map.js");
-        board.Should().Contain("type=\"module\"");
-        board.Should().Contain("type=\"importmap\"");
-        board.Should().Contain("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
-        board.Should().Contain("data-geojson=\"/maps/manisa-ilceler.geojson\"");
-        board.Should().Contain("teskilat-dialog.js");
-        board.Should().Contain("id=\"teskilat-dialog\"");
-        board.Should().NotContain("tailwind");
-        board.Should().NotContain("unpkg.com");
+        var welcome = await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+        welcome.Should().Contain("teskilat-map.js");
+        welcome.Should().Contain("type=\"module\"");
+        welcome.Should().Contain("type=\"importmap\"");
+        welcome.Should().Contain("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
+        welcome.Should().Contain("data-geojson=\"/maps/manisa-ilceler.geojson\"");
+        welcome.Should().Contain("teskilat-dialog.js");
+        welcome.Should().Contain("id=\"teskilat-dialog\"");
+        welcome.Should().NotContain("tailwind");
+        welcome.Should().NotContain("unpkg.com");
 
-        var hud = Between(board, "teskilat-map__hud", "teskilat-map__stage");
+        var pano = await parent.GetStringAsync("/teskilat-alani/merkez");
+        pano.Should().NotContain("teskilat-map.js");
+        pano.Should().NotContain("type=\"importmap\"");
+        pano.Should().NotContain("three@0.170.0");
+        pano.Should().NotContain("manisa-ilceler.geojson");
+        pano.Should().NotContain("teskilat-board--map");
+        pano.Should().Contain("teskilat-pool.js");
+        pano.Should().Contain("id=\"teskilat-dialog\"");
+        pano.Should().Contain("Görev ekle");
+
+        var hud = Between(welcome, "teskilat-map__hud", "teskilat-map__stage");
         hud.Should().Contain("Teşkilat alanı");
         hud.Should().Contain("Giriş yapan:");
         hud.Should().Contain(">Yunusemre<");

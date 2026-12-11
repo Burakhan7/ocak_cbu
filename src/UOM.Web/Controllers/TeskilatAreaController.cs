@@ -83,6 +83,11 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Login));
         }
 
+        if (account.Rank == TeskilatRank.Parent)
+        {
+            return View("AreaMap", await BoardPageAsync(account, cancellationToken));
+        }
+
         return View(HomeModel(account));
     }
 
@@ -432,13 +437,18 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Login));
         }
 
+        return View(await BoardPageAsync(account, cancellationToken));
+    }
+
+    private async Task<TeskilatBoardPageModel> BoardPageAsync(TeskilatAccount account, CancellationToken cancellationToken)
+    {
         var board = await tasks.GetBoardDistrictsAsync(cancellationToken);
         var dialogs = await messages.DialogsForDistrictsAsync(
             account.Id,
             board.Districts.Select(district => (district.Slug, district.AccountId)).ToList(),
             cancellationToken);
         var bySlug = dialogs.ToDictionary(dialog => dialog.Slug, StringComparer.OrdinalIgnoreCase);
-        return View(new TeskilatBoardPageModel
+        return new TeskilatBoardPageModel
         {
             Name = account.Name,
             Rank = RankName(account.Rank),
@@ -447,7 +457,7 @@ public sealed class TeskilatAreaController(
             Connected = MapDistricts(board.Connected),
             Districts = MapDistricts(board.Districts, bySlug),
             Dialogs = board.Districts.Select(district => MapDialog(district, bySlug)).ToList(),
-        });
+        };
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
