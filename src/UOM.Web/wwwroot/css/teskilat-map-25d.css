@@ -1,0 +1,430 @@
+/* Teşkilat alanı: 2.5D Manisa ilçe haritası (teskilat-map-25d.js).
+   JS yokken .tm25__ground içindeki base_shadow + map_full statik görüntü olarak kalır. */
+
+.tm25 {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* 16:9 "contain" kutusu; görüntü oranı bozulmadan ortalanır, boyut CSS'ten gelir (CLS 0). */
+.tm25__frame {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 177.7778cqh);
+  height: min(100cqh, 56.25cqw);
+  margin: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tm25__frame img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.tm25__ground,
+.tm25__layers,
+.tm25__overlay,
+.tm25__d,
+.tm25__shadow-wrap {
+  position: absolute;
+  inset: 0;
+}
+
+.tm25__ground {
+  z-index: 0;
+}
+
+.tm25__layers {
+  z-index: 1;
+}
+
+.tm25__fx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tm25__overlay {
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* İlçe adları: label noktasında sade beyaz yazı; boyut ve yerleşim JS'ten (layoutNames). */
+.tm25__names {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.tm25__names.has-active {
+  will-change: transform;
+}
+
+.tm25__name {
+  position: absolute;
+  margin: 0;
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px rgba(20, 14, 8, 0.7),
+    0 1px 3px rgba(20, 14, 8, 0.55);
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.tm25__name[hidden] {
+  display: none;
+}
+
+.tm25__leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tm25__leader {
+  transition: opacity 150ms ease;
+}
+
+.tm25__leader line {
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 1px;
+  filter: drop-shadow(0 0 1px rgba(20, 14, 8, 0.7));
+}
+
+.tm25__leader circle {
+  fill: #fff;
+  filter: drop-shadow(0 0 1px rgba(20, 14, 8, 0.7));
+}
+
+/* Bir ilçe havadayken diğer adlar soluklaşır; havadakinin yerine kart çıkar. */
+.tm25__names.has-active .tm25__name,
+.tm25__names.has-active .tm25__leader {
+  opacity: 0.5;
+}
+
+.tm25__names .tm25__name.is-active,
+.tm25__names .tm25__leader.is-active {
+  opacity: 0;
+}
+
+.tm25__ground.is-shaking {
+  will-change: transform;
+}
+
+/* İlçe katman grubu: pit → gölge → full → önündeki komşular (occluder). */
+.tm25__d[hidden] {
+  display: none;
+}
+
+.tm25__d.is-active > * {
+  will-change: transform;
+}
+
+.tm25__d.is-fading {
+  opacity: 0;
+  transition: opacity 80ms linear;
+}
+
+/* Pit geçişsiz görünür: map_full aynı anda oyulduğu için ara karede delik görünmesin. */
+.tm25__frame .tm25__pit {
+  opacity: 0;
+}
+
+.tm25__d.is-pit-on .tm25__pit {
+  opacity: 1;
+}
+
+/* Söküm çukuru toprağı: yalnızca kendi bölgesini kaplar (konum ve boyut JS'ten, % cinsinden). */
+.tm25__frame .tm25__soil {
+  inset: auto;
+}
+
+.tm25__frame .tm25__occ[hidden] {
+  display: none;
+}
+
+.tm25__lift-shadow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(30, 20, 10, 0.5), rgba(30, 20, 10, 0.22) 60%, rgba(30, 20, 10, 0));
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+/* Vurgu: parts + holes, evenodd, altın kontur ve parıltı. */
+.tm25__hl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+  visibility: hidden;
+  filter: drop-shadow(0 0 3px rgba(232, 194, 122, 0.9)) drop-shadow(0 0 9px rgba(232, 194, 122, 0.45));
+  transition: opacity 150ms ease, visibility 0s linear 150ms;
+}
+
+.tm25__hl.is-on {
+  opacity: 1;
+  visibility: visible;
+  will-change: transform, opacity;
+  transition: opacity 150ms ease, visibility 0s;
+}
+
+.tm25__hl path {
+  fill: rgba(232, 194, 122, 0.1);
+  fill-rule: evenodd;
+  stroke: #e8c27a;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Etiket kartı: label noktasına sabitlenir, mevcut .teskilat-map__card görünümünü kullanır. */
+.tm25__label {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms ease, visibility 0s linear 150ms;
+}
+
+.tm25__label.is-on {
+  opacity: 1;
+  visibility: visible;
+  will-change: transform, opacity;
+  transition: opacity 150ms ease, visibility 0s;
+}
+
+.tm25__label .teskilat-map__card {
+  top: 0;
+  left: 0;
+  width: max-content;
+  border-color: #e8c27a;
+}
+
+.tm25__label .teskilat-map__card::before {
+  background: #e8c27a;
+}
+
+/* Aktif görev kartları: haritanın dışındaki boşlukta sabit durur (yer JS'ten: layoutTasks). */
+.tm25__tasks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tm25__links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tm25__link-under {
+  stroke: rgba(28, 24, 20, 0.32);
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+}
+
+.tm25__link-line {
+  stroke: #e8c27a;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+}
+
+.tm25__link-pin {
+  fill: #b8893f;
+}
+
+.tm25__link-dot {
+  fill: #e8c27a;
+  stroke: #fffaf2;
+  stroke-width: 1.5px;
+  filter: drop-shadow(0 0 2px rgba(20, 14, 8, 0.6));
+}
+
+.tm25__link.is-on .tm25__link-line {
+  stroke-width: 2.5px;
+}
+
+.tm25__task {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.5rem 0.7rem 0.55rem;
+  overflow: hidden;
+  color: #1c1814;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+  background: #fffaf2;
+  border: 1px solid #e3cfa6;
+  border-radius: 0.7rem;
+  box-shadow: 0 6px 16px rgba(28, 24, 20, 0.12);
+  touch-action: manipulation;
+  animation: tm25-task-in 200ms ease both;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tm25__task.is-still {
+  animation: none;
+}
+
+.tm25__task.is-on,
+.tm25__task:focus-visible {
+  border-color: #b8893f;
+  box-shadow: 0 8px 20px rgba(28, 24, 20, 0.2);
+}
+
+.tm25__task:focus-visible {
+  outline: 2px solid #004d6d;
+  outline-offset: 2px;
+}
+
+.tm25__task-head,
+.tm25__task-title {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.tm25__task-name,
+.tm25__task-title-text,
+.tm25__task-about,
+.tm25__task-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tm25__task-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tm25__task-about,
+.tm25__task-meta {
+  color: #625a50;
+  font-size: 0.72rem;
+}
+
+.tm25__task-title {
+  margin-top: 0.25rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid #eadfca;
+}
+
+.tm25__task-title-text {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tm25__task-state,
+.tm25__task-more {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.tm25__task-state--verildi {
+  color: #5b6270;
+}
+
+.tm25__task-state--suruyor {
+  color: #a84e00;
+}
+
+.tm25__task-more {
+  color: #2f6660;
+}
+
+/* Yer darsa: yalnızca ilçe adı, durum ve görev adı. */
+.tm25__task.is-mini {
+  padding: 0.35rem 0.5rem 0.4rem;
+}
+
+.tm25__task.is-mini .tm25__task-about,
+.tm25__task.is-mini .tm25__task-meta {
+  display: none;
+}
+
+.tm25__task.is-mini .tm25__task-title {
+  margin-top: 0.1rem;
+  padding-top: 0.1rem;
+  border-top: 0;
+}
+
+@keyframes tm25-task-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Klavye / ekran okuyucu için görünmez ilçe düğmeleri. */
+.tm25__key {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm25__task {
+    animation: none;
+  }
+
+  .tm25__hl,
+  .tm25__hl.is-on,
+  .tm25__label,
+  .tm25__label.is-on,
+  .tm25__name,
+  .tm25__leader {
+    transition-duration: 1ms;
+  }
+}

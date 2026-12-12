@@ -34,7 +34,8 @@ public sealed record TeskilatBoardDistrict(
     IReadOnlyList<TeskilatBoardCable> Cables,
     int? AccountId,
     int? SuspendedTaskId = null,
-    string? SuspendedTitle = null);
+    string? SuspendedTitle = null,
+    string? PresidentName = null);
 
 public sealed record TeskilatBoardDistricts(
     IReadOnlyList<TeskilatBoardDistrict> Connected,
@@ -280,10 +281,22 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
         var childById = childLinks.ToDictionary(
             district => district.Id,
             district => new DistrictMatch(district.Id, district.Name, district.Slug));
+        var presidents = await db.Districts.AsNoTracking()
+            .Where(district => district.IsActive && district.PresidentName != null && district.PresidentName != "")
+            .Select(district => new { district.Slug, district.PresidentName })
+            .ToListAsync(cancellationToken);
+        var presidentBySlug = presidents
+            .GroupBy(district => district.Slug, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().PresidentName, StringComparer.OrdinalIgnoreCase);
         var districts = new List<TeskilatBoardDistrict>();
         foreach (var entry in ManisaDistrictCatalog.All)
         {
-            var shell = new TeskilatBoardDistrict(entry.Name, entry.Slug, [], null);
+            var shell = new TeskilatBoardDistrict(
+                entry.Name,
+                entry.Slug,
+                [],
+                null,
+                PresidentName: presidentBySlug.GetValueOrDefault(entry.Slug));
             var child = children.FirstOrDefault(account => Matches(account.Name, account.DistrictId, shell, childById, compare));
             districts.Add(child is null ? shell : shell with { AccountId = child.Id });
         }

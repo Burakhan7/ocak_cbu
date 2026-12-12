@@ -1076,6 +1076,7 @@ public sealed class TeskilatAreaController(
             Slug = district.Slug,
             Name = district.Name,
             Monogram = TeskilatMonogram.From(district.Name),
+            President = district.PresidentName?.Trim() ?? string.Empty,
             ArchiveCount = dialog?.Archive.Count ?? 0,
             Live = dialog?.Live.Select(MapLive).ToList() ?? [],
             Archive = dialog?.Archive.Select(MapArchive).ToList() ?? [],
@@ -1090,6 +1091,7 @@ public sealed class TeskilatAreaController(
             State = TeskilatTaskProgressText.Label(task.Progress),
             Cable = TeskilatTaskProgressText.Cable(task.Progress),
             Suspended = task.Suspended,
+            Given = TeskilatDialogTime.Day(task.CreatedAtUtc),
             Messages = task.Messages.Select(MapLine).ToList(),
         };
 

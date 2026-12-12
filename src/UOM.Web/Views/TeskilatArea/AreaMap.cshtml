@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-map-25d.css" asp-append-version="true" />
 </head>
 <body class="teskilat-board teskilat-board--map">
 <div class="teskilat-board__shell">
@@ -29,14 +30,28 @@
         <p class="teskilat-board__alert" role="alert">@Model.Error</p>
     }
 
-    <section class="teskilat-map" id="teskilat-map" data-geojson="/maps/manisa-ilceler.geojson" aria-label="İlçeler">
+    <section class="teskilat-map" id="teskilat-map" aria-label="İlçeler">
         <aside class="teskilat-map__hud">
             <p class="teskilat-map__hud-kicker">Teşkilat alanı</p>
             <p>Giriş yapan: <strong>@Model.Name</strong></p>
             <p>Rütbe: <strong>@Model.Rank</strong></p>
         </aside>
-        <div class="teskilat-map__stage" id="teskilat-map-stage"></div>
-        <div class="teskilat-map__labels" id="teskilat-map-labels"></div>
+        @* 2.5D harita (teskilat-map-25d.js). JS yokken base_shadow + map_full statik görüntü olarak kalır.
+           srcset'teki 1700w bilinçli: kutu genişliği × DPR > 1700 ise 3200'lük sürüm seçilir. *@
+        <div class="tm25" id="teskilat-map-25d" data-base="@Url.Content("~/img/map/")">
+            <div class="tm25__frame">
+                <div class="tm25__ground">
+                    <img class="tm25__base" src="~/img/map/base_shadow-1600.webp"
+                         srcset="@Url.Content("~/img/map/base_shadow-1600.webp") 1700w, @Url.Content("~/img/map/base_shadow.webp") 3200w"
+                         sizes="(max-aspect-ratio: 16/9) 100vw, calc((100vh - 4.5rem) * 1.7778)"
+                         width="3200" height="1800" alt="" fetchpriority="high" draggable="false" />
+                    <img class="tm25__map" src="~/img/map/map_full-1600.webp"
+                         srcset="@Url.Content("~/img/map/map_full-1600.webp") 1700w, @Url.Content("~/img/map/map_full.webp") 3200w"
+                         sizes="(max-aspect-ratio: 16/9) 100vw, calc((100vh - 4.5rem) * 1.7778)"
+                         width="3200" height="1800" alt="Manisa ilçeleri haritası" fetchpriority="high" draggable="false" />
+                </div>
+            </div>
+        </div>
     </section>
 </div>
 <div class="teskilat-dialog" id="teskilat-dialog" hidden>
@@ -80,14 +95,7 @@
 </div>
 <script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
 <script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
-@* The built-in script tag helper binds type=importmap and drops that attribute when the map has a body. The ! opts this element out; CspNonceMiddleware fills the placeholder. *@
-<!script type="importmap" nonce="__UOM_CSP_NONCE__">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-  }
-}
-</!script>
-<script type="module" src="~/js/teskilat-map.js" asp-append-version="true"></script>
+@* Eski Three.js haritası (~/js/teskilat-map.js + three importmap) sayfadan kaldırıldı; dosya geri dönüş için duruyor. *@
+<script src="~/js/teskilat-map-25d.js" asp-append-version="true" defer></script>
 </body>
 </html>
