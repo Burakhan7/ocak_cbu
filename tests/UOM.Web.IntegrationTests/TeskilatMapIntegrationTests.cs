@@ -20,25 +20,25 @@ public class TeskilatMapIntegrationTests
     private const string ChildPassword = "AhmetliHarita!2026";
 
     [Fact]
-    public async Task Parent_welcome_includes_the_map_module_and_geojson_and_pano_and_a_child_do_not()
+    public async Task Parent_welcome_includes_the_map_and_pano_and_a_child_do_not()
     {
         using var factory = CreateFactory();
         var ahmetliId = await SeedAsync(factory.Services);
 
         var parent = CreateClient(factory);
         var welcome = await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
-        welcome.Should().Contain("teskilat-map.js");
-        welcome.Should().Contain("type=\"module\"");
-        welcome.Should().Contain("type=\"importmap\"");
-        welcome.Should().Contain("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
-        welcome.Should().Contain("data-geojson=\"/maps/manisa-ilceler.geojson\"");
+        welcome.Should().Contain("teskilat-map-25d.js");
+        welcome.Should().Contain("teskilat-map-25d.css");
+        welcome.Should().Contain("data-base=\"/img/map/\"");
+        welcome.Should().NotContain("type=\"importmap\"");
+        welcome.Should().Contain("\"president\":");
         welcome.Should().Contain("teskilat-dialog.js");
         welcome.Should().Contain("id=\"teskilat-dialog\"");
         welcome.Should().NotContain("tailwind");
         welcome.Should().NotContain("unpkg.com");
 
         var pano = await parent.GetStringAsync("/teskilat-alani/merkez");
-        pano.Should().NotContain("teskilat-map.js");
+        pano.Should().NotContain("teskilat-map-25d.js");
         pano.Should().NotContain("type=\"importmap\"");
         pano.Should().NotContain("three@0.170.0");
         pano.Should().NotContain("manisa-ilceler.geojson");
@@ -47,7 +47,7 @@ public class TeskilatMapIntegrationTests
         pano.Should().Contain("id=\"teskilat-dialog\"");
         pano.Should().Contain("Görev ekle");
 
-        var hud = Between(welcome, "teskilat-map__hud", "teskilat-map__stage");
+        var hud = Between(welcome, "teskilat-map__hud", "id=\"teskilat-map-25d\"");
         hud.Should().Contain("Teşkilat alanı");
         hud.Should().Contain("Giriş yapan:");
         hud.Should().Contain(">Yunusemre<");
@@ -92,14 +92,14 @@ public class TeskilatMapIntegrationTests
 
         var child = CreateClient(factory);
         var childHome = await SignInAsync(child, "Ahmetli", ChildPassword);
-        childHome.Should().NotContain("teskilat-map.js");
+        childHome.Should().NotContain("teskilat-map-25d.js");
         childHome.Should().NotContain("manisa-ilceler.geojson");
         childHome.Should().NotContain("three@0.170.0");
 
         var refused = await child.GetAsync("/teskilat-alani/merkez");
         refused.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(refused).Should().Be("/teskilat-alani");
-        (await refused.Content.ReadAsStringAsync()).Should().NotContain("teskilat-map.js");
+        (await refused.Content.ReadAsStringAsync()).Should().NotContain("teskilat-map-25d.js");
         (await refused.Content.ReadAsStringAsync()).Should().NotContain("manisa-ilceler.geojson");
 
         var district = await child.GetAsync("/teskilat-alani/ilce/ahmetli");
@@ -107,7 +107,7 @@ public class TeskilatMapIntegrationTests
         Location(district).Should().Be("/teskilat-alani");
 
         var home = await CreateClient(factory).GetStringAsync("/");
-        home.Should().NotContain("teskilat-map.js");
+        home.Should().NotContain("teskilat-map-25d.js");
         home.Should().NotContain("manisa-ilceler.geojson");
     }
 

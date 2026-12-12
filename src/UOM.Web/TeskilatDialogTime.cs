@@ -10,6 +10,8 @@ public static class TeskilatDialogTime
 
     public static string Stamp(DateTime utc) => Local(utc).ToString("dd.MM.yyyy HH:mm", Turkish);
 
+    public static string Day(DateTime utc) => Local(utc).ToString("dd.MM.yyyy", Turkish);
+
     public static string Iso(DateTime utc) =>
         new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToString("o", CultureInfo.InvariantCulture);
 

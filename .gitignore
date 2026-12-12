@@ -25,3 +25,10 @@ src/UOM.Web/wwwroot/uploads/
 
 ## Docker
 .docker/
+
+tools/map-pipeline/data/
+tools/map-pipeline/test/
+tools/map-pipeline/*.blend
+tools/map-pipeline/*.blend1
+tools/map-pipeline/.venv/
+tools/map-pipeline/__pycache__/

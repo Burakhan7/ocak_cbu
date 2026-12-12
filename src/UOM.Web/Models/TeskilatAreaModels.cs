@@ -205,6 +205,8 @@ public sealed class TeskilatBoardDialogModel
 
     public string Monogram { get; set; } = string.Empty;
 
+    public string President { get; set; } = string.Empty;
+
     public int ArchiveCount { get; set; }
 
     public IReadOnlyList<TeskilatLiveDialogModel> Live { get; set; } = [];
@@ -223,6 +225,9 @@ public sealed class TeskilatLiveDialogModel
     public string Cable { get; set; } = string.Empty;
 
     public bool Suspended { get; set; }
+
+    // Haritadaki görev kartında gösterilen veriliş günü (gg.aa.yyyy).
+    public string Given { get; set; } = string.Empty;
 
     public IReadOnlyList<TeskilatDialogLineModel> Messages { get; set; } = [];
 }

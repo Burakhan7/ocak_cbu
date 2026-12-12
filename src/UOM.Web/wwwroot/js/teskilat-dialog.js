@@ -309,6 +309,11 @@
         return text;
     }
 
+    // Haritadaki görev kartları (teskilat-map-25d.js) bu olayla yenilenir.
+    function announce(district) {
+        document.dispatchEvent(new CustomEvent("teskilat:tasks", { detail: { slug: district.slug, district: district } }));
+    }
+
     function shiftArchive(slug, delta) {
         var card = document.getElementById("ilce-" + slug);
         if (!card) return;
@@ -365,6 +370,7 @@
         if (sending || mode !== "live" || !current) return;
         var task = selectedLive(current);
         if (!task) return;
+        var district = current;
         var data = new FormData();
         data.append("__RequestVerificationToken", tokenValue());
         data.append("body", input ? input.value : "");
@@ -387,6 +393,7 @@
             if (input) input.value = "";
             if (fileInput) fileInput.value = "";
             rememberLine(task, payload);
+            announce(district);
             renderMessages(task.messages, "Bu görevde ileti yok.");
         }).catch(function () {
             sending = false;
@@ -434,6 +441,7 @@
             title: task.title,
             completed: payload.completed || "",
             completedAt: payload.completedAt || "",
+            given: task.given || "",
             preview: previewOf(task),
             state: "Bitti",
             cable: "bitti",
@@ -441,6 +449,7 @@
         });
         district.live = (district.live || []).filter(function (item) { return item.id !== task.id; });
         bumpArchive(district.slug);
+        announce(district);
         if (window.TeskilatPool) window.TeskilatPool.drop(district.slug, task.id);
         if (!district.live.length) {
             close();
@@ -452,6 +461,7 @@
 
     function applySuspend(district, task) {
         task.suspended = true;
+        announce(district);
         if (window.TeskilatPool) window.TeskilatPool.suspend(district.slug, task.id, task.title, district.name, district.monogram);
         renderLive(district);
     }
@@ -460,12 +470,14 @@
         task.suspended = false;
         if (payload.state) task.state = payload.state;
         if (payload.cable) task.cable = payload.cable;
+        announce(district);
         if (window.TeskilatPool) window.TeskilatPool.resume(district.slug, task.id, task.title, task.state, task.cable, district.name, district.monogram);
         renderLive(district);
     }
 
     function applyDelete(district, task) {
         district.live = (district.live || []).filter(function (item) { return item.id !== task.id; });
+        announce(district);
         if (window.TeskilatPool) window.TeskilatPool.drop(district.slug, task.id);
         if (!district.live.length) {
             close();
@@ -515,9 +527,11 @@
             state: payload.state || "Verildi",
             cable: payload.cable || "verildi",
             suspended: false,
+            given: row.given || "",
             messages: row.messages || []
         });
         archiveRow = null;
+        announce(district);
         shiftArchive(district.slug, -1);
         if (window.TeskilatPool) {
             window.TeskilatPool.resume(district.slug, row.id, row.title, payload.state, payload.cable, district.name, district.monogram);
@@ -527,6 +541,7 @@
 
     function applyArchiveDelete(district, row) {
         district.archive = (district.archive || []).filter(function (item) { return item.id !== row.id; });
+        announce(district);
         archiveRow = null;
         shiftArchive(district.slug, -1);
         renderArchiveList(district);

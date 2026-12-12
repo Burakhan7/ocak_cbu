@@ -58,6 +58,7 @@ public sealed record TeskilatLiveDialogData(
     string Title,
     TeskilatTaskProgress Progress,
     IReadOnlyList<TeskilatDialogLineData> Messages,
+    DateTime CreatedAtUtc,
     bool Suspended = false);
 
 public sealed record TeskilatArchiveDialogData(
@@ -560,7 +561,7 @@ public sealed class TeskilatMessageService(
                 .Where(task => task.Progress != TeskilatTaskProgress.Bitti)
                 .OrderByDescending(task => task.CreatedAtUtc)
                 .ThenByDescending(task => task.Id)
-                .Select(task => new TeskilatLiveDialogData(task.Id, task.Title, task.Progress, Lines(task.Id), task.Suspended))
+                .Select(task => new TeskilatLiveDialogData(task.Id, task.Title, task.Progress, Lines(task.Id), task.CreatedAtUtc, task.Suspended))
                 .ToList();
             var archive = own
                 .Where(task => task.Progress == TeskilatTaskProgress.Bitti)
