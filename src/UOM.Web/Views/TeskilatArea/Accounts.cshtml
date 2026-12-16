@@ -1,22 +1,24 @@
 @model TeskilatAccountsPageModel
 @{
-    ViewData["Title"] = "Hesaplar";
+    ViewData["Title"] = "Hesaplar ve izinler";
     Layout = null;
+    var permits = Model.Permissions;
 }
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hesaplar</title>
+    <title>Hesaplar ve izinler</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="teskilat-board">
 <partial name="_Topbar" />
-<div class="container py-5" style="max-width:760px;">
-    <h1 class="h3 mb-3">Hesaplar</h1>
+<div class="container py-5 teskilat-permit" style="max-width:760px;">
+    <h1 class="h3 mb-4">Hesaplar ve izinler</h1>
+    <h2 class="h5">Hesaplar</h2>
     <table class="table align-middle">
         <thead>
         <tr>
@@ -57,6 +59,100 @@
         }
         </tbody>
     </table>
+
+    <h2 class="h5 mt-4">İzinler</h2>
+    <section class="card card-body mb-4 teskilat-permit__switch @(permits.ChildToChildEnabled ? "is-open" : "is-closed")">
+        <h2 class="h6">İlçeler arası iletişim</h2>
+        <p class="teskilat-permit__status">Durum: <strong>@(permits.ChildToChildEnabled ? "Açık" : "Kapalı")</strong></p>
+        @if (permits.ChildToChildEnabled)
+        {
+            <p>İlçeler, aşağıdaki kayıtlarda açık olan yönlere yazabilir. Merkez teşkilatın gönderimi bu anahtardan etkilenmez.</p>
+        }
+        else
+        {
+            <p>İlçeler birbirine yazamaz. Kayıtlı izinler duruyor; anahtar açılınca yeniden geçerli olur. Merkez teşkilatın gönderimi bu anahtardan etkilenmez.</p>
+        }
+        @if (permits.ChildToChildEnabled)
+        {
+            <form method="post" action="/teskilat-alani/izinler/anahtar">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="enabled" value="false" />
+                <button type="submit" class="btn btn-outline-secondary">İlçeler arası iletişimi kapat</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" action="/teskilat-alani/izinler/anahtar">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="enabled" value="true" />
+                <button type="submit" class="btn btn-primary">İlçeler arası iletişimi aç</button>
+            </form>
+        }
+    </section>
+    @if (permits.Districts.Count == 0)
+    {
+        <p>İlçe yok.</p>
+    }
+    else
+    {
+        <ul class="teskilat-permit__list">
+            @foreach (var district in permits.Districts)
+            {
+                <li>
+                    <button type="button" class="teskilat-permit__opener" command="show-modal" commandfor="@district.DialogId" aria-haspopup="dialog">
+                        <span>@district.Name</span>
+                        <span class="teskilat-permit__count">@(permits.ChildToChildEnabled ? district.OpenCount + " açık" : "Yazışma kapalı")</span>
+                    </button>
+                </li>
+            }
+        </ul>
+        @foreach (var district in permits.Districts)
+        {
+            var titleId = district.DialogId + "-baslik";
+            var returning = string.Equals(permits.OpenDistrict, district.Name, StringComparison.Ordinal);
+            <dialog id="@district.DialogId" class="teskilat-permit__dialog" closedby="any" aria-labelledby="@titleId" @(returning ? "data-return" : null)>
+                <form method="dialog" class="teskilat-permit__dismiss">
+                    <button type="submit" autofocus>Kapat</button>
+                </form>
+                <h1 id="@titleId">@district.Name</h1>
+                @if (permits.ChildToChildEnabled)
+                {
+                    <p class="teskilat-permit__lead">Diğer ilçelerle yazışma izni. Ok yönü kimin kime yazacağını gösterir.</p>
+                }
+                else
+                {
+                    <p class="teskilat-permit__lead">Anahtar kapalı. Bu izinleri değiştirebilirsin; ilçeler anahtar açılana kadar birbirine yazamaz.</p>
+                }
+                <ul class="teskilat-permit__links">
+                    @foreach (var link in district.Links)
+                    {
+                        <li>
+                            <h2>@link.OtherName</h2>
+                            @if (link.OutId > 0)
+                            {
+                                <form method="post" action="/teskilat-alani/izinler/@link.OutId/@(link.OutOpen ? "kapat" : "ac")" data-from="@district.Name" data-to="@link.OtherName">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="ilce" value="@district.Name" />
+                                    <span>@district.Name → @link.OtherName: <strong>@(link.OutOpen ? "Açık" : "Kapalı")</strong></span>
+                                    <button type="submit" class="btn @(link.OutOpen ? "btn-outline-secondary" : "btn-primary")">@(link.OutOpen ? "Kapat" : "Aç")</button>
+                                </form>
+                            }
+                            @if (link.InId > 0)
+                            {
+                                <form method="post" action="/teskilat-alani/izinler/@link.InId/@(link.InOpen ? "kapat" : "ac")" data-from="@link.OtherName" data-to="@district.Name">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="ilce" value="@district.Name" />
+                                    <span>@link.OtherName → @district.Name: <strong>@(link.InOpen ? "Açık" : "Kapalı")</strong></span>
+                                    <button type="submit" class="btn @(link.InOpen ? "btn-outline-secondary" : "btn-primary")">@(link.InOpen ? "Kapat" : "Aç")</button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            </dialog>
+        }
+    }
 </div>
+<script src="~/js/teskilat-permissions.js" asp-append-version="true"></script>
 </body>
 </html>

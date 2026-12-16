@@ -26,6 +26,7 @@
     var closeEl = document.getElementById("teskilat-dialog-close");
     var form = document.getElementById("teskilat-dialog-composer");
     var input = form ? form.querySelector("input[name='body']") : null;
+    if (input && !input.getAttribute("placeholder")) input.placeholder = "Mesajınızı buraya yazın...";
     var actionsEl = document.getElementById("teskilat-dialog-actions");
     var voiceBtn = document.getElementById("teskilat-dialog-voice");
     var fileBtn = document.getElementById("teskilat-dialog-file-button");
@@ -59,6 +60,43 @@
         while (tasksEl.firstChild) tasksEl.removeChild(tasksEl.firstChild);
     }
 
+    function markOf(name) {
+        var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return "•";
+        var first = parts[0];
+        var second = parts.length > 1 ? parts[1] : "";
+        var letters = first.charAt(0) + (second ? second.charAt(0) : (first.charAt(1) || ""));
+        return letters.toLocaleUpperCase("tr");
+    }
+
+    function dayLabel(at) {
+        var key = String(at || "").slice(0, 10);
+        if (key.length < 10) return "";
+        var now = new Date();
+        var month = String(now.getMonth() + 1).padStart(2, "0");
+        var day = String(now.getDate()).padStart(2, "0");
+        if (key === now.getFullYear() + "-" + month + "-" + day) return "Bugün";
+        return key.slice(8, 10) + "." + key.slice(5, 7) + "." + key.slice(0, 4);
+    }
+
+    function paintMeta(task) {
+        var meta = document.getElementById("teskilat-dialog-meta");
+        if (!meta && actionsEl && actionsEl.parentNode) {
+            meta = document.createElement("p");
+            meta.id = "teskilat-dialog-meta";
+            meta.className = "teskilat-dialog__meta";
+            actionsEl.parentNode.insertBefore(meta, actionsEl.nextSibling);
+        }
+        if (!meta) return;
+        if (!task) {
+            meta.hidden = true;
+            meta.textContent = "";
+            return;
+        }
+        meta.hidden = false;
+        meta.textContent = "Son tarih: " + (task.due || "Son tarih yok") + "  ·  Durum: " + (task.state || "");
+    }
+
     function renderMessages(lines, emptyText) {
         while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
         if (!lines || !lines.length) {
@@ -70,19 +108,48 @@
         }
         var list = document.createElement("ol");
         list.className = "teskilat-dialog__lines";
+        var lastDay = "";
         lines.forEach(function (line) {
+            var label = dayLabel(line.at);
+            if (label && label !== lastDay) {
+                lastDay = label;
+                var split = document.createElement("li");
+                split.className = "teskilat-dialog__day";
+                split.textContent = label;
+                list.appendChild(split);
+            }
             var item = document.createElement("li");
             item.className = "teskilat-dialog__bubble " + (line.own ? "teskilat-dialog__bubble--own" : "teskilat-dialog__bubble--theirs");
+            var who = document.createElement("span");
+            who.className = "teskilat-dialog__who";
+            var avatar = document.createElement("span");
+            avatar.className = "teskilat-dialog__avatar";
+            avatar.textContent = markOf(line.sender);
+            var name = document.createElement("span");
+            name.textContent = line.sender || "";
+            who.appendChild(avatar);
+            who.appendChild(name);
+            item.appendChild(who);
             if (line.body) {
                 var text = document.createElement("p");
                 text.textContent = line.body;
                 item.appendChild(text);
             }
             appendAttachment(item, line);
+            var foot = document.createElement("span");
+            foot.className = "teskilat-dialog__foot";
             var time = document.createElement("time");
             time.textContent = line.time || "";
             if (line.at) time.dateTime = line.at;
-            item.appendChild(time);
+            foot.appendChild(time);
+            if (line.own) {
+                var ticks = document.createElement("span");
+                ticks.className = "teskilat-dialog__ticks";
+                ticks.setAttribute("aria-hidden", "true");
+                ticks.textContent = "✓✓";
+                foot.appendChild(ticks);
+            }
+            item.appendChild(foot);
             list.appendChild(item);
         });
         bodyEl.appendChild(list);
@@ -116,6 +183,7 @@
             setState("", "");
             form.hidden = true;
             showActions(null);
+            paintMeta(null);
             renderMessages([], "Aktif görev yok.");
             return;
         }
@@ -137,8 +205,11 @@
             });
         }
         renderMessages(task.messages || [], "Bu görevde ileti yok.");
+        paintMeta(task);
         showActions(task);
+        markSeen(district, task);
         if (input) input.focus();
+        if (window.TeskilatPano && window.TeskilatPano.note) window.TeskilatPano.note(task);
     }
 
     function renderArchiveList(district) {
@@ -153,6 +224,7 @@
         setState("Arşiv", "");
         archiveRow = null;
         showActions(null);
+        paintMeta(null);
         clearTasks();
         while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
         var rows = district.archive || [];
@@ -209,6 +281,7 @@
         setState((row.title || "") + " · " + (row.state || ""), row.cable || "bitti");
         archiveRow = row;
         showActions(row);
+        paintMeta(row);
         clearTasks();
         renderMessages(row.messages || [], "Bu görevde ileti yok.");
         bodyEl.scrollTop = 0;
@@ -225,9 +298,53 @@
         else renderArchiveList(district);
     }
 
+    var pendingAct = "";
+    var confirmEl = document.createElement("div");
+    confirmEl.className = "teskilat-dialog__confirm";
+    confirmEl.hidden = true;
+    confirmEl.setAttribute("role", "group");
+    confirmEl.setAttribute("aria-labelledby", "teskilat-dialog-confirm-text");
+    confirmEl.innerHTML = "<p id=\"teskilat-dialog-confirm-text\"></p><button type=\"button\" data-confirm=\"vazgec\">Vazgeç</button><button type=\"button\" data-confirm=\"evet\">Sil</button>";
+    if (actionsEl && actionsEl.parentNode) actionsEl.parentNode.insertBefore(confirmEl, actionsEl);
+
+    function hideConfirm() {
+        pendingAct = "";
+        confirmEl.hidden = true;
+    }
+
+    function askConfirm(act, text, yesLabel) {
+        pendingAct = act;
+        confirmEl.querySelector("p").textContent = text;
+        confirmEl.querySelector("[data-confirm='evet']").textContent = yesLabel;
+        confirmEl.hidden = false;
+        var cancel = confirmEl.querySelector("[data-confirm='vazgec']");
+        if (cancel) cancel.focus();
+    }
+
+    confirmEl.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-confirm]");
+        if (!button) return;
+        var act = pendingAct;
+        var yes = button.getAttribute("data-confirm") === "evet";
+        hideConfirm();
+        if (!yes || !act) {
+            if (actionsEl) {
+                var back = actionsEl.querySelector("[data-act='" + act + "']");
+                if (back) back.focus();
+            }
+            return;
+        }
+        if (act === "arsiv-devam" || act === "arsiv-sil") {
+            postArchive(act);
+            return;
+        }
+        postAction(act);
+    });
+
     function close() {
         discardVoice = true;
         if (recorder && recorder.state === "recording") recorder.stop();
+        hideConfirm();
         root.hidden = true;
         lock(false);
         mode = "";
@@ -246,6 +363,7 @@
         var live = mode === "live" && !!task;
         var archived = mode === "thread" && !!task;
         actionsEl.hidden = !live && !archived;
+        actionsEl.classList.toggle("is-archive", archived);
         Array.prototype.forEach.call(actionsEl.querySelectorAll("[data-act]"), function (button) {
             var act = button.getAttribute("data-act");
             var on = false;
@@ -253,10 +371,27 @@
                 if (task.suspended) on = act === "sil" || act === "devam";
                 else on = act === "bitir" || act === "askiya" || act === "sil";
             } else if (archived) {
-                on = act === "arsiv-devam" || act === "arsiv-sil";
+                on = act === "arsiv-devam";
             }
             button.hidden = !on;
         });
+    }
+
+    function markSeen(district, task) {
+        if (!district || !task || !task.id) return;
+        var had = (task.unread || 0) > 0;
+        task.unread = 0;
+        if (had) announce(district);
+        var params = new URLSearchParams();
+        params.set("__RequestVerificationToken", tokenValue());
+        fetch("/teskilat-alani/ilce/" + encodeURIComponent(district.slug) + "/gorev/" + task.id + "/goruldu", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                "Accept": "application/json"
+            },
+            body: params.toString()
+        }).catch(function () { });
     }
 
     function tokenValue() {
@@ -345,15 +480,6 @@
         });
     }
 
-    document.querySelectorAll(".teskilat-board__district-link").forEach(function (link) {
-        link.addEventListener("click", function (event) {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            if (event.button !== undefined && event.button !== 0) return;
-            event.preventDefault();
-            open(link.getAttribute("data-slug"), false);
-        });
-    });
-
     if (closeEl) closeEl.addEventListener("click", close);
     if (backEl) {
         backEl.addEventListener("click", function () {
@@ -364,7 +490,13 @@
         if (event.target === root) close();
     });
     document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !root.hidden) close();
+        if (event.key === "Escape" && !root.hidden) {
+            if (!confirmEl.hidden) {
+                hideConfirm();
+                return;
+            }
+            close();
+        }
     });
     function postMessage(file, field) {
         if (sending || mode !== "live" || !current) return;
@@ -442,6 +574,8 @@
             completed: payload.completed || "",
             completedAt: payload.completedAt || "",
             given: task.given || "",
+            due: task.due || "",
+            late: !!task.late,
             preview: previewOf(task),
             state: "Bitti",
             cable: "bitti",
@@ -528,6 +662,8 @@
             cable: payload.cable || "verildi",
             suspended: false,
             given: row.given || "",
+            due: row.due || "",
+            late: !!row.late,
             messages: row.messages || []
         });
         archiveRow = null;
@@ -565,9 +701,18 @@
             var button = event.target.closest("[data-act]");
             if (!button || button.hidden) return;
             var act = button.getAttribute("data-act");
-            if (act === "bitir" && !window.confirm("Bu görev bitirilsin ve arşive kaydedilsin mi?")) return;
-            if (act === "sil" && !window.confirm("Bu görev silinsin mi?")) return;
-            if (act === "arsiv-sil" && !window.confirm("Bu arşiv görevi silinsin mi?")) return;
+            if (act === "bitir") {
+                askConfirm(act, "Bu görev bitirilsin ve arşive kaydedilsin mi?", "Bitir");
+                return;
+            }
+            if (act === "sil") {
+                askConfirm(act, "Bu görev silinsin mi?", "Sil");
+                return;
+            }
+            if (act === "arsiv-sil") {
+                askConfirm(act, "Bu arşiv görevi silinsin mi?", "Sil");
+                return;
+            }
             if (act === "arsiv-devam" || act === "arsiv-sil") {
                 postArchive(act);
                 return;

@@ -13,8 +13,8 @@
 
     const RISE_MS = 600;
     const LAND_MS = 320;
-    const HOVER_IN_MS = 120;        // imleç ilçede bu kadar durmadan kalkış başlamaz (üzerinden geçerken takılmasın)
-    const HOVER_OUT_MS = 150;       // ilçeden çıkan imleç bu süre içinde yeni ilçede durmazsa ilçe iner
+    const HOVER_IN_MS = 0;          // kalkış, imleç ilçeye veya karta değince başlar
+    const HOVER_OUT_MS = 150;       // karta giderken ilçe hemen inmesin; inişin kendisi LAND_MS sürer
     const TREMOR_MS = 150;
     const FADE_MS = 80;
     const SHAKE_MS = 350;
@@ -799,6 +799,11 @@
         if (slug === hoverSlug) {
             clearTimeout(outTimer);
             outTimer = 0;
+            return;
+        }
+        // Gecikme yoksa kalkış hemen olur. İniş sayacı buna eklenmez; yoksa ilçe kalkmadan iner.
+        if (slug && HOVER_IN_MS <= 0) {
+            setHover(slug);
             return;
         }
         if (slug) inTimer = setTimeout(() => setHover(slug), HOVER_IN_MS);
@@ -1639,8 +1644,19 @@
         };
         const task = active[0];
         const head = el("span", "tm25__task-head");
+        const marks = el("span", "tm25__task-marks");
         const state = line("tm25__task-state tm25__task-state--" + (task.cable === "suruyor" ? "suruyor" : "verildi"), task.state || "Verildi");
-        head.append(line("tm25__task-name", dialog.name || ""), state);
+        marks.append(state);
+        if (task.late) {
+            card.classList.add("is-late");
+            marks.append(line("tm25__task-state tm25__task-state--gecikti", "Gecikti"));
+        }
+        const unread = active.some((item) => (item.unread || 0) > 0);
+        if (unread) {
+            card.classList.add("is-unread");
+            marks.append(line("tm25__task-state tm25__task-state--yeni", "yeni"));
+        }
+        head.append(line("tm25__task-name", dialog.name || ""), marks);
 
         const done = (dialog.archive || []).length;
         const about = [];
@@ -1655,7 +1671,10 @@
         const count = (task.messages || []).length;
         const meta = [];
         if (task.given) meta.push(task.given);
+        if (task.due) meta.push(task.due);
+        if (task.late) meta.push("Gecikti");
         meta.push(count ? count + " ileti" : "İleti yok");
+        if (unread) meta.push("yeni");
 
         card.append(head, line("tm25__task-about", about.join(" · ")), title, line("tm25__task-meta", meta.join(" · ")));
         card.title = active.map((item) => item.title).filter(Boolean).join("\n");

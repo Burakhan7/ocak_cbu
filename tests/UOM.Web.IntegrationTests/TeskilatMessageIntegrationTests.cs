@@ -34,7 +34,7 @@ public class TeskilatMessageIntegrationTests
 
         var ahmetli = CreateClient(factory);
         var ahmetliHome = await SignInAsync(ahmetli, "Ahmetli", AhmetliPassword);
-        ahmetliHome.Should().Contain("href=\"/teskilat-alani/yazismalar\"");
+        ahmetliHome.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
         ahmetliHome.Should().NotContain("İzinler");
 
         var akhisar = CreateClient(factory);

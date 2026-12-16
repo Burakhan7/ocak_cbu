@@ -27,12 +27,13 @@ public class TeskilatPermissionIntegrationTests
 
         var parent = CreateClient(factory);
         var home = await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
-        home.Should().Contain("href=\"/teskilat-alani/izinler\"");
+        home.Should().Contain("href=\"/teskilat-alani/hesaplar\">Hesaplar ve izinler");
         var page = await parent.GetStringAsync("/teskilat-alani/izinler");
         page.Should().Contain("İlçeler arası iletişim");
         page.Should().Contain("Ahmetli");
         page.Should().Contain("Akhisar");
-        page.Should().NotContain(TeskilatAccounts.ParentName);
+        page.Should().Contain($">{TeskilatAccounts.ParentName}<");
+        page.Should().NotContain($">{TeskilatAccounts.ParentName}</span>");
         page.Should().NotContain(ChildPassword);
 
         var child = CreateClient(factory);
@@ -120,28 +121,14 @@ public class TeskilatPermissionIntegrationTests
 
     private static int PairId(string html, string from, string to)
     {
-        var needle = $">{from}</td>";
-        var index = 0;
-        while (index < html.Length)
-        {
-            var at = html.IndexOf(needle, index, StringComparison.Ordinal);
-            at.Should().BeGreaterThanOrEqualTo(0);
-            var start = html.LastIndexOf("<tr", at, StringComparison.Ordinal);
-            var end = html.IndexOf("</tr>", at, StringComparison.Ordinal);
-            var row = html[start..end];
-            var fromAt = row.IndexOf($">{from}</td>", StringComparison.Ordinal);
-            var toAt = row.IndexOf($">{to}</td>", StringComparison.Ordinal);
-            if (fromAt >= 0 && toAt > fromAt)
-            {
-                var id = Regex.Match(row, @"/izinler/(\d+)/").Groups[1].Value;
-                id.Should().NotBeNullOrEmpty();
-                return int.Parse(id, System.Globalization.CultureInfo.InvariantCulture);
-            }
-
-            index = end + 5;
-        }
-
-        throw new InvalidOperationException("Pair row was not found.");
+        var needle = $"data-from=\"{from}\" data-to=\"{to}\"";
+        var at = html.IndexOf(needle, StringComparison.Ordinal);
+        at.Should().BeGreaterThanOrEqualTo(0);
+        var start = html.LastIndexOf("<form", at, StringComparison.Ordinal);
+        var end = html.IndexOf("</form>", at, StringComparison.Ordinal);
+        var id = Regex.Match(html[start..end], @"/izinler/(\d+)/").Groups[1].Value;
+        id.Should().NotBeNullOrEmpty();
+        return int.Parse(id, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static FormUrlEncodedContent Fields(string html, params (string Name, string Value)[] extra)

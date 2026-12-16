@@ -1,0 +1,20 @@
+@model TeskilatMessageLineModel
+@{
+    var own = string.Equals(Model.SenderName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase);
+    var mark = Model.SenderName.Trim();
+    var parts = mark.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var letters = parts.Length == 0
+        ? "•"
+        : (parts[0][..1] + (parts.Length > 1 ? parts[1][..1] : (parts[0].Length > 1 ? parts[0][1..2] : ""))).ToUpperInvariant();
+}
+<li class="teskilat-district__line teskilat-dialog__bubble @(own ? "teskilat-dialog__bubble--own" : "teskilat-dialog__bubble--theirs")">
+    <span class="teskilat-dialog__who">
+        <span class="teskilat-dialog__avatar" aria-hidden="true">@letters</span>
+        <span>@Model.SenderName</span>
+    </span>
+    @if (!string.IsNullOrEmpty(Model.Body))
+    {
+        <p>@Model.Body</p>
+    }
+    <partial name="_MessageMedia" model="Model" />
+</li>

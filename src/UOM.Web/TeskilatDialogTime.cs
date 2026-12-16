@@ -12,6 +12,13 @@ public static class TeskilatDialogTime
 
     public static string Day(DateTime utc) => Local(utc).ToString("dd.MM.yyyy", Turkish);
 
+    public static string Day(DateOnly day) => day.ToString("dd.MM.yyyy", Turkish);
+
+    public static DateOnly Today() => DateOnly.FromDateTime(Local(DateTime.UtcNow));
+
+    // Son günün kendisi geç kalmış sayılmaz; ertesi İstanbul günü gecikir.
+    public static bool Past(DateOnly? due) => due is DateOnly day && day < Today();
+
     public static string Iso(DateTime utc) =>
         new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToString("o", CultureInfo.InvariantCulture);
 

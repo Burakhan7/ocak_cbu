@@ -1,0 +1,47 @@
+@using UOM.Domain.Enums
+@model (TeskilatTasksPageModel Page, TeskilatTaskListItemModel Task)
+@{
+    var page = Model.Page;
+    var task = Model.Task;
+    var cable = TeskilatTaskProgressText.Cable(task.Progress);
+    var label = TeskilatTaskProgressText.Label(task.Progress);
+    var line = (task.Body ?? string.Empty).Replace("\r", string.Empty).Split('\n', 2)[0].Trim();
+    if (line.Length > 96)
+    {
+        line = line[..93] + "…";
+    }
+}
+<li class="gorev-row@(page.SavedTaskId == task.Id ? " is-saved" : "")" id="gorev-@task.Id" data-progress="@cable" data-late="@(task.Late ? "1" : "0")" data-district="@task.AssigneeName" data-note="@task.Body">
+    <a class="gorev-row__title" href="/teskilat-alani/gorevler/@task.Id">@task.Title</a>
+    <span class="gorev-row__who"><span aria-hidden="true">@TeskilatMonogram.From(task.AssigneeName)</span>@task.AssigneeName</span>
+    <span class="gorev-seal gorev-seal--@cable">@label</span>
+    @if (!string.IsNullOrEmpty(task.Due))
+    {
+        <time class="gorev-row__due@(task.Late ? " is-late" : "")">@task.Due</time>
+    }
+    @if (task.Late)
+    {
+        <span class="gorev-row__late">Gecikti</span>
+    }
+    @if (page.SavedTaskId == task.Id)
+    {
+        <span class="gorev-saved">Kaydedildi</span>
+    }
+    @if (!string.IsNullOrEmpty(line))
+    {
+        <p class="gorev-row__note">@line</p>
+    }
+    @if (page.CanAssign)
+    {
+        <form method="post" action="/teskilat-alani/gorevler/@task.Id/ilerleme" class="gorev-progress">
+            @Html.AntiForgeryToken()
+            <fieldset>
+                <legend class="visually-hidden">İlerleme</legend>
+                <label><input type="radio" name="progress" value="Verildi" @(task.Progress == TeskilatTaskProgress.Verildi ? "checked" : null) /> Verildi</label>
+                <label><input type="radio" name="progress" value="Sürüyor" @(task.Progress == TeskilatTaskProgress.Suruyor ? "checked" : null) /> Sürüyor</label>
+                <label><input type="radio" name="progress" value="Bitti" @(task.Progress == TeskilatTaskProgress.Bitti ? "checked" : null) /> Bitti</label>
+            </fieldset>
+            <button type="submit">Kaydet</button>
+        </form>
+    }
+</li>

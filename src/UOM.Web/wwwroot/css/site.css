@@ -1456,38 +1456,56 @@ body.teskilat-board h3 {
 }
 
 .teskilat-board__home,
-.teskilat-board__nav a {
+.teskilat-board__nav a,
+.teskilat-board__desk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
   color: var(--home-on-dark);
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .teskilat-board__home {
   flex-shrink: 0;
-  white-space: nowrap;
 }
 
 .teskilat-board__home:hover,
-.teskilat-board__nav a:hover {
+.teskilat-board__nav a:hover,
+.teskilat-board__desk:hover {
   color: #fff;
 }
 
-.teskilat-board__nav a {
+.teskilat-board__home,
+.teskilat-board__nav a,
+.teskilat-board__desk {
   flex: 0 0 auto;
   padding-bottom: 2px;
   border-bottom: 2px solid transparent;
-  white-space: nowrap;
 }
 
-.teskilat-board__nav a:hover {
+.teskilat-board__home:hover,
+.teskilat-board__nav a:hover,
+.teskilat-board__desk:hover,
+.teskilat-board__home[aria-current="page"],
+.teskilat-board__nav a[aria-current="page"],
+.teskilat-board__desk[aria-current="page"] {
   border-bottom-color: #c4a574;
 }
 
-.teskilat-board__nav a[aria-current="page"] {
-  border-bottom-color: #c4a574;
+.teskilat-board__desk {
+  margin-left: auto;
 }
 
 .teskilat-board__logout .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
   --bs-btn-color: #f6f0e6;
   --bs-btn-border-color: rgba(246, 240, 230, 0.55);
   --bs-btn-hover-color: #1c1814;
@@ -1511,6 +1529,7 @@ body.teskilat-board h3 {
 .teskilat-board__nav {
   display: flex;
   flex: 1 1 auto;
+  align-items: center;
   flex-wrap: nowrap;
   gap: 0.4rem 1.15rem;
   min-width: 0;
@@ -1527,8 +1546,38 @@ body.teskilat-board h3 {
 }
 
 .teskilat-board__logout {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
   margin: 0 0 0 auto;
+}
+
+.teskilat-board__desk + .teskilat-board__logout {
+  margin-left: 0.35rem;
+}
+
+@media (max-width: 48rem) {
+  .teskilat-board__topbar {
+    flex-wrap: wrap;
+    row-gap: 0.2rem;
+  }
+
+  .teskilat-board__nav {
+    order: 3;
+    flex: 1 0 100%;
+    min-width: 100%;
+  }
+
+  .teskilat-board__nav a,
+  .teskilat-board__desk {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .teskilat-board__logout .btn {
+    min-height: 44px;
+  }
 }
 
 .teskilat-board__alert {
@@ -2372,8 +2421,9 @@ body.teskilat-dialog-open {
 .teskilat-dialog__frame {
   display: flex;
   flex-direction: column;
-  width: 75vw;
-  height: 75vh;
+  width: min(52rem, calc(100vw - 2rem));
+  height: 85vh;
+  max-height: 85vh;
   overflow: hidden;
   background: rgba(255, 252, 248, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.82);
@@ -2522,6 +2572,158 @@ body.teskilat-dialog-open {
 
 .teskilat-dialog__voice.is-recording {
   background: rgba(180, 40, 40, 0.16);
+}
+
+.teskilat-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.teskilat-dialog__action {
+  flex: 1 1 8rem;
+  min-height: 44px;
+  border-radius: 0.7rem;
+}
+
+.teskilat-dialog__action[data-act="bitir"] {
+  color: #065f46;
+  background: #d1fae5;
+  border-color: #d1fae5;
+}
+
+.teskilat-dialog__action[data-act="askiya"] {
+  color: #b45309;
+  background: #fef3c7;
+  border-color: #fef3c7;
+}
+
+.teskilat-dialog__action[data-act="sil"],
+.teskilat-dialog__action[data-act="arsiv-sil"] {
+  color: #7f1d1d;
+  background: #fff;
+  border: 1px solid rgba(30, 32, 34, 0.12);
+}
+
+.teskilat-dialog__action[data-act="arsiv-devam"],
+.teskilat-dialog__action[data-act="devam"] {
+  color: #065f46;
+  background: #d1fae5;
+  border-color: #d1fae5;
+}
+
+.teskilat-dialog__meta {
+  margin: 0 1rem 0.4rem;
+  color: #625a50;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+}
+
+.teskilat-dialog__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.2rem 0 0.4rem;
+  list-style: none;
+}
+
+.teskilat-dialog__day {
+  align-self: center;
+  margin: 0.2rem 0;
+  color: #625a50;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+}
+
+.teskilat-dialog__bubble {
+  display: grid;
+  gap: 0.25rem;
+  max-width: min(100%, 28rem);
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.85rem;
+}
+
+.teskilat-dialog__bubble--theirs {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid rgba(30, 32, 34, 0.08);
+}
+
+.teskilat-dialog__bubble--own {
+  align-self: flex-end;
+  background: #efe9de;
+}
+
+.teskilat-dialog__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #625a50;
+  font-size: 0.75rem;
+}
+
+.teskilat-dialog__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: #f7f3eb;
+  color: #1e2022;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.62rem;
+}
+
+.teskilat-dialog__foot {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  color: #625a50;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.7rem;
+}
+
+.teskilat-dialog__bubble img {
+  max-width: 12rem;
+  border-radius: 0.55rem;
+}
+
+.teskilat-dialog__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+  margin: 0 1rem 0.6rem;
+  padding: 0.7rem 0.8rem;
+  background: #fffaf2;
+  border: 1px solid #b42318;
+  border-radius: 0.7rem;
+}
+
+.teskilat-dialog__confirm[hidden] {
+  display: none;
+}
+
+.teskilat-dialog__confirm p {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: #1e2022;
+}
+
+.teskilat-dialog__confirm button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.85rem;
+  color: #1e2022;
+  background: transparent;
+  border: 1px solid #e3cfa6;
+  border-radius: 999px;
+}
+
+.teskilat-dialog__confirm [data-confirm="evet"] {
+  color: #b42318;
+  border-color: #b42318;
 }
 
 .teskilat-dialog__actions {
@@ -2734,6 +2936,179 @@ img.teskilat-dialog__media {
   font-weight: 700;
 }
 
+.teskilat-assign input.form-control,
+.teskilat-assign textarea.form-control {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  box-sizing: border-box;
+  min-height: 48px;
+}
+
+.teskilat-assignees {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.teskilat-assignees legend {
+  float: none;
+  padding: 0;
+  margin-block-end: 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.teskilat-assignees__hint {
+  margin: 0 0 0.35rem;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.teskilat-assignees__choice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.teskilat-assignees input {
+  accent-color: var(--color-brand-secondary);
+  inline-size: 1.25em;
+  aspect-ratio: 1;
+  margin: 0;
+  cursor: pointer;
+}
+
+.teskilat-assignees label {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  margin: 0;
+  cursor: pointer;
+  font-size: max(1rem, 1em);
+  font-weight: 500;
+}
+
+.teskilat-permit__switch.is-closed {
+  border-color: #9a3b2f;
+}
+
+.teskilat-permit__status {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.teskilat-permit__switch.is-closed .teskilat-permit__status strong {
+  color: #9a3b2f;
+}
+
+.teskilat-permit__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teskilat-permit__opener {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.65rem 0.9rem;
+  font: inherit;
+  font-size: max(1rem, 1em);
+  font-weight: 700;
+  text-align: start;
+  color: var(--color-text);
+  background: #fffdfb;
+  border: 1px solid #e0d2c2;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.teskilat-permit__opener:focus-visible {
+  outline: 3px solid var(--color-brand-secondary);
+  outline-offset: 2px;
+}
+
+.teskilat-permit__count {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.teskilat-permit__dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(40rem, calc(100dvh - 2rem));
+  overflow: auto;
+  padding: 1.25rem 1.25rem 1.5rem;
+  color: var(--color-text);
+  background: #fffdfb;
+  border: 1px solid #e0d2c2;
+  border-radius: 0.7rem;
+}
+
+.teskilat-permit__dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.teskilat-permit__dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(13, 27, 51, 0.45);
+}
+
+.teskilat-permit__dialog h1 {
+  margin: 0 2.5rem 0.35rem 0;
+  font-size: 1.35rem;
+}
+
+.teskilat-permit__lead {
+  margin: 0 0 1rem;
+  color: var(--color-text-muted);
+}
+
+.teskilat-permit__dismiss {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 0.5rem;
+}
+
+.teskilat-permit__dismiss button,
+.teskilat-permit__links button {
+  min-height: 48px;
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+.teskilat-permit__links {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teskilat-permit__links h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.teskilat-permit__links form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.45rem;
+}
+
 .teskilat-form {
   display: flex;
   flex-direction: column;
@@ -2762,11 +3137,18 @@ img.teskilat-dialog__media {
   width: 100%;
   padding: 0.45rem 0.6rem;
   font: inherit;
+  font-size: max(1rem, 1em);
   font-weight: 500;
   color: var(--color-text);
   background: #fffdfb;
   border: 1px solid #e0d2c2;
   border-radius: var(--radius-sm);
+}
+
+.teskilat-board input[type="date"] {
+  box-sizing: border-box;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
 }
 
 body.teskilat-board .btn-primary {
@@ -2889,8 +3271,39 @@ body.teskilat-board .btn-primary {
   color: var(--color-success);
 }
 
+.teskilat-district__chat,
+.teskilat-district__archive-chat,
+body.teskilat-archive .teskilat-district__chat {
+  display: flex;
+  flex-direction: column;
+  width: min(52rem, calc(100% - 2rem));
+  height: 85vh;
+  max-height: 85vh;
+  margin-inline: auto;
+  overflow: hidden;
+  background: rgba(255, 252, 248, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 1.15rem;
+  box-shadow: 0 24px 60px rgba(28, 24, 20, 0.22);
+  padding: 0.35rem 0.35rem 0.7rem;
+}
+
+.teskilat-district__chat .teskilat-dialog__lines,
+.teskilat-district__archive-scroll,
+.teskilat-district__chat > .teskilat-district__empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.teskilat-district__chat form,
+.teskilat-district__archive-chat > p,
+.teskilat-district__archive-chat > h2 {
+  flex: 0 0 auto;
+}
+
 .teskilat-district__chat {
-  padding-bottom: 2rem;
+  padding-bottom: 0;
 }
 
 .teskilat-district__lines {
@@ -2909,6 +3322,27 @@ body.teskilat-board .btn-primary {
 
 .teskilat-district__line p {
   margin: 0.25rem 0 0;
+}
+
+.teskilat-dialog__bubble.teskilat-district__line {
+  display: flex;
+  flex-direction: column;
+  max-width: 78%;
+  margin: 0;
+  padding: 0.45rem 0.7rem 0.3rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 0;
+  border-radius: 0.9rem 0.9rem 0.9rem 0.28rem;
+}
+
+.teskilat-dialog__bubble--own.teskilat-district__line {
+  align-self: flex-end;
+  background: #e7f0ea;
+  border-radius: 0.9rem 0.9rem 0.28rem 0.9rem;
+}
+
+.teskilat-dialog__bubble--theirs.teskilat-district__line {
+  align-self: flex-start;
 }
 
 .teskilat-district__empty {

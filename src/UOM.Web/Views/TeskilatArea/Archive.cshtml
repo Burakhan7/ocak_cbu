@@ -1,7 +1,59 @@
 @model TeskilatArchivePageModel
+@using UOM.Infrastructure.Persistence.Seed
 @{
     ViewData["Title"] = "Arşiv";
     Layout = null;
+    var byName = Model.Districts.ToDictionary(district => district.Name, StringComparer.Ordinal);
+    var shelves = new[]
+    {
+        new (string Kind, string Name, bool Raised)[]
+        {
+            ("end", "", false),
+            ("box", "Yunusemre", false),
+            ("folder", "", false),
+            ("box", "Şehzadeler", false),
+            ("box", "Akhisar", true),
+            ("box", "Salihli", false),
+            ("box", "Turgutlu", true),
+            ("end", "", false),
+        },
+        new (string Kind, string Name, bool Raised)[]
+        {
+            ("box", "Soma", false),
+            ("box", "Alaşehir", false),
+            ("folder", "", false),
+            ("box", "Saruhanlı", false),
+            ("box", "Kula", false),
+            ("box", "Demirci", true),
+            ("box", "Kırkağaç", false),
+            ("end", "", false),
+        },
+        new (string Kind, string Name, bool Raised)[]
+        {
+            ("end", "", false),
+            ("box", "Gördes", false),
+            ("box", "Sarıgöl", true),
+            ("folder", "", false),
+            ("box", "Selendi", false),
+            ("box", "Ahmetli", false),
+            ("box", "Gölmarmara", false),
+            ("box", "Köprübaşı", false),
+        },
+    };
+    var placed = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var shelf in shelves)
+    {
+        foreach (var slot in shelf)
+        {
+            if (slot.Kind == "box") placed.Add(slot.Name);
+        }
+    }
+    var extras = Model.Districts.Where(district => !placed.Contains(district.Name)).ToList();
+    TeskilatArchiveDistrictModel Of(string name) =>
+        byName.TryGetValue(name, out var district)
+            ? district
+            : new TeskilatArchiveDistrictModel { Name = name };
+    string CountLabel(int count) => count == 0 ? "İleti yok" : count == 1 ? "1 ileti" : count + " ileti";
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -9,33 +61,194 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arşiv</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-archive.css" asp-append-version="true" />
 </head>
 <body class="teskilat-board teskilat-archive">
 <div class="teskilat-board__shell">
     <partial name="_Topbar" />
-
-    <h1 class="teskilat-archive__heading">Arşiv</h1>
-    @if (Model.Rows.Count == 0)
-    {
-        <p class="teskilat-district__empty">Arşiv boş.</p>
-    }
-    else
-    {
-        <ul class="teskilat-archive__rows">
-            @foreach (var row in Model.Rows)
+    <main class="arsiv-room">
+        <h1>Arşiv</h1>
+        <p class="arsiv-lead">Manisa ilçe arşivi. Kutuya gelince kağıtlar yükselir; tıklayınca o ilçenin dosyası açılır.</p>
+        <div class="arsiv-library">
+            @foreach (var shelf in shelves)
             {
-                <li>
-                    <a class="teskilat-archive__row" href="/teskilat-alani/arsiv/@row.TaskId">
-                        <span class="teskilat-archive__district">@row.DistrictName</span>
-                        <span class="teskilat-archive__title">@row.Title</span>
-                    </a>
-                </li>
+                <section class="arsiv-shelf">
+                    <div class="arsiv-shelf__row">
+                        @foreach (var slot in shelf)
+                        {
+                            if (slot.Kind == "end")
+                            {
+                                <span class="arsiv-end" aria-hidden="true"></span>
+                            }
+                            else if (slot.Kind == "folder")
+                            {
+                                <span class="arsiv-folder" aria-hidden="true"><i></i><i></i><i></i></span>
+                            }
+                            else
+                            {
+                                var district = Of(slot.Name);
+                                <span class="arsiv-slot">
+                                    <button type="button" class="arsiv-box" data-district="@district.Name">
+                                        <span class="arsiv-box__papers" aria-hidden="true"><i></i><i></i><i></i></span>
+                                        <span class="arsiv-box__top" aria-hidden="true"></span>
+                                        <span class="arsiv-box__side" aria-hidden="true"></span>
+                                        <span class="arsiv-box__front">
+                                            <span class="arsiv-box__name">@district.Name</span>
+                                            @if (district.Tasks.Count > 0)
+                                            {
+                                                <span class="arsiv-box__badge">@district.Tasks.Count</span>
+                                            }
+                                        </span>
+                                    </button>
+                                    @if (slot.Raised)
+                                    {
+                                        <span class="arsiv-plinth" aria-hidden="true"></span>
+                                    }
+                                </span>
+                            }
+                        }
+                    </div>
+                    <div class="arsiv-shelf__plank" aria-hidden="true"></div>
+                </section>
             }
-        </ul>
-    }
+            @if (extras.Count > 0)
+            {
+                <section class="arsiv-shelf">
+                    <div class="arsiv-shelf__row">
+                        @foreach (var district in extras)
+                        {
+                            <span class="arsiv-slot">
+                                <button type="button" class="arsiv-box" data-district="@district.Name">
+                                    <span class="arsiv-box__papers" aria-hidden="true"><i></i><i></i><i></i></span>
+                                    <span class="arsiv-box__top" aria-hidden="true"></span>
+                                    <span class="arsiv-box__side" aria-hidden="true"></span>
+                                    <span class="arsiv-box__front">
+                                        <span class="arsiv-box__name">@district.Name</span>
+                                        @if (district.Tasks.Count > 0)
+                                        {
+                                            <span class="arsiv-box__badge">@district.Tasks.Count</span>
+                                        }
+                                    </span>
+                                </button>
+                            </span>
+                        }
+                    </div>
+                    <div class="arsiv-shelf__plank" aria-hidden="true"></div>
+                </section>
+            }
+        </div>
+    </main>
 </div>
+
+<dialog id="arsiv-modal" class="arsiv-modal" closedby="any" aria-labelledby="arsiv-modal-title">
+    <div class="arsiv-modal__bar">
+        <h1 id="arsiv-modal-title">Arşiv</h1>
+        <form method="dialog">
+            <button type="submit" class="arsiv-modal__close" autofocus aria-label="Kapat">×</button>
+        </form>
+    </div>
+    <p class="arsiv-modal__count" id="arsiv-modal-count"></p>
+    <search>
+        <form class="arsiv-find" id="arsiv-find">
+            @Html.AntiForgeryToken()
+            <label class="arsiv-find__search">
+                <span class="visually-hidden">Görev adı</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.4 10.4L13.5 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <input id="arsiv-ara" type="search" name="gorev" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Görev adına göre ara...">
+                <button type="button" class="arsiv-find__clear" id="arsiv-ara-clear" hidden aria-label="Aramayı temizle">×</button>
+            </label>
+            <div class="arsiv-find__range">
+                <label class="arsiv-find__date">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                    <span>Başlangıç</span>
+                    <input id="arsiv-bas" type="date" name="bas">
+                </label>
+                <span class="arsiv-find__arrow" aria-hidden="true">→</span>
+                <label class="arsiv-find__date">
+                    <span>Bitiş</span>
+                    <input id="arsiv-bit" type="date" name="bit">
+                </label>
+            </div>
+            <div class="arsiv-find__quick">
+                <button type="button" data-range="7" aria-pressed="false">Son 7 Gün</button>
+                <button type="button" data-range="month" aria-pressed="false">Bu Ay</button>
+            </div>
+            <button type="button" class="arsiv-find__reset" id="arsiv-find-reset" hidden>Filtreleri Temizle</button>
+        </form>
+    </search>
+    <p class="arsiv-find__empty" id="arsiv-find-empty" hidden>Eşleşen görev yok.</p>
+    <div class="arsiv-modal__body">
+        <div id="arsiv-list">
+            @foreach (var district in Model.Districts)
+            {
+                var slug = ManisaDistrictCatalog.All.FirstOrDefault(item => item.Name == district.Name).Slug ?? "";
+                <section class="arsiv-district" data-district="@district.Name" data-slug="@slug" hidden>
+                    @if (district.Tasks.Count == 0)
+                    {
+                        <div class="arsiv-empty">
+                            <svg class="arsiv-empty__sheet" viewBox="0 0 80 96" width="80" height="96" aria-hidden="true">
+                                <path d="M8 8h44l20 20v60H8z" fill="#FFFEFA" stroke="#1E2022" stroke-width="1.5" />
+                                <path d="M52 8v20h20" fill="none" stroke="#1E2022" stroke-width="1.5" />
+                                <path d="M18 46h36M18 58h36M18 70h24" fill="none" stroke="#1E2022" stroke-width="1.5" stroke-dasharray="3 3" />
+                            </svg>
+                            <p>Bu ilçeye ait arşivlenmiş görev bulunmamaktadır.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="arsiv-papers">
+                            @foreach (var task in district.Tasks)
+                            {
+                                <li class="arsiv-row" data-title="@task.Title" data-start="@task.Started" data-end="@task.Finished">
+                                    <a class="arsiv-paper" href="/teskilat-alani/arsiv/@task.TaskId">
+                                        <span class="visually-hidden">@district.Name</span>
+                                        <span class="arsiv-paper__tab" aria-hidden="true"></span>
+                                        <span class="arsiv-paper__fold" aria-hidden="true"></span>
+                                        <h2 class="arsiv-paper__title">@task.Title</h2>
+                                        <p class="arsiv-paper__dates"><span>Başlangıç: @task.Started</span><span>Bitiş: @task.Finished</span></p>
+                                        <p class="arsiv-paper__meta">@CountLabel(task.MessageCount)</p>
+                                    </a>
+                                    <button type="button" class="arsiv-drop" data-slug="@slug" data-task="@task.TaskId" aria-label="Sil">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M4 7h16M9.5 4.8h5V7M7.2 7l.8 12.2h8l.8-12.2M10 10.5v6M14 10.5v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            }
+        </div>
+        <section id="arsiv-thread" class="arsiv-thread" hidden>
+            <header class="teskilat-dialog__bar">
+                <button type="button" class="teskilat-dialog__back" id="arsiv-back">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Geri
+                </button>
+                <div class="teskilat-dialog__heading">
+                    <h2 id="arsiv-thread-title"></h2>
+                </div>
+            </header>
+            <div class="teskilat-dialog__body" id="arsiv-thread-body"></div>
+        </section>
+    </div>
+</dialog>
+<dialog id="arsiv-onay" class="arsiv-onay" aria-labelledby="arsiv-onay-title">
+    <h2 id="arsiv-onay-title">Bu görev silinsin mi?</h2>
+    <p id="arsiv-onay-name"></p>
+    <p id="arsiv-onay-error" hidden></p>
+    <form method="dialog">
+        <button value="cancel" autofocus>Vazgeç</button>
+        <button value="delete">Sil</button>
+    </form>
+</dialog>
+<script src="~/js/teskilat-archive.js" asp-append-version="true"></script>
 </body>
 </html>

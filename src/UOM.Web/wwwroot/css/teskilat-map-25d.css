@@ -357,6 +357,13 @@
   font-weight: 600;
 }
 
+.tm25__task-marks {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+
 .tm25__task-state,
 .tm25__task-more {
   flex: 0 0 auto;
@@ -370,6 +377,38 @@
 
 .tm25__task-state--suruyor {
   color: #a84e00;
+}
+
+.tm25__task.is-late {
+  border-color: #9a3b2f;
+}
+
+.tm25__task-state--gecikti {
+  color: #9a3b2f;
+}
+
+/* Geniş kartta gecikme alt satırda durur; ilçe adı sıkışmaz. Dar kartta alt satır gizlidir. */
+.tm25__task:not(.is-mini) .tm25__task-state--gecikti {
+  display: none;
+}
+
+.tm25__task.is-unread::before {
+  content: "";
+  position: absolute;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  left: 0.28rem;
+  width: 3px;
+  border-radius: 2px;
+  background: #9a3b2f;
+}
+
+.tm25__task-state--yeni {
+  color: #9a3b2f;
+}
+
+.tm25__task:not(.is-mini) .tm25__task-state--yeni {
+  display: none;
 }
 
 .tm25__task-more {

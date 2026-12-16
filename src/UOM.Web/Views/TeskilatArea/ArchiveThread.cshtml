@@ -30,17 +30,10 @@
         }
         else
         {
-            <ol class="teskilat-district__lines">
+            <ol class="teskilat-district__lines teskilat-dialog__lines">
                 @foreach (var line in Model.Messages)
                 {
-                    <li class="teskilat-district__line">
-                        <strong>@line.SenderName</strong>
-                        @if (!string.IsNullOrEmpty(line.Body))
-                        {
-                            <p>@line.Body</p>
-                        }
-                        <partial name="_MessageMedia" model="line" />
-                    </li>
+                    <partial name="_ChatLine" model="line" />
                 }
             </ol>
         }
