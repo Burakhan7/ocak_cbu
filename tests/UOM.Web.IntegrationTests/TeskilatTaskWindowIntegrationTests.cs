@@ -109,12 +109,11 @@ public class TeskilatTaskWindowIntegrationTests
         var hung = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         var hungNodes = Between(hung, "teskilat-board__nodes", "teskilat-board__catalog");
         hungNodes.Should().Contain("data-slug=\"ahmetli\"");
-        hungNodes.Should().Contain("teskilat-board__node-card--askida");
-        hungNodes.Should().Contain("teskilat-board__node-task");
+        hungNodes.Should().Contain("data-state=\"askida\"");
+        hungNodes.Should().Contain("teskilat-board__cable--askida");
         hungNodes.Should().Contain(">Ahmetli<");
         hungNodes.Should().Contain(">Pencere gorevi<");
-        hungNodes.Should().NotContain("id=\"bagli-ahmetli\"");
-        hungNodes.Should().NotContain("teskilat-board__cable");
+        hungNodes.Should().NotContain("data-state=\"suruyor\"");
         DialogData(hung).Should().Contain("\"suspended\":true");
         (await ProgressAsync(factory.Services, liveId)).Should().Be(TeskilatTaskProgress.Suruyor);
         (await SuspendedAsync(factory.Services, liveId)).Should().BeTrue();
@@ -128,8 +127,8 @@ public class TeskilatTaskWindowIntegrationTests
         var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
         backNodes.Should().Contain("teskilat-board__cable--suruyor");
         backNodes.Should().Contain("Pencere gorevi");
-        backNodes.Should().Contain("id=\"bagli-ahmetli\"");
-        backNodes.Should().NotContain("teskilat-board__node-task");
+        backNodes.Should().Contain("data-slug=\"ahmetli\"");
+        backNodes.Should().NotContain("data-state=\"askida\"");
         (await ProgressAsync(factory.Services, liveId)).Should().Be(TeskilatTaskProgress.Suruyor);
         (await SuspendedAsync(factory.Services, liveId)).Should().BeFalse();
 
@@ -142,7 +141,7 @@ public class TeskilatTaskWindowIntegrationTests
         removed.StatusCode.Should().Be(HttpStatusCode.OK);
         JsonDocument.Parse(await removed.Content.ReadAsStringAsync()).RootElement.GetProperty("onBoard").GetBoolean().Should().BeFalse();
         var afterDelete = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
-        afterDelete.Should().NotContain("id=\"bagli-ahmetli\"");
+        afterDelete.Should().NotContain("data-slug=\"ahmetli\"");
         afterDelete.Should().Contain("Aktif görev yok.");
         Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
         (await CountAsync(factory.Services, db => db.Districts.CountAsync())).Should().Be(districtsBefore);
@@ -205,7 +204,7 @@ public class TeskilatTaskWindowIntegrationTests
             Fields(board, ("yanit", "json")));
         JsonDocument.Parse(await finished.Content.ReadAsStringAsync()).RootElement.GetProperty("onBoard").GetBoolean().Should().BeTrue();
         var nodes = Between(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__nodes", "teskilat-board__catalog");
-        nodes.Should().Contain("id=\"bagli-ahmetli\"");
+        nodes.Should().Contain("data-slug=\"ahmetli\"");
         nodes.Should().Contain("Kalan gorev");
         nodes.Should().NotContain("Biten gorev");
         (await ProgressAsync(factory.Services, first)).Should().Be(TeskilatTaskProgress.Verildi);
@@ -234,7 +233,7 @@ public class TeskilatTaskWindowIntegrationTests
         nodes.Should().Contain("Silinen gorev");
         nodes.Should().Contain("Kalan gorev");
         nodes.Should().Contain("teskilat-board__cable");
-        nodes.Should().NotContain("teskilat-board__node-card--askida");
+        nodes.Should().NotContain("data-state=\"askida\"");
 
         var removed = await parent.PostAsync(
             $"/teskilat-alani/ilce/ahmetli/gorev/{goneId}/sil",
@@ -248,7 +247,7 @@ public class TeskilatTaskWindowIntegrationTests
         var afterRaw = await parent.GetStringAsync("/teskilat-alani/merkez");
         var after = Text(afterRaw);
         var afterNodes = Between(after, "teskilat-board__nodes", "teskilat-board__catalog");
-        afterNodes.Should().Contain("id=\"bagli-ahmetli\"");
+        afterNodes.Should().Contain("data-slug=\"ahmetli\"");
         afterNodes.Should().Contain("Kalan gorev");
         afterNodes.Should().NotContain("Silinen gorev");
         DialogData(after).Should().NotContain("Silinen gorev");
@@ -300,24 +299,20 @@ public class TeskilatTaskWindowIntegrationTests
         suspended.StatusCode.Should().Be(HttpStatusCode.OK);
         var mixed = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         var mixedNodes = Between(mixed, "teskilat-board__nodes", "teskilat-board__catalog");
-        Regex.Matches(mixedNodes, "class=\"teskilat-board__node\"").Count.Should().Be(2);
-        var connected = NodeById(mixedNodes, "bagli-ahmetli");
-        connected.Should().Contain("data-card=\"bagli\"");
+        Regex.Matches(mixedNodes, "data-kd-row").Count.Should().Be(2);
+        var connected = NodeById(mixedNodes, $"data-task-id=\"{cableId}\"");
+        connected.Should().Contain("data-state=\"verildi\"");
         connected.Should().Contain("Kablo gorevi");
         connected.Should().Contain("teskilat-board__cable");
-        connected.Should().NotContain("teskilat-board__node-task");
         connected.Should().NotContain("Aski gorevi");
-        connected.Should().NotContain("data-card=\"askida\"");
-        var hung = NodeById(mixedNodes, $"askida-ahmetli-{hungId}");
-        hung.Should().Contain("data-card=\"askida\"");
+        var hung = NodeById(mixedNodes, $"data-task-id=\"{hungId}\"");
+        hung.Should().Contain("data-state=\"askida\"");
         hung.Should().Contain($"data-task-id=\"{hungId}\"");
-        hung.Should().Contain("teskilat-board__node-card--askida");
+        hung.Should().Contain("teskilat-board__cable--askida");
         hung.Should().Contain(">Ahmetli<");
-        hung.Should().Contain("teskilat-board__node-task");
         hung.Should().Contain(">Aski gorevi<");
-        hung.Should().NotContain("teskilat-board__cable");
         hung.Should().NotContain($"data-task-id=\"{cableId}\"");
-        Regex.Matches(mixedNodes, "data-card=\"askida\"").Count.Should().Be(1);
+        Regex.Matches(mixedNodes, "data-state=\"askida\"").Count.Should().Be(1);
         var dialog = DialogData(mixed);
         dialog.Should().Contain("Kablo gorevi");
         dialog.Should().Contain("Aski gorevi");
@@ -330,12 +325,12 @@ public class TeskilatTaskWindowIntegrationTests
         bothHung.StatusCode.Should().Be(HttpStatusCode.OK);
         var apart = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         var apartNodes = Between(apart, "teskilat-board__nodes", "teskilat-board__catalog");
-        apartNodes.Should().NotContain("id=\"bagli-ahmetli\"");
-        apartNodes.Should().NotContain("teskilat-board__cable");
-        Regex.Matches(apartNodes, "class=\"teskilat-board__node\"").Count.Should().Be(2);
-        Regex.Matches(apartNodes, "data-card=\"askida\"").Count.Should().Be(2);
-        NodeById(apartNodes, $"askida-ahmetli-{cableId}").Should().Contain(">Kablo gorevi<");
-        NodeById(apartNodes, $"askida-ahmetli-{hungId}").Should().Contain(">Aski gorevi<");
+        apartNodes.Should().NotContain("data-state=\"verildi\"");
+        apartNodes.Should().Contain("teskilat-board__cable--askida");
+        Regex.Matches(apartNodes, "data-kd-row").Count.Should().Be(2);
+        Regex.Matches(apartNodes, "data-state=\"askida\"").Count.Should().Be(2);
+        NodeById(apartNodes, $"data-task-id=\"{cableId}\"").Should().Contain(">Kablo gorevi<");
+        NodeById(apartNodes, $"data-task-id=\"{hungId}\"").Should().Contain(">Aski gorevi<");
         DialogData(apart).Should().Contain("Kablo gorevi");
         DialogData(apart).Should().Contain("Aski gorevi");
 
@@ -345,14 +340,13 @@ public class TeskilatTaskWindowIntegrationTests
         resumed.StatusCode.Should().Be(HttpStatusCode.OK);
         var back = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
-        Regex.Matches(backNodes, "class=\"teskilat-board__node\"").Count.Should().Be(2);
-        var restored = NodeById(backNodes, "bagli-ahmetli");
+        Regex.Matches(backNodes, "data-kd-row").Count.Should().Be(2);
+        var restored = NodeById(backNodes, $"data-task-id=\"{cableId}\"");
         restored.Should().Contain("Kablo gorevi");
         restored.Should().Contain("teskilat-board__cable");
-        restored.Should().NotContain("teskilat-board__node-task");
-        backNodes.Should().NotContain($"askida-ahmetli-{cableId}");
-        NodeById(backNodes, $"askida-ahmetli-{hungId}").Should().Contain(">Aski gorevi<");
-        Regex.Matches(backNodes, "data-card=\"askida\"").Count.Should().Be(1);
+        restored.Should().NotContain("data-state=\"askida\"");
+        NodeById(backNodes, $"data-task-id=\"{hungId}\"").Should().Contain(">Aski gorevi<");
+        Regex.Matches(backNodes, "data-state=\"askida\"").Count.Should().Be(1);
     }
 
     [Fact]
@@ -443,10 +437,10 @@ public class TeskilatTaskWindowIntegrationTests
         var back = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         back.Should().NotContain("Aktif görev yok.");
         var backNodes = Between(back, "teskilat-board__nodes", "teskilat-board__catalog");
-        var connected = NodeById(backNodes, "bagli-ahmetli");
+        var connected = NodeById(backNodes, $"data-task-id=\"{keptId}\"");
         connected.Should().Contain("Donen gorev");
         connected.Should().Contain("teskilat-board__cable--suruyor");
-        connected.Should().NotContain("teskilat-board__node-task");
+        connected.Should().NotContain("data-state=\"askida\"");
         backNodes.Should().NotContain("Silinen arsiv");
         Card(back, "id=\"ilce-ahmetli\"").Should().Contain(">1 aktif<");
         var backDialog = DistrictDialog(back, "ahmetli");
@@ -475,7 +469,7 @@ public class TeskilatTaskWindowIntegrationTests
         (await CountAsync(factory.Services, db => db.Districts.CountAsync())).Should().Be(districtsBefore);
         (await CountAsync(factory.Services, db => db.TeskilatAccounts.CountAsync(account => account.Id == ahmetliId && account.IsActive))).Should().Be(1);
         Location(await parent.GetAsync($"/teskilat-alani/arsiv/{goneId}")).Should().Be("/teskilat-alani/arsiv");
-        Between(afterDelete, "teskilat-board__nodes", "teskilat-board__catalog").Should().NotContain("id=\"askida-ahmetli");
+        Between(afterDelete, "teskilat-board__nodes", "teskilat-board__catalog").Should().NotContain("Silinen arsiv");
 
         var oldId = await AddArchivedWithoutPriorAsync(factory.Services, ahmetliId);
         var oldPage = await parent.GetStringAsync("/teskilat-alani/merkez");
@@ -488,7 +482,7 @@ public class TeskilatTaskWindowIntegrationTests
         withOld.Should().Contain("teskilat-board__cable--verildi");
         withOld.Should().Contain("Eski arsiv");
         Titles(DistrictDialog(withOld, "ahmetli").GetProperty("archive")).Should().BeEmpty();
-        NodeById(Between(withOld, "teskilat-board__nodes", "teskilat-board__catalog"), "bagli-ahmetli").Should().NotContain("teskilat-board__node-task");
+        NodeById(Between(withOld, "teskilat-board__nodes", "teskilat-board__catalog"), $"data-task-id=\"{oldId}\"").Should().Contain("data-state=\"verildi\"");
     }
 
     private static async Task<HttpResponseMessage> PostFileAsync(
@@ -585,12 +579,12 @@ public class TeskilatTaskWindowIntegrationTests
 
     private static string NodeById(string html, string id)
     {
-        var marker = "id=\"" + id + "\"";
+        var marker = id.StartsWith("data-task-id=", StringComparison.Ordinal) ? id : "id=\"" + id + "\"";
         var at = html.IndexOf(marker, StringComparison.Ordinal);
         at.Should().BeGreaterThanOrEqualTo(0);
-        var start = html.LastIndexOf("<li", at, StringComparison.Ordinal);
-        var end = html.IndexOf("</li>", at, StringComparison.Ordinal);
-        return html[start..(end + 5)];
+        var start = html.LastIndexOf("<button", at, StringComparison.Ordinal);
+        var end = html.IndexOf("</button>", at, StringComparison.Ordinal);
+        return html[start..(end + 9)];
     }
 
     private static string Between(string html, string start, string end)

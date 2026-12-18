@@ -82,9 +82,8 @@ public class TeskilatBoardDialogIntegrationTests
         board.Should().NotContain("teskilat-board__cable--bitti");
 
         var nodes = Between(board, "teskilat-board__nodes", "teskilat-board__catalog");
-        nodes.Should().Contain("teskilat-board__live");
-        nodes.Should().Contain("teskilat-board__node-card--verildi");
-        nodes.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
+        nodes.Should().Contain("teskilat-board__cable--verildi");
+        nodes.Should().Contain("data-slug=\"ahmetli\"");
         nodes.Should().Contain("data-slug=\"ahmetli\"");
         nodes.Should().Contain(LiveTitle);
         nodes.Should().NotContain(FinishedTitle);
