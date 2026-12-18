@@ -411,7 +411,13 @@ public sealed class TeskilatMessageService(
             return TeskilatMessageCommandResult.Fail("Bu teşkilata yazılamaz.");
         }
 
-        return await AppendAsync(sender, recipientId, thread, text, saved, cancellationToken);
+        var result = await AppendAsync(sender, recipientId, thread, text, saved, cancellationToken);
+        if (result.Succeeded)
+        {
+            await MarkRunningAsync(task, thread.Id, cancellationToken);
+        }
+
+        return result;
     }
 
     public async Task<IReadOnlyList<TeskilatMessageLine>> MessagesForTaskAsync(
@@ -502,6 +508,7 @@ public sealed class TeskilatMessageService(
             .Select(district => district.AccountId!.Value)
             .Distinct()
             .ToArray();
+        await PromoteRunningAsync(accountIds, cancellationToken);
         if (accountIds.Length == 0)
         {
             return districts
@@ -773,6 +780,90 @@ public sealed class TeskilatMessageService(
         }
 
         return await AppendAsync(sender, recipientId, thread, body!.Trim(), null, cancellationToken);
+    }
+
+    private async Task MarkRunningAsync(TeskilatTask task, int threadId, CancellationToken cancellationToken)
+    {
+        if (task.Suspended || task.Progress != TeskilatTaskProgress.Verildi)
+        {
+            return;
+        }
+
+        if (!await BothSidesWroteAsync(threadId, task.AssigneeAccountId, cancellationToken))
+        {
+            return;
+        }
+
+        task.Progress = TeskilatTaskProgress.Suruyor;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task PromoteRunningAsync(IReadOnlyCollection<int> assigneeIds, CancellationToken cancellationToken)
+    {
+        if (assigneeIds.Count == 0)
+        {
+            return;
+        }
+
+        var open = await db.TeskilatTasks
+            .Where(task => assigneeIds.Contains(task.AssigneeAccountId)
+                && !task.Suspended
+                && task.Progress == TeskilatTaskProgress.Verildi)
+            .ToListAsync(cancellationToken);
+        if (open.Count == 0)
+        {
+            return;
+        }
+
+        var taskIds = open.Select(task => task.Id).ToArray();
+        var threads = await db.TeskilatThreads.AsNoTracking()
+            .Where(thread => thread.TaskId != null && taskIds.Contains(thread.TaskId.Value))
+            .Select(thread => new { thread.Id, TaskId = thread.TaskId!.Value })
+            .ToListAsync(cancellationToken);
+        if (threads.Count == 0)
+        {
+            return;
+        }
+
+        var threadIds = threads.Select(thread => thread.Id).ToArray();
+        var senders = await db.TeskilatMessages.AsNoTracking()
+            .Where(message => threadIds.Contains(message.ThreadId))
+            .Select(message => new { message.ThreadId, message.SenderAccountId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var byThread = senders
+            .GroupBy(item => item.ThreadId)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.SenderAccountId).ToHashSet());
+        var changed = false;
+        foreach (var task in open)
+        {
+            var threadId = threads.FirstOrDefault(item => item.TaskId == task.Id)?.Id;
+            if (threadId is not int id
+                || !byThread.TryGetValue(id, out var who)
+                || !who.Contains(task.AssigneeAccountId)
+                || !who.Any(senderId => senderId != task.AssigneeAccountId))
+            {
+                continue;
+            }
+
+            task.Progress = TeskilatTaskProgress.Suruyor;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private async Task<bool> BothSidesWroteAsync(int threadId, int assigneeId, CancellationToken cancellationToken)
+    {
+        var senders = await db.TeskilatMessages.AsNoTracking()
+            .Where(message => message.ThreadId == threadId)
+            .Select(message => message.SenderAccountId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return senders.Contains(assigneeId) && senders.Any(id => id != assigneeId);
     }
 
     private async Task<TeskilatMessageCommandResult> AppendAsync(

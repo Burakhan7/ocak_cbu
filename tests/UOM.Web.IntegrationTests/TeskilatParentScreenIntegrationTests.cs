@@ -225,7 +225,7 @@ public class TeskilatParentScreenIntegrationTests
         childHome.Should().NotContain("href=\"/teskilat-alani/hesaplar\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/izinler\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
-        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\">Toplu görev");
+        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\">Görevlerim");
         childHome.Should().NotContain(">Arşiv<");
         childHome.Should().NotContain("Görev ekle");
         childHome.Should().NotContain(">Düzenle<");

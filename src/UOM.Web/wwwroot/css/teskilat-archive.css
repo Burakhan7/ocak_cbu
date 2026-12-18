@@ -499,6 +499,17 @@ body.teskilat-archive .arsiv-empty p {
   padding-bottom: 2.35rem;
 }
 
+body.teskilat-ilce .arsiv-row .arsiv-paper {
+  width: 100%;
+  padding-bottom: 0.95rem;
+  appearance: none;
+  border-radius: 0;
+  font: inherit;
+  font-size: max(1rem, 1em);
+  text-align: left;
+  cursor: pointer;
+}
+
 .arsiv-drop {
   position: absolute;
   right: 0.7rem;

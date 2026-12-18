@@ -19,11 +19,13 @@
         @if (parent)
         {
             <a href="/teskilat-alani/merkez" aria-current="@Mark(pano)">Pano</a>
-        }
-        <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Toplu görev</a>
-        @if (parent)
-        {
+            <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Toplu görev</a>
             <a href="/teskilat-alani/arsiv" aria-current="@Mark(Is("/teskilat-alani/arsiv"))">Arşiv</a>
+        }
+        else
+        {
+            <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Görevlerim</a>
+            <a href="/teskilat-alani/arsivim" aria-current="@Mark(Is("/teskilat-alani/arsivim"))">Arşivim</a>
         }
     </nav>
     @if (parent)

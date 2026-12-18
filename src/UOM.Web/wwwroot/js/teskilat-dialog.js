@@ -465,6 +465,36 @@
         shiftArchive(slug, 1);
     }
 
+    function applyRunning(task, payload) {
+        if (!payload || payload.cable !== "suruyor" || task.cable === "suruyor" || task.suspended) return;
+        task.cable = "suruyor";
+        task.state = payload.state || "Sürüyor";
+        setState((task.title || "") + " · " + task.state, task.cable);
+        if (window.TeskilatPool && window.TeskilatPool.setKind) window.TeskilatPool.setKind(task.id, "suruyor");
+        var row = document.getElementById("gorev-" + task.id);
+        if (row) {
+            var count = row.querySelector(".ilce-count");
+            var summary = row.querySelector(".ilce-summary");
+            var seal = row.querySelector(".gorev-seal");
+            if (count) count.textContent = task.state;
+            if (summary) summary.textContent = task.state;
+            if (seal) {
+                seal.className = "gorev-seal gorev-seal--suruyor";
+                seal.textContent = task.state;
+            }
+        }
+        var seals = document.querySelectorAll(".pano-strip__seals li");
+        Array.prototype.forEach.call(seals, function (item) {
+            var label = item.querySelector("span");
+            var value = item.querySelector("strong");
+            if (!label || !value) return;
+            var n = parseInt(value.textContent, 10);
+            if (!isFinite(n)) return;
+            if (label.textContent === "Sürüyor") value.textContent = String(n + 1);
+            if (label.textContent === "Verildi") value.textContent = String(Math.max(0, n - 1));
+        });
+    }
+
     function rememberLine(task, payload) {
         task.messages = task.messages || [];
         task.messages.push({
@@ -509,7 +539,10 @@
         data.append("yanit", "json");
         if (file && field) data.append(field, file, file.name || "ek");
         sending = true;
-        fetch("/teskilat-alani/ilce/" + encodeURIComponent(current.slug) + "/gorev/" + task.id, {
+        var endpoint = document.body.classList.contains("teskilat-ilce")
+            ? "/teskilat-alani/gorevler/" + task.id + "/ileti"
+            : "/teskilat-alani/ilce/" + encodeURIComponent(current.slug) + "/gorev/" + task.id;
+        fetch(endpoint, {
             method: "POST",
             headers: { "Accept": "application/json" },
             body: data
@@ -525,6 +558,7 @@
             if (input) input.value = "";
             if (fileInput) fileInput.value = "";
             rememberLine(task, payload);
+            applyRunning(task, payload);
             announce(district);
             renderMessages(task.messages, "Bu görevde ileti yok.");
         }).catch(function () {
@@ -796,6 +830,22 @@
             else preferConnected(district);
             open(slug, true);
         },
-        openArchive: function (slug) { open(slug, false); }
+        openArchive: function (slug) { open(slug, false); },
+        openFinished: function (slug, taskId) {
+            var district = bySlug[slug];
+            if (!district) return;
+            var wanted = Number(taskId);
+            var row = null;
+            (district.archive || []).forEach(function (item) {
+                if (item.id === wanted) row = item;
+            });
+            if (!row) return;
+            lastFocus = document.activeElement;
+            root.hidden = false;
+            lock(true);
+            renderArchiveThread(district, row);
+            if (backEl) backEl.hidden = true;
+            if (closeEl) closeEl.focus();
+        }
     };
 })();

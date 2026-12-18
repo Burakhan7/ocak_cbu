@@ -202,6 +202,9 @@ public class TeskilatTaskIntegrationTests
         var detail = await child.GetStringAsync($"/teskilat-alani/gorevler/{taskId}");
         Text(detail).Should().Contain("for=\"gorev-ileti\"");
         Text(detail).Should().Contain("Ustten yazildi");
+        var beforeReply = await child.GetStringAsync("/teskilat-alani/gorevler");
+        beforeReply.Should().Contain("gorev-seal gorev-seal--verildi");
+        beforeReply.Should().NotContain("gorev-seal--suruyor");
         var empty = await child.PostAsync(
             $"/teskilat-alani/gorevler/{taskId}/ileti",
             Fields(detail, ("body", "")));
@@ -215,6 +218,9 @@ public class TeskilatTaskIntegrationTests
         reply.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(reply).Should().Be($"/teskilat-alani/gorevler/{taskId}");
         Text(await child.GetStringAsync($"/teskilat-alani/gorevler/{taskId}")).Should().Contain("Ilce yaniti");
+        var afterReply = await child.GetStringAsync("/teskilat-alani/gorevler");
+        afterReply.Should().Contain("gorev-seal gorev-seal--suruyor");
+        afterReply.Should().NotContain("name=\"progress\"");
 
         var map = await parent.GetStringAsync("/teskilat-alani");
         LiveUnread(map, "Okunmamis").Should().Be(1);

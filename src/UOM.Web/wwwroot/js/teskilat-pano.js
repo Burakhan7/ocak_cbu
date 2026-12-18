@@ -59,7 +59,6 @@
     }
 
     var current = null;
-    var pending = {};
 
     function bothSides(task) {
         var own = false;
@@ -87,32 +86,7 @@
     function note(task) {
         if (!task || task.suspended || task.cable === "suruyor" || task.cable === "bitti") return;
         if (!bothSides(task)) return;
-        if (pending[task.id] === "done") {
-            paint(task);
-            return;
-        }
-        if (pending[task.id] === "send") return;
-        var tokenInput = document.querySelector("#teskilat-dialog-composer input[name='__RequestVerificationToken']");
-        var body = new URLSearchParams();
-        body.set("__RequestVerificationToken", tokenInput ? tokenInput.value : "");
-        body.set("progress", "Sürüyor");
-        pending[task.id] = "send";
-        fetch("/teskilat-alani/gorevler/" + task.id + "/ilerleme", {
-            method: "POST",
-            redirect: "manual",
-            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-            body: body.toString()
-        }).then(function (response) {
-            var ok = response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400);
-            if (!ok) {
-                delete pending[task.id];
-                return;
-            }
-            pending[task.id] = "done";
-            paint(task);
-        }).catch(function () {
-            delete pending[task.id];
-        });
+        paint(task);
     }
 
     function districtOf(slug) {

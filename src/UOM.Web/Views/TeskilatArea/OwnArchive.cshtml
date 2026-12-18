@@ -1,0 +1,125 @@
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@model TeskilatChildArchivePageModel
+@{
+    ViewData["Title"] = "Arşivim";
+    Layout = null;
+    var count = Model.Papers.Count;
+    string CountLabel(int messages) => messages == 0 ? "İleti yok" : messages == 1 ? "1 ileti" : messages + " ileti";
+    var dialogJson = JsonSerializer.Serialize(Model.Dialogs, new JsonSerializerOptions
+    {
+        Encoder = JavaScriptEncoder.Default,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    });
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arşivim</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-archive.css" asp-append-version="true" />
+</head>
+<body class="teskilat-board teskilat-archive teskilat-ilce" data-slug="@Model.Slug">
+<div class="teskilat-board__shell">
+    <partial name="_Topbar" />
+    <main class="arsiv-room">
+        <h1>Arşivim</h1>
+        <p class="arsiv-lead">Biten görevlerin. Yazışma salt okunur.</p>
+        @if (count == 0)
+        {
+            <div class="arsiv-empty">
+                <svg class="arsiv-empty__sheet" viewBox="0 0 80 96" width="80" height="96" aria-hidden="true">
+                    <path d="M8 8h44l20 20v60H8z" fill="#FFFEFA" stroke="#1E2022" stroke-width="1.5" />
+                    <path d="M52 8v20h20" fill="none" stroke="#1E2022" stroke-width="1.5" />
+                    <path d="M18 46h36M18 58h36M18 70h24" fill="none" stroke="#1E2022" stroke-width="1.5" stroke-dasharray="3 3" />
+                </svg>
+                <p>Bu ilçeye ait arşivlenmiş görev bulunmamaktadır.</p>
+            </div>
+        }
+        else
+        {
+            <search>
+                <form class="arsiv-find" id="arsiv-find" method="get" action="/teskilat-alani/arsivim">
+                    <label class="arsiv-find__search">
+                        <span class="visually-hidden">Görev adı</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.4 10.4L13.5 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                        <input id="arsiv-ara" type="search" name="gorev" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Görev adına göre ara...">
+                        <button type="button" class="arsiv-find__clear" id="arsiv-ara-clear" hidden aria-label="Aramayı temizle">×</button>
+                    </label>
+                    <div class="arsiv-find__range">
+                        <label class="arsiv-find__date">
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                            <span>Başlangıç</span>
+                            <input id="arsiv-bas" type="date" name="bas">
+                        </label>
+                        <span class="arsiv-find__arrow" aria-hidden="true">→</span>
+                        <label class="arsiv-find__date">
+                            <span>Bitiş</span>
+                            <input id="arsiv-bit" type="date" name="bit">
+                        </label>
+                    </div>
+                    <div class="arsiv-find__quick">
+                        <button type="button" data-range="7" aria-pressed="false">Son 7 Gün</button>
+                        <button type="button" data-range="month" aria-pressed="false">Bu Ay</button>
+                    </div>
+                    <button type="button" class="arsiv-find__reset" id="arsiv-find-reset" hidden>Filtreleri Temizle</button>
+                </form>
+            </search>
+            <p class="arsiv-modal__count" id="arsiv-sayac" role="status"></p>
+            <p class="arsiv-find__empty" id="arsiv-find-empty" hidden>Eşleşen görev yok.</p>
+            <ul class="arsiv-papers" id="arsiv-list">
+                @foreach (var paper in Model.Papers)
+                {
+                    <li class="arsiv-row" data-title="@paper.Title" data-start="@paper.Finished" data-end="@paper.Finished">
+                        <button type="button" class="arsiv-paper" data-task="@paper.Id">
+                            <span class="arsiv-paper__tab" aria-hidden="true"></span>
+                            <span class="arsiv-paper__fold" aria-hidden="true"></span>
+                            <h2 class="arsiv-paper__title">@paper.Title</h2>
+                            <p class="arsiv-paper__dates"><span>Bitiş: @(string.IsNullOrEmpty(paper.Finished) ? "—" : paper.Finished)</span></p>
+                            <p class="arsiv-paper__meta">@CountLabel(paper.MessageCount)</p>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </main>
+</div>
+@if (count > 0)
+{
+    <div class="teskilat-dialog" id="teskilat-dialog" hidden>
+        <div class="teskilat-dialog__frame" role="dialog" aria-modal="true" aria-labelledby="teskilat-dialog-title">
+            <header class="teskilat-dialog__bar">
+                <button type="button" class="teskilat-dialog__back" id="teskilat-dialog-back" hidden>Geri</button>
+                <span class="teskilat-board__logo teskilat-board__logo--card" id="teskilat-dialog-badge" aria-hidden="true"></span>
+                <div class="teskilat-dialog__heading">
+                    <h2 id="teskilat-dialog-title"></h2>
+                    <p class="teskilat-dialog__state" id="teskilat-dialog-state"></p>
+                    <div class="teskilat-dialog__tasks" id="teskilat-dialog-tasks"></div>
+                </div>
+                <button type="button" class="teskilat-dialog__close" id="teskilat-dialog-close" aria-label="Kapat">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+                </button>
+            </header>
+            <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
+            <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
+            <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
+            <form class="teskilat-dialog__composer" id="teskilat-dialog-composer" hidden>
+                @Html.AntiForgeryToken()
+                <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
+                <button type="submit" class="btn btn-primary">Gönder</button>
+            </form>
+        </div>
+    </div>
+    <script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
+    <script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/teskilat-arsivim.js" asp-append-version="true"></script>
+}
+</body>
+</html>

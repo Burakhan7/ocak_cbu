@@ -1028,3 +1028,29 @@ body.teskilat-pano .teskilat-board__catalog .teskilat-board__option:hover,
 body.teskilat-pano .teskilat-board__catalog .teskilat-board__option:focus-visible {
   background: #efeae1;
 }
+
+body.teskilat-ilce .pano-canvas {
+  min-height: 0;
+}
+
+body.teskilat-ilce .pano-head {
+  margin-bottom: 0;
+}
+
+body.teskilat-ilce .teskilat-board__shell > .teskilat-board__tree {
+  margin-bottom: 0;
+}
+
+body.teskilat-ilce .teskilat-board__shell > .teskilat-board__catalog {
+  margin-top: 1.5rem;
+}
+
+body.teskilat-ilce .teskilat-board__catalog .teskilat-board__district[data-busy="1"] {
+  cursor: pointer;
+}
+
+body.teskilat-ilce .teskilat-board__catalog .teskilat-board__district.is-late,
+body.teskilat-ilce .teskilat-board__catalog .teskilat-board__district.is-late:hover,
+body.teskilat-ilce .teskilat-board__catalog .teskilat-board__district.is-late:focus-within {
+  border-top: 3px solid #b42318;
+}

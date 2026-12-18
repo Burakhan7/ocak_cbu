@@ -22,6 +22,67 @@ public sealed class TeskilatHomeViewModel
     public string Rank { get; set; } = string.Empty;
 
     public bool CanManageAccounts { get; set; }
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public int Active { get; set; }
+
+    public int Running { get; set; }
+
+    public int Given { get; set; }
+
+    public int Late { get; set; }
+
+    public int Hung { get; set; }
+
+    public string LatestTitle { get; set; } = string.Empty;
+
+    public string LatestState { get; set; } = string.Empty;
+
+    public string Slug { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatChildTaskModel> Cards { get; set; } = [];
+
+    public IReadOnlyList<TeskilatBoardDialogModel> Dialogs { get; set; } = [];
+}
+
+public sealed class TeskilatChildTaskModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string State { get; set; } = string.Empty;
+
+    public string Due { get; set; } = string.Empty;
+
+    public bool Late { get; set; }
+
+    public bool Suspended { get; set; }
+}
+
+public sealed class TeskilatChildArchivePageModel
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Slug { get; set; } = string.Empty;
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatChildArchiveItemModel> Papers { get; set; } = [];
+
+    public IReadOnlyList<TeskilatBoardDialogModel> Dialogs { get; set; } = [];
+}
+
+public sealed class TeskilatChildArchiveItemModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Finished { get; set; } = string.Empty;
+
+    public int MessageCount { get; set; }
 }
 
 public sealed class TeskilatAccountsPageModel

@@ -14,7 +14,8 @@ public sealed record TeskilatTaskListItem(
     string Body,
     string AssigneeName,
     TeskilatTaskProgress Progress,
-    DateOnly? DueOn = null);
+    DateOnly? DueOn = null,
+    bool Suspended = false);
 
 public sealed record TeskilatTaskView(
     int Id,
@@ -103,7 +104,8 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
                 task.Body,
                 names.GetValueOrDefault(task.AssigneeAccountId, string.Empty),
                 task.Progress,
-                task.DueOn))
+                task.DueOn,
+                task.Suspended))
             .ToList();
     }
 

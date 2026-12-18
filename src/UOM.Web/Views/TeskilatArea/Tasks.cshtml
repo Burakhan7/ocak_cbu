@@ -1,7 +1,8 @@
 @using UOM.Domain.Enums
 @model TeskilatTasksPageModel
 @{
-    ViewData["Title"] = "Toplu görev";
+    var pageTitle = Model.CanAssign ? "Toplu görev" : "Görevlerim";
+    ViewData["Title"] = pageTitle;
     Layout = null;
     var open = Model.Tasks.Where(task => task.Progress != TeskilatTaskProgress.Bitti).ToList();
     var done = Model.Tasks.Where(task => task.Progress == TeskilatTaskProgress.Bitti).ToList();
@@ -14,7 +15,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Toplu görev</title>
+    <title>@pageTitle</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -82,7 +83,7 @@
         }
 
         <section class="gorev-book" aria-labelledby="gorev-defteri">
-            <h1 id="gorev-defteri">@(Model.CanAssign ? "Görev defteri" : "Toplu görev")</h1>
+            <h1 id="gorev-defteri">@(Model.CanAssign ? "Görev defteri" : "Görevlerim")</h1>
             @if (Model.Tasks.Count == 0)
             {
                 <p class="gorev-empty">Görev yok.</p>
@@ -100,15 +101,18 @@
                     <label class="gorev-filters__search">Ara
                         <input id="gorev-ara" type="search" autocomplete="off" />
                     </label>
-                    <label class="gorev-filters__district">İlçe
-                        <select id="gorev-ilce">
-                            <option value="">Tümü</option>
-                            @foreach (var name in Model.Tasks.Select(task => task.AssigneeName).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCulture))
-                            {
-                                <option value="@name">@name</option>
-                            }
-                        </select>
-                    </label>
+                    @if (Model.CanAssign)
+                    {
+                        <label class="gorev-filters__district">İlçe
+                            <select id="gorev-ilce">
+                                <option value="">Tümü</option>
+                                @foreach (var name in Model.Tasks.Select(task => task.AssigneeName).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCulture))
+                                {
+                                    <option value="@name">@name</option>
+                                }
+                            </select>
+                        </label>
+                    }
                 </div>
                 <ul class="gorev-list">
                     @foreach (var task in open)
@@ -126,7 +130,10 @@
                                 <partial name="_TaskRow" model="(Model, task)" />
                             }
                         </ul>
-                        <a class="gorev-archive" href="/teskilat-alani/arsiv">Arşiv</a>
+                        @if (Model.CanAssign)
+                        {
+                            <a class="gorev-archive" href="/teskilat-alani/arsiv">Arşiv</a>
+                        }
                     </details>
                 }
             }
