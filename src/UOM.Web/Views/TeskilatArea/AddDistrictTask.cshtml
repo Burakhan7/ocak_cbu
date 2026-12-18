@@ -6,41 +6,39 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <partial name="_KurmayHead" />
     <title>Görev ekle — @Model.Name</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/teskilat-gorev.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board teskilat-gorev">
-<div class="teskilat-board__shell">
-    <partial name="_Topbar" />
-
-    <div class="yeni-gorev">
-        <p class="yeni-gorev__crumb"><a href="/teskilat-alani/merkez">Pano</a> <span aria-hidden="true">›</span> <span>@Model.Name</span> <span aria-hidden="true">›</span> Görev ekle</p>
-        <h1 class="yeni-gorev__title"><span class="yeni-gorev__dot" aria-hidden="true"></span> Yeni Görev Oluştur</h1>
+<body class="kd teskilat-board teskilat-gorev">
+<div class="kd-app">
+    <partial name="_KurmaySidebar" />
+    <main class="kd-main">
+        <header class="kd-header">
+            <div class="kd-header__text">
+                <p class="kd-crumb yeni-gorev__crumb"><a href="/teskilat-alani/merkez">Pano</a> <span aria-hidden="true">›</span> <span>@Model.Name</span> <span aria-hidden="true">›</span> Görev ekle</p>
+                <h1 class="kd-title yeni-gorev__title"><span class="yeni-gorev__dot" aria-hidden="true"></span> Yeni Görev Oluştur</h1>
+            </div>
+        </header>
+        <div class="kd-body">
+        <div class="kd-content yeni-gorev">
         @if (!string.IsNullOrEmpty(Model.Error))
         {
             <p class="gorev-error" role="alert">@Model.Error</p>
         }
         <form class="yeni-gorev__desk" method="post" enctype="multipart/form-data" action="/teskilat-alani/ilce/@Model.Slug/gorev">
             @Html.AntiForgeryToken()
-            <div class="yeni-gorev__form">
-                <label class="gorev-field" for="title">Başlık
+            <div class="yeni-gorev__form kd-card kd-card--pad">
+                <label class="gorev-field kd-field" for="title">Başlık
                     <input id="title" name="title" maxlength="200" required autocomplete="off" placeholder="Görev başlığını girin (ör. Altyapı Denetimi)" value="@Model.Title" />
                 </label>
                 <div class="yeni-gorev__editor">
-                    <label class="gorev-field" for="body">Metin
+                    <label class="gorev-field kd-field" for="body">Metin
                         <textarea id="body" name="body" maxlength="2000" rows="8" required>@Model.Body</textarea>
                     </label>
                     <div class="yeni-gorev__tools">
-                        <button type="button" data-wrap="**" aria-label="Kalın">B</button>
-                        <button type="button" data-wrap="*" aria-label="İtalik">I</button>
-                        <button type="button" data-wrap="__" aria-label="Altı çizili">U</button>
+                        <button type="button" class="kd-btn kd-btn--quiet kd-btn--xs" data-wrap="**" aria-label="Kalın">B</button>
+                        <button type="button" class="kd-btn kd-btn--quiet kd-btn--xs" data-wrap="*" aria-label="İtalik">I</button>
+                        <button type="button" class="kd-btn kd-btn--quiet kd-btn--xs" data-wrap="__" aria-label="Altı çizili">U</button>
                         <label class="yeni-gorev__file">Görsel ekle
                             <input id="gorsel" name="gorsel" type="file" accept="image/*" />
                         </label>
@@ -48,19 +46,19 @@
                     <div class="yeni-gorev__shots" id="gorsel-onizleme"></div>
                 </div>
                 <div class="gorev-due">
-                    <label class="gorev-field" for="due">Son tarih
+                    <label class="gorev-field kd-field" for="due">Son tarih
                         <input id="due" name="due" type="date" required autocomplete="off" value="@Model.Due" />
                     </label>
                     <div class="gorev-due__chips" role="group" aria-label="Hızlı son tarih">
-                        <button type="button" data-days="0">Bugün</button>
-                        <button type="button" data-days="1">Yarın</button>
-                        <button type="button" data-days="week">Bu hafta</button>
+                        <button type="button" class="kd-tab kd-tab--sm" data-days="0">Bugün</button>
+                        <button type="button" class="kd-tab kd-tab--sm" data-days="1">Yarın</button>
+                        <button type="button" class="kd-tab kd-tab--sm" data-days="week">Bu hafta</button>
                     </div>
                 </div>
             </div>
-            <aside class="yeni-gorev__side" aria-label="Görev detayı">
+            <aside class="yeni-gorev__side kd-card kd-card--pad" aria-label="Görev detayı">
                 <p class="yeni-gorev__kicker">Görev detayı</p>
-                <p class="yeni-gorev__district"><span>@Model.Monogram</span> @Model.Name</p>
+                <p class="yeni-gorev__district"><span class="kd-avatar">@Model.Monogram</span> @Model.Name</p>
                 <p class="yeni-gorev__place">İlçe sorumluluğu • Manisa</p>
                 <dl>
                     <div><dt>Atayan</dt><dd>Yunusemre Merkez</dd></div>
@@ -69,13 +67,16 @@
                 <p class="yeni-gorev__kicker">Pano görünümü</p>
                 <p class="yeni-gorev__pill" id="yeni-onizleme"><span>@Model.Monogram</span> @Model.Name <span aria-hidden="true">|</span> <strong>Başlık</strong> • Verildi</p>
             </aside>
-            <div class="yeni-gorev__bar">
-                <a href="/teskilat-alani/merkez">Vazgeç</a>
-                <button type="submit" class="btn btn-primary">Görevi ekle</button>
+            <div class="yeni-gorev__bar kd-form-actions">
+                <a class="kd-btn kd-btn--ghost" href="/teskilat-alani/merkez">Vazgeç</a>
+                <button type="submit" class="kd-btn kd-btn--primary">Görevi ekle</button>
             </div>
         </form>
-    </div>
+        </div>
+        </div>
+    </main>
 </div>
 <script src="~/js/teskilat-yeni-gorev.js" asp-append-version="true"></script>
+<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
 </body>
 </html>

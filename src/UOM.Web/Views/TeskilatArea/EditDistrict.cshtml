@@ -6,32 +6,38 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <partial name="_KurmayHead" />
     <title>Düzenle — @Model.Name</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/teskilat-gorev.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board teskilat-gorev">
-<div class="teskilat-board__shell">
-    <partial name="_Topbar" />
-
-    <h1 class="teskilat-district__name">Düzenle</h1>
-    <p class="teskilat-form__district"><span class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</span> <span>@Model.Name</span></p>
+<body class="kd teskilat-board teskilat-gorev">
+<div class="kd-app">
+    <partial name="_KurmaySidebar" />
+    <main class="kd-main">
+        <header class="kd-header">
+            <div class="kd-header__text">
+                <p class="kd-crumb">Teşkilat alanı / Pano / Düzenle</p>
+                <h1 class="kd-title teskilat-district__name">Düzenle</h1>
+            </div>
+        </header>
+        <div class="kd-body">
+        <div class="kd-content kd-content--narrow">
+    <p class="teskilat-form__district"><span class="teskilat-board__logo kd-avatar" aria-hidden="true">@Model.Monogram</span> <span>@Model.Name</span></p>
     <p class="teskilat-form__note">Şifre kapalı hesabı da açar.</p>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-        <p class="teskilat-board__alert" role="alert">@Model.Error</p>
+        <p class="kd-alert teskilat-board__alert" role="alert">@Model.Error</p>
     }
-    <form class="teskilat-form" method="post" action="/teskilat-alani/ilce/@Model.Slug/duzenle">
+    <form class="teskilat-form kd-card kd-card--pad" method="post" action="/teskilat-alani/ilce/@Model.Slug/duzenle">
         @Html.AntiForgeryToken()
-        <label class="teskilat-board__field">Şifre
+        <label class="teskilat-board__field kd-field">Şifre
             <input type="password" name="password" maxlength="200" autocomplete="new-password" />
         </label>
-        <button type="submit" class="btn btn-primary">Şifreyi kaydet</button>
+        <button type="submit" class="kd-btn kd-btn--primary">Şifreyi kaydet</button>
     </form>
+        </div>
+        </div>
+    </main>
 </div>
+<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
 </body>
 </html>
