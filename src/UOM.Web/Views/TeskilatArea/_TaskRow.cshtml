@@ -11,13 +11,14 @@
         line = line[..93] + "…";
     }
 }
-<li class="gorev-row@(page.SavedTaskId == task.Id ? " is-saved" : "")" id="gorev-@task.Id" data-progress="@cable" data-late="@(task.Late ? "1" : "0")" data-district="@task.AssigneeName" data-note="@task.Body">
-    <a class="gorev-row__title" href="/teskilat-alani/gorevler/@task.Id">@task.Title</a>
-    <span class="gorev-row__who"><span aria-hidden="true">@TeskilatMonogram.From(task.AssigneeName)</span>@task.AssigneeName</span>
+<li class="gorev-row kd-row@(page.SavedTaskId == task.Id ? " is-saved" : "")" id="gorev-@task.Id" data-progress="@cable" data-late="@(task.Late ? "1" : "0")" data-district="@task.AssigneeName" data-note="@task.Body">
+    <span class="kd-dot kd-dot--@(task.Late ? "late" : cable)" aria-hidden="true"></span>
+    <a class="gorev-row__title kd-row__title" href="/teskilat-alani/gorevler/@task.Id">@task.Title</a>
+    <span class="gorev-row__who kd-pill"><span aria-hidden="true">@TeskilatMonogram.From(task.AssigneeName)</span>@task.AssigneeName</span>
     <span class="gorev-seal gorev-seal--@cable">@label</span>
     @if (!string.IsNullOrEmpty(task.Due))
     {
-        <time class="gorev-row__due@(task.Late ? " is-late" : "")">@task.Due</time>
+        <time class="gorev-row__due kd-row__due@(task.Late ? " is-late" : "")">@task.Due</time>
     }
     @if (task.Late)
     {
@@ -41,7 +42,7 @@
                 <label><input type="radio" name="progress" value="Sürüyor" @(task.Progress == TeskilatTaskProgress.Suruyor ? "checked" : null) /> Sürüyor</label>
                 <label><input type="radio" name="progress" value="Bitti" @(task.Progress == TeskilatTaskProgress.Bitti ? "checked" : null) /> Bitti</label>
             </fieldset>
-            <button type="submit">Kaydet</button>
+            <button type="submit" class="kd-btn kd-btn--ghost kd-btn--xs">Kaydet</button>
         </form>
     }
 </li>
