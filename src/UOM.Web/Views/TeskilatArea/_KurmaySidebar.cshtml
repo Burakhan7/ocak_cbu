@@ -1,0 +1,53 @@
+@using UOM.Infrastructure.Identity
+@{
+    var path = (Context.Request.Path.Value ?? "").TrimEnd('/');
+    bool Is(string prefix) =>
+        path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+    var parent = string.Equals(
+        User.FindFirst(TeskilatAuth.RankClaim)?.Value,
+        "parent",
+        StringComparison.OrdinalIgnoreCase);
+    var pano = Is("/teskilat-alani/merkez") || Is("/teskilat-alani/ilce");
+    var desk = Is("/teskilat-alani/hesaplar") || Is("/teskilat-alani/izinler");
+    var home = path.Equals("/teskilat-alani", StringComparison.OrdinalIgnoreCase);
+    string? Mark(bool on) => on ? "page" : null;
+    var userName = User.Identity?.Name ?? string.Empty;
+}
+<aside class="kd-side" aria-label="Teşkilat menüsü">
+    <div class="kd-brand">
+        <div class="kd-brand__logo" aria-hidden="true">LOGO</div>
+        <span class="kd-brand__name">Teşkilat Alanı</span>
+    </div>
+    <label class="kd-search" for="kd-ara">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <span class="kd-sr">Ara</span>
+        <input id="kd-ara" type="search" placeholder="Ara" autocomplete="off" />
+        <kbd>Ctrl K</kbd>
+    </label>
+    <nav aria-label="Teşkilat">
+        <a class="kd-nav__item" href="/teskilat-alani" aria-current="@Mark(home)">Teşkilat alanı</a>
+        @if (parent)
+        {
+            <a class="kd-nav__item" href="/teskilat-alani/merkez" aria-current="@Mark(pano)">Pano</a>
+            <a class="kd-nav__item" href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Toplu görev</a>
+            <a class="kd-nav__item" href="/teskilat-alani/yazismalar" aria-current="@Mark(Is("/teskilat-alani/yazismalar"))">Yazışmalar</a>
+            <a class="kd-nav__item" href="/teskilat-alani/arsiv">Arşiv</a>
+            <p class="kd-nav__label">Yönetim</p>
+            <a class="kd-nav__item" href="/teskilat-alani/hesaplar" aria-current="@Mark(desk)">Hesaplar ve izinler</a>
+        }
+        else
+        {
+            <a class="kd-nav__item" href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Görevlerim</a>
+            <a class="kd-nav__item" href="/teskilat-alani/arsivim">Arşivim</a>
+        }
+    </nav>
+    <div class="kd-side__spacer"></div>
+    <div class="kd-user">
+        <span class="kd-user__mono" aria-hidden="true">@UOM.Web.TeskilatMonogram.From(userName)</span>
+        <span class="kd-user__name">@userName <small>@(parent ? "Merkez üs" : "İlçe hesabı")</small></span>
+        <form method="post" asp-action="Logout">
+            <button type="submit" class="kd-btn kd-btn--ghost kd-btn--xs">Çıkış yap</button>
+        </form>
+    </div>
+</aside>
