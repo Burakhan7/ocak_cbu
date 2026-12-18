@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
@@ -10,6 +11,7 @@ using UOM.Domain.Entities;
 using UOM.Domain.Enums;
 using UOM.Infrastructure.Identity;
 using UOM.Infrastructure.Persistence;
+using UOM.Web;
 using UOM.Infrastructure.Persistence.Seed;
 
 namespace UOM.Web.IntegrationTests;
@@ -36,7 +38,7 @@ public class TeskilatTaskIntegrationTests
         Text(form).Should().Contain("Görevi ver");
         var assigned = await parent.PostAsync(
             "/teskilat-alani/gorevler",
-            Fields(form, ("assigneeId", ahmetliId.ToString()), ("title", TaskTitle), ("body", TaskBody)));
+            Fields(form, ("assigneeId", ahmetliId.ToString()), ("title", TaskTitle), ("body", TaskBody), ("due", "2099-12-31")));
         assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var taskId = TaskId(assigned);
 
@@ -97,6 +99,247 @@ public class TeskilatTaskIntegrationTests
         (await TitleExistsAsync(factory.Services, TaskTitle)).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Due_date_is_required_and_a_past_day_marks_the_task_late()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+
+        var form = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        Text(form).Should().Contain("Son tarih");
+        Text(form).Should().Contain("name=\"due\"");
+        Text(await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/gorev")).Should().Contain("name=\"due\"");
+
+        var missing = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(form, ("assigneeId", ahmetliId.ToString()), ("title", "Tarihsiz"), ("body", "Metin")));
+        missing.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await missing.Content.ReadAsStringAsync()).Should().Contain("Son tarih zorunludur.");
+        (await TitleExistsAsync(factory.Services, "Tarihsiz")).Should().BeFalse();
+
+        var invalidForm = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var invalid = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(invalidForm, ("assigneeId", ahmetliId.ToString()), ("title", "Bozuk"), ("body", "Metin"), ("due", "dün")));
+        invalid.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await invalid.Content.ReadAsStringAsync()).Should().Contain("Son tarih geçersiz.");
+        (await TitleExistsAsync(factory.Services, "Bozuk")).Should().BeFalse();
+
+        var yesterday = TeskilatDialogTime.Today().AddDays(-1);
+        var lateForm = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var late = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(
+                lateForm,
+                ("assigneeId", ahmetliId.ToString()),
+                ("title", "Geciken"),
+                ("body", "Metin"),
+                ("due", yesterday.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))));
+        late.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var lateDetail = Text(await parent.GetStringAsync($"/teskilat-alani/gorevler/{TaskId(late)}"));
+        lateDetail.Should().Contain(TeskilatDialogTime.Day(yesterday));
+        lateDetail.Should().Contain("Gecikti");
+
+        var live = DistrictDialog(await parent.GetStringAsync("/teskilat-alani"), "ahmetli")
+            .GetProperty("live")
+            .EnumerateArray()
+            .Single(item => item.GetProperty("title").GetString() == "Geciken");
+        live.GetProperty("due").GetString().Should().Be(TeskilatDialogTime.Day(yesterday));
+        live.GetProperty("late").GetBoolean().Should().BeTrue();
+
+        var today = TeskilatDialogTime.Today();
+        var todayForm = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var onTime = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(
+                todayForm,
+                ("assigneeId", ahmetliId.ToString()),
+                ("title", "Bugunku"),
+                ("body", "Metin"),
+                ("due", today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))));
+        onTime.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var onTimeDetail = Text(await parent.GetStringAsync($"/teskilat-alani/gorevler/{TaskId(onTime)}"));
+        onTimeDetail.Should().Contain(TeskilatDialogTime.Day(today));
+        onTimeDetail.Should().NotContain("Gecikti");
+
+        var current = DistrictDialog(await parent.GetStringAsync("/teskilat-alani"), "ahmetli")
+            .GetProperty("live")
+            .EnumerateArray()
+            .Single(item => item.GetProperty("title").GetString() == "Bugunku");
+        current.GetProperty("due").GetString().Should().Be(TeskilatDialogTime.Day(today));
+        current.GetProperty("late").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task District_reply_is_unread_until_the_parent_opens_the_task()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var parent = CreateClient(factory);
+        var parentHome = await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+        var assigned = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(
+                parentHome,
+                ("assigneeId", ahmetliId.ToString()),
+                ("title", "Okunmamis"),
+                ("body", "Ilce yazsin"),
+                ("due", "2099-12-31")));
+        assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var taskId = TaskId(assigned);
+
+        var composer = await parent.GetStringAsync("/teskilat-alani");
+        var own = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{taskId}",
+            Fields(composer, ("body", "Ustten yazildi")));
+        own.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        LiveUnread(await parent.GetStringAsync("/teskilat-alani"), "Okunmamis").Should().Be(0);
+
+        var child = CreateClient(factory);
+        await SignInAsync(child, "Ahmetli", AhmetliPassword);
+        var detail = await child.GetStringAsync($"/teskilat-alani/gorevler/{taskId}");
+        Text(detail).Should().Contain("for=\"gorev-ileti\"");
+        Text(detail).Should().Contain("Ustten yazildi");
+        var beforeReply = await child.GetStringAsync("/teskilat-alani/gorevler");
+        beforeReply.Should().Contain("gorev-seal gorev-seal--verildi");
+        beforeReply.Should().NotContain("gorev-seal--suruyor");
+        var empty = await child.PostAsync(
+            $"/teskilat-alani/gorevler/{taskId}/ileti",
+            Fields(detail, ("body", "")));
+        empty.StatusCode.Should().Be(HttpStatusCode.OK);
+        var emptyHtml = await empty.Content.ReadAsStringAsync();
+        Text(emptyHtml).Should().Contain("İleti boş olamaz.");
+
+        var reply = await child.PostAsync(
+            $"/teskilat-alani/gorevler/{taskId}/ileti",
+            Fields(emptyHtml, ("body", "Ilce yaniti")));
+        reply.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(reply).Should().Be($"/teskilat-alani/gorevler/{taskId}");
+        Text(await child.GetStringAsync($"/teskilat-alani/gorevler/{taskId}")).Should().Contain("Ilce yaniti");
+        var afterReply = await child.GetStringAsync("/teskilat-alani/gorevler");
+        afterReply.Should().Contain("gorev-seal gorev-seal--suruyor");
+        afterReply.Should().NotContain("name=\"progress\"");
+
+        var map = await parent.GetStringAsync("/teskilat-alani");
+        LiveUnread(map, "Okunmamis").Should().Be(1);
+
+        var other = CreateClient(factory);
+        var otherHome = await SignInAsync(other, "Akhisar", AkhisarPassword);
+        var sneak = await other.PostAsync(
+            $"/teskilat-alani/gorevler/{taskId}/ileti",
+            Fields(otherHome, ("body", "Baskasinin iletisi")));
+        sneak.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(sneak).Should().Be("/teskilat-alani/gorevler");
+        var beforeSeen = await parent.GetStringAsync("/teskilat-alani");
+        LiveUnread(beforeSeen, "Okunmamis").Should().Be(1);
+
+        var seen = await parent.PostAsync(
+            $"/teskilat-alani/ilce/ahmetli/gorev/{taskId}/goruldu",
+            Fields(beforeSeen, ("yanit", "json")));
+        seen.StatusCode.Should().Be(HttpStatusCode.OK);
+        LiveUnread(await parent.GetStringAsync("/teskilat-alani"), "Okunmamis").Should().Be(0);
+    }
+
+    [Fact]
+    public async Task One_assignment_can_go_to_several_districts()
+    {
+        using var factory = CreateFactory();
+        var ahmetliId = await SeedAsync(factory.Services);
+        var akhisarId = await AccountIdAsync(factory.Services, "Akhisar");
+        var parent = CreateClient(factory);
+        await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+
+        var form = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        Text(form).Should().Contain("name=\"assigneeId\"");
+        Text(form).Should().Contain("type=\"checkbox\"");
+
+        var missing = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            Fields(form, ("title", "Ilcesiz"), ("body", "Metin"), ("due", "2099-12-31")));
+        missing.StatusCode.Should().Be(HttpStatusCode.OK);
+        var missingHtml = Text(await missing.Content.ReadAsStringAsync());
+        missingHtml.Should().Contain("En az bir ilçe seçin.");
+        missingHtml.Should().Contain("value=\"Ilcesiz\"");
+        (await TitleExistsAsync(factory.Services, "Ilcesiz")).Should().BeFalse();
+
+        var again = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var rejected = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            ManyFields(again, ("assigneeId", ahmetliId.ToString()), ("assigneeId", "999999"), ("title", "Karisik"), ("body", "Metin"), ("due", "2099-12-31")));
+        rejected.StatusCode.Should().Be(HttpStatusCode.OK);
+        Text(await rejected.Content.ReadAsStringAsync()).Should().Contain("Görev yalnız bir ilçe teşkilatına verilir.");
+        (await TitleExistsAsync(factory.Services, "Karisik")).Should().BeFalse();
+
+        var fresh = await parent.GetStringAsync("/teskilat-alani/gorevler");
+        var assigned = await parent.PostAsync(
+            "/teskilat-alani/gorevler",
+            ManyFields(
+                fresh,
+                ("assigneeId", ahmetliId.ToString()),
+                ("assigneeId", akhisarId.ToString()),
+                ("title", "Ortak gorev"),
+                ("body", "Iki ilce"),
+                ("due", "2099-12-31")));
+        assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Location(assigned).Should().Be("/teskilat-alani/gorevler");
+
+        var list = Text(await parent.GetStringAsync("/teskilat-alani/gorevler"));
+        Regex.Matches(list, "Ortak gorev").Count.Should().Be(2);
+        list.Should().Contain("Ahmetli");
+        list.Should().Contain("Akhisar");
+
+        var map = await parent.GetStringAsync("/teskilat-alani");
+        LiveTitle(map, "ahmetli").Should().Be("Ortak gorev");
+        LiveTitle(map, "akhisar").Should().Be("Ortak gorev");
+
+        var ahmetli = CreateClient(factory);
+        await SignInAsync(ahmetli, "Ahmetli", AhmetliPassword);
+        var own = Text(await ahmetli.GetStringAsync("/teskilat-alani/gorevler"));
+        Regex.Matches(own, "Ortak gorev").Count.Should().Be(1);
+
+        var akhisar = CreateClient(factory);
+        await SignInAsync(akhisar, "Akhisar", AkhisarPassword);
+        Regex.Matches(Text(await akhisar.GetStringAsync("/teskilat-alani/gorevler")), "Ortak gorev").Count.Should().Be(1);
+    }
+
+    private static string LiveTitle(string html, string slug) =>
+        DistrictDialog(html, slug)
+            .GetProperty("live")
+            .EnumerateArray()
+            .Single()
+            .GetProperty("title")
+            .GetString()!;
+
+    private static async Task<int> AccountIdAsync(IServiceProvider services, string name)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.TeskilatAccounts.Where(account => account.Name == name).Select(account => account.Id).SingleAsync();
+    }
+
+    private static FormUrlEncodedContent ManyFields(string html, params (string Name, string Value)[] extra)
+    {
+        var token = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        token.Should().NotBeNullOrEmpty();
+        var fields = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", token) };
+        foreach (var (name, value) in extra)
+        {
+            fields.Add(new KeyValuePair<string, string>(name, value));
+        }
+
+        return new FormUrlEncodedContent(fields);
+    }
+
+    private static int LiveUnread(string html, string title) =>
+        DistrictDialog(html, "ahmetli")
+            .GetProperty("live")
+            .EnumerateArray()
+            .Single(item => item.GetProperty("title").GetString() == title)
+            .GetProperty("unread")
+            .GetInt32();
+
     private static async Task<int> SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -145,6 +388,23 @@ public class TeskilatTaskIntegrationTests
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(response).Should().Be("/teskilat-alani");
         return await client.GetStringAsync("/teskilat-alani");
+    }
+
+    private static JsonElement DistrictDialog(string html, string slug)
+    {
+        var at = html.IndexOf("id=\"teskilat-dialog-data\"", StringComparison.Ordinal);
+        var start = html.IndexOf('>', at) + 1;
+        var end = html.IndexOf("</script>", start, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(System.Net.WebUtility.HtmlDecode(html[start..end]));
+        foreach (var item in document.RootElement.EnumerateArray())
+        {
+            if (item.GetProperty("slug").GetString() == slug)
+            {
+                return item.Clone();
+            }
+        }
+
+        throw new InvalidOperationException(slug);
     }
 
     private static int TaskId(HttpResponseMessage response)

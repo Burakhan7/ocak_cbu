@@ -13,14 +13,17 @@ public sealed record TeskilatTaskListItem(
     string Title,
     string Body,
     string AssigneeName,
-    TeskilatTaskProgress Progress);
+    TeskilatTaskProgress Progress,
+    DateOnly? DueOn = null,
+    bool Suspended = false);
 
 public sealed record TeskilatTaskView(
     int Id,
     string Title,
     string Body,
     string AssigneeName,
-    TeskilatTaskProgress Progress);
+    TeskilatTaskProgress Progress,
+    DateOnly? DueOn);
 
 public sealed record TeskilatTaskChildOption(int Id, string Name);
 
@@ -51,7 +54,12 @@ public sealed record TeskilatTaskCommandResult(bool Succeeded, bool Forbidden, i
 
     public DateTime? AtUtc { get; init; }
 
-    public static TeskilatTaskCommandResult Ok(int taskId) => new(true, false, taskId, null);
+    public IReadOnlyList<int> TaskIds { get; init; } = [];
+
+    public static TeskilatTaskCommandResult Ok(int taskId) => new(true, false, taskId, null) { TaskIds = [taskId] };
+
+    public static TeskilatTaskCommandResult OkMany(IReadOnlyList<int> taskIds) =>
+        new(true, false, taskIds.Count > 0 ? taskIds[0] : null, null) { TaskIds = taskIds };
 
     public static TeskilatTaskCommandResult Fail(string error) => new(false, false, null, error);
 
@@ -95,7 +103,9 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
                 task.Title,
                 task.Body,
                 names.GetValueOrDefault(task.AssigneeAccountId, string.Empty),
-                task.Progress))
+                task.Progress,
+                task.DueOn,
+                task.Suspended))
             .ToList();
     }
 
@@ -114,14 +124,30 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
             .Where(account => account.Id == task.AssigneeAccountId)
             .Select(account => account.Name)
             .FirstOrDefaultAsync(cancellationToken);
-        return new TeskilatTaskView(task.Id, task.Title, task.Body, assigneeName ?? string.Empty, task.Progress);
+        return new TeskilatTaskView(
+            task.Id,
+            task.Title,
+            task.Body,
+            assigneeName ?? string.Empty,
+            task.Progress,
+            task.DueOn);
     }
 
-    public async Task<TeskilatTaskCommandResult> AssignAsync(
+    public Task<TeskilatTaskCommandResult> AssignAsync(
         TeskilatAccount actor,
         int assigneeId,
         string? title,
         string? body,
+        string? due,
+        CancellationToken cancellationToken = default) =>
+        AssignManyAsync(actor, [assigneeId], title, body, due, cancellationToken);
+
+    public async Task<TeskilatTaskCommandResult> AssignManyAsync(
+        TeskilatAccount actor,
+        IReadOnlyList<int> assigneeIds,
+        string? title,
+        string? body,
+        string? due,
         CancellationToken cancellationToken = default)
     {
         if (actor.Rank != TeskilatRank.Parent)
@@ -151,23 +177,53 @@ public sealed class TeskilatTaskService(AppDbContext db, IFileStorage storage)
             return TeskilatTaskCommandResult.Fail("Metin en fazla 2000 karakter olabilir.");
         }
 
-        var assigneeIsChild = await db.TeskilatAccounts
-            .AnyAsync(account => account.Id == assigneeId && account.Rank == TeskilatRank.Child, cancellationToken);
-        if (!assigneeIsChild)
+        if (string.IsNullOrWhiteSpace(due))
+        {
+            return TeskilatTaskCommandResult.Fail("Son tarih zorunludur.");
+        }
+
+        if (!DateOnly.TryParseExact(
+                due.Trim(),
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var dueOn))
+        {
+            return TeskilatTaskCommandResult.Fail("Son tarih geçersiz.");
+        }
+
+        var ids = assigneeIds.Where(id => id > 0).Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return TeskilatTaskCommandResult.Fail("En az bir ilçe seçin.");
+        }
+
+        var children = await db.TeskilatAccounts
+            .Where(account => ids.Contains(account.Id) && account.Rank == TeskilatRank.Child)
+            .Select(account => account.Id)
+            .ToListAsync(cancellationToken);
+        if (children.Count != ids.Length)
         {
             return TeskilatTaskCommandResult.Fail("Görev yalnız bir ilçe teşkilatına verilir.");
         }
 
-        var task = new TeskilatTask
+        var created = new List<TeskilatTask>(ids.Length);
+        foreach (var id in ids)
         {
-            AssigneeAccountId = assigneeId,
-            Title = heading,
-            Body = text,
-            Progress = TeskilatTaskProgress.Verildi,
-        };
-        db.TeskilatTasks.Add(task);
+            var task = new TeskilatTask
+            {
+                AssigneeAccountId = id,
+                Title = heading,
+                Body = text,
+                DueOn = dueOn,
+                Progress = TeskilatTaskProgress.Verildi,
+            };
+            created.Add(task);
+            db.TeskilatTasks.Add(task);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return TeskilatTaskCommandResult.Ok(task.Id);
+        return TeskilatTaskCommandResult.OkMany(created.Select(task => task.Id).ToArray());
     }
 
     public async Task<TeskilatTaskCommandResult> SetProgressAsync(

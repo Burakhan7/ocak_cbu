@@ -39,10 +39,13 @@ public class TeskilatParentScreenIntegrationTests
         var parent = CreateClient(factory);
         var home = await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
         home.Should().Contain("href=\"/teskilat-alani/merkez\"");
-        home.Should().Contain("href=\"/teskilat-alani/hesaplar\"");
-        home.Should().Contain("href=\"/teskilat-alani/izinler\"");
-        home.Should().Contain("href=\"/teskilat-alani/yazismalar\"");
-        home.Should().Contain("href=\"/teskilat-alani/gorevler\"");
+        home.Should().Contain("href=\"/teskilat-alani/hesaplar\">Hesaplar ve izinler");
+        home.Should().NotContain("href=\"/teskilat-alani/izinler\"");
+        home.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
+        home.Should().Contain("href=\"/teskilat-alani/gorevler\">Toplu görev");
+        home.IndexOf(">Arşiv<").Should().BeGreaterThan(home.IndexOf(">Toplu görev<"));
+        home.IndexOf(">Hesaplar ve izinler<").Should().BeGreaterThan(home.IndexOf(">Arşiv<"));
+        home.IndexOf("Çıkış yap").Should().BeGreaterThan(home.IndexOf(">Hesaplar ve izinler<"));
 
         (await parent.GetAsync("/teskilat-alani/hesaplar")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await parent.GetAsync("/teskilat-alani/izinler")).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -77,10 +80,7 @@ public class TeskilatParentScreenIntegrationTests
         board.Should().NotContain("teskilat-board__cable");
 
         var catalog = Section(board, "teskilat-board__catalog");
-        foreach (var (_, slug) in ManisaDistrictCatalog.All)
-        {
-            catalog.Should().Contain($"href=\"/teskilat-alani/ilce/{slug}\"");
-        }
+        catalog.Should().NotContain("teskilat-board__district-link");
         Regex.Matches(catalog, "class=\"teskilat-board__district\"").Count
             .Should().Be(ManisaDistrictCatalog.All.Length);
         foreach (var (name, slug) in ManisaDistrictCatalog.All)
@@ -92,17 +92,15 @@ public class TeskilatParentScreenIntegrationTests
         }
 
         var ahmetliCard = Card(catalog, "id=\"ilce-ahmetli\"");
-        ahmetliCard.IndexOf("<form", StringComparison.Ordinal)
-            .Should().BeGreaterThan(ahmetliCard.IndexOf("</a>", StringComparison.Ordinal));
         ahmetliCard.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/gorev\"");
         ahmetliCard.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
         ahmetliCard.Should().Contain("Görev ekle");
         ahmetliCard.Should().Contain("Düzenle");
-        ahmetliCard.Should().Contain(">Sil<");
-        ahmetliCard.Should().Contain("confirm('Bu teşkilat hesabı kapatılsın mı?')");
+        ahmetliCard.Should().NotContain(">Sil<");
+        ahmetliCard.Should().NotContain("confirm('Bu teşkilat hesabı kapatılsın mı?')");
         ahmetliCard.Should().NotContain("name=\"title\"");
         ahmetliCard.Should().NotContain("name=\"password\"");
-        ahmetliCard.Should().Contain($"/merkez/hesaplar/{ahmetliId}/kapat");
+        ahmetliCard.Should().NotContain($"/merkez/hesaplar/{ahmetliId}/kapat");
         Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain(">Sil<");
         Card(catalog, "id=\"ilce-yunusemre\"").Should().NotContain("Görev ekle");
         Card(catalog, "id=\"ilce-sehzadeler\"").Should().NotContain("Görev ekle");
@@ -185,10 +183,9 @@ public class TeskilatParentScreenIntegrationTests
         Regex.Matches(both, "teskilat-board__cable--").Count.Should().Be(3);
         var catalogAfter = Section(Text(await parent.GetStringAsync("/teskilat-alani/merkez")), "teskilat-board__catalog");
         var ahmetliAfter = Card(catalogAfter, "id=\"ilce-ahmetli\"");
-        var linkEnd = ahmetliAfter.IndexOf("</a>", StringComparison.Ordinal);
-        var formAt = ahmetliAfter.IndexOf("<form", StringComparison.Ordinal);
-        linkEnd.Should().BeGreaterThan(0);
-        formAt.Should().BeGreaterThan(linkEnd);
+        ahmetliAfter.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/gorev\"");
+        ahmetliAfter.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
+        ahmetliAfter.Should().NotContain("<form");
         both.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
         both.Should().Contain("href=\"/teskilat-alani/ilce/akhisar\"");
         both.Should().NotContain("/gorev");
@@ -227,8 +224,9 @@ public class TeskilatParentScreenIntegrationTests
         childHome.Should().NotContain("href=\"/teskilat-alani/merkez\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/hesaplar\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/izinler\"");
-        childHome.Should().Contain("href=\"/teskilat-alani/yazismalar\"");
-        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\"");
+        childHome.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
+        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\">Görevlerim");
+        childHome.Should().NotContain(">Arşiv<");
         childHome.Should().NotContain("Görev ekle");
         childHome.Should().NotContain(">Düzenle<");
         childHome.Should().NotContain(">Sil<");
@@ -282,8 +280,10 @@ public class TeskilatParentScreenIntegrationTests
         await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
 
         var board = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
-        Card(Section(board, "teskilat-board__catalog"), "id=\"ilce-ahmetli\"")
-            .Should().Contain("confirm('Bu teşkilat hesabı kapatılsın mı?')");
+        var ahmetliMenu = Card(Section(board, "teskilat-board__catalog"), "id=\"ilce-ahmetli\"");
+        ahmetliMenu.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/gorev\"");
+        ahmetliMenu.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
+        ahmetliMenu.Should().NotContain("confirm('Bu teşkilat hesabı kapatılsın mı?')");
         (await parent.GetAsync("/teskilat-alani/ilce/yunusemre/gorev")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await parent.GetAsync("/teskilat-alani/ilce/yunusemre/duzenle")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
@@ -329,7 +329,7 @@ public class TeskilatParentScreenIntegrationTests
         var assignPage = await parent.GetStringAsync("/teskilat-alani/ilce/ahmetli/gorev");
         var added = await parent.PostAsync(
             "/teskilat-alani/ilce/ahmetli/gorev",
-            Fields(assignPage, ("title", menuTitle), ("body", menuBody)));
+            Fields(assignPage, ("title", menuTitle), ("body", menuBody), ("due", "2099-12-31")));
         added.StatusCode.Should().Be(HttpStatusCode.Redirect);
         Location(added).Should().Be("/teskilat-alani/merkez");
         var nodes = Between(
@@ -411,7 +411,7 @@ public class TeskilatParentScreenIntegrationTests
         var page = await client.GetStringAsync("/teskilat-alani/gorevler");
         var assigned = await client.PostAsync(
             "/teskilat-alani/gorevler",
-            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body)));
+            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body), ("due", "2099-12-31")));
         assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var location = Location(assigned);
         location.Should().StartWith("/teskilat-alani/gorevler/");

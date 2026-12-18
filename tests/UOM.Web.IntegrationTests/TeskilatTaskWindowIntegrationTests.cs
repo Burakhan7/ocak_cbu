@@ -60,8 +60,8 @@ public class TeskilatTaskWindowIntegrationTests
         catalog.Should().NotContain("Görevi sil");
         catalog.Should().Contain("Görev ekle");
         catalog.Should().Contain("Düzenle");
-        catalog.Should().Contain(">Sil<");
-        catalog.Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+        catalog.Should().NotContain(">Sil<");
+        catalog.Should().NotContain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
 
         var voice = await PostFileAsync(parent, board, liveId, "ses", "ses.webm", "audio/webm", Webm, "Sesli not");
         voice.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -144,7 +144,7 @@ public class TeskilatTaskWindowIntegrationTests
         var afterDelete = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         afterDelete.Should().NotContain("id=\"bagli-ahmetli\"");
         afterDelete.Should().Contain("Aktif görev yok.");
-        Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+        Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
         (await CountAsync(factory.Services, db => db.Districts.CountAsync())).Should().Be(districtsBefore);
         (await CountAsync(factory.Services, db => db.TeskilatAccounts.CountAsync(account => account.Id == ahmetliId && account.IsActive))).Should().Be(1);
         (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == liveId))).Should().Be(0);
@@ -270,7 +270,7 @@ public class TeskilatTaskWindowIntegrationTests
         empty.Should().NotContain("id=\"bagli-ahmetli\"");
         empty.Should().NotContain("teskilat-board__cable");
         empty.Should().Contain("Aktif görev yok.");
-        Card(empty, "id=\"ilce-ahmetli\"").Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+        Card(empty, "id=\"ilce-ahmetli\"").Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
         (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == keptId))).Should().Be(0);
         Text(await parent.GetStringAsync("/teskilat-alani/arsiv")).Should().NotContain("Kalan gorev");
     }
@@ -377,8 +377,9 @@ public class TeskilatTaskWindowIntegrationTests
         catalog.Should().NotContain("arsiv-sil");
         catalog.Should().NotContain("arsiv-devam");
         catalog.Should().Contain("Görev ekle");
-        catalog.Should().Contain(">Sil<");
-        catalog.Should().Contain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
+        catalog.Should().Contain("Düzenle");
+        catalog.Should().NotContain(">Sil<");
+        catalog.Should().NotContain($"/teskilat-alani/merkez/hesaplar/{ahmetliId}/kapat");
 
         var keptId = await AssignAsync(parent, ahmetliId, "Donen gorev", "Donen metin");
         var running = await parent.PostAsync(
@@ -407,7 +408,7 @@ public class TeskilatTaskWindowIntegrationTests
         var archived = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         archived.Should().Contain("Aktif görev yok.");
         archived.Should().NotContain("teskilat-board__cable");
-        Card(archived, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Arşiv 2\"");
+        Card(archived, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Aktif görev yok\"");
         var archivedDialog = DistrictDialog(archived, "ahmetli");
         Titles(archivedDialog.GetProperty("archive")).Should().BeEquivalentTo("Donen gorev", "Silinen arsiv");
         Titles(archivedDialog.GetProperty("live")).Should().BeEmpty();
@@ -447,7 +448,7 @@ public class TeskilatTaskWindowIntegrationTests
         connected.Should().Contain("teskilat-board__cable--suruyor");
         connected.Should().NotContain("teskilat-board__node-task");
         backNodes.Should().NotContain("Silinen arsiv");
-        Card(back, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Arşiv 1\"");
+        Card(back, "id=\"ilce-ahmetli\"").Should().Contain(">1 aktif<");
         var backDialog = DistrictDialog(back, "ahmetli");
         Titles(backDialog.GetProperty("live")).Should().Equal("Donen gorev");
         Titles(backDialog.GetProperty("archive")).Should().Equal("Silinen arsiv");
@@ -466,7 +467,7 @@ public class TeskilatTaskWindowIntegrationTests
         var afterDelete = Text(await parent.GetStringAsync("/teskilat-alani/merkez"));
         afterDelete.Should().Contain("Donen gorev");
         afterDelete.Should().NotContain("Silinen arsiv");
-        Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain("aria-label=\"Arşiv 0\"");
+        Card(afterDelete, "id=\"ilce-ahmetli\"").Should().Contain(">1 aktif<");
         Titles(DistrictDialog(afterDelete, "ahmetli").GetProperty("archive")).Should().BeEmpty();
         (await CountAsync(factory.Services, db => db.TeskilatTasks.CountAsync(task => task.Id == goneId))).Should().Be(0);
         (await CountAsync(factory.Services, db => db.TeskilatMessages.CountAsync(message => message.Body == "Silinecek arsiv"))).Should().Be(0);
@@ -517,7 +518,7 @@ public class TeskilatTaskWindowIntegrationTests
         var page = await client.GetStringAsync("/teskilat-alani/gorevler");
         var assigned = await client.PostAsync(
             "/teskilat-alani/gorevler",
-            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body)));
+            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body), ("due", "2099-12-31")));
         assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
         return int.Parse(Regex.Match(Location(assigned), @"/gorevler/(\d+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
     }

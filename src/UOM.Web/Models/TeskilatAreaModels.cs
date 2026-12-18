@@ -22,6 +22,67 @@ public sealed class TeskilatHomeViewModel
     public string Rank { get; set; } = string.Empty;
 
     public bool CanManageAccounts { get; set; }
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public int Active { get; set; }
+
+    public int Running { get; set; }
+
+    public int Given { get; set; }
+
+    public int Late { get; set; }
+
+    public int Hung { get; set; }
+
+    public string LatestTitle { get; set; } = string.Empty;
+
+    public string LatestState { get; set; } = string.Empty;
+
+    public string Slug { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatChildTaskModel> Cards { get; set; } = [];
+
+    public IReadOnlyList<TeskilatBoardDialogModel> Dialogs { get; set; } = [];
+}
+
+public sealed class TeskilatChildTaskModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string State { get; set; } = string.Empty;
+
+    public string Due { get; set; } = string.Empty;
+
+    public bool Late { get; set; }
+
+    public bool Suspended { get; set; }
+}
+
+public sealed class TeskilatChildArchivePageModel
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Slug { get; set; } = string.Empty;
+
+    public string Monogram { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatChildArchiveItemModel> Papers { get; set; } = [];
+
+    public IReadOnlyList<TeskilatBoardDialogModel> Dialogs { get; set; } = [];
+}
+
+public sealed class TeskilatChildArchiveItemModel
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Finished { get; set; } = string.Empty;
+
+    public int MessageCount { get; set; }
 }
 
 public sealed class TeskilatAccountsPageModel
@@ -31,6 +92,8 @@ public sealed class TeskilatAccountsPageModel
     public int? ErrorAccountId { get; set; }
 
     public string? Error { get; set; }
+
+    public TeskilatPermissionsPageModel Permissions { get; set; } = new();
 }
 
 public sealed class TeskilatAccountRowModel
@@ -50,18 +113,33 @@ public sealed class TeskilatPermissionsPageModel
 {
     public bool ChildToChildEnabled { get; set; }
 
-    public IReadOnlyList<TeskilatPermissionRowModel> Pairs { get; set; } = [];
+    public string? OpenDistrict { get; set; }
+
+    public IReadOnlyList<TeskilatPermissionDistrictModel> Districts { get; set; } = [];
 }
 
-public sealed class TeskilatPermissionRowModel
+public sealed class TeskilatPermissionDistrictModel
 {
-    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
 
-    public string FromName { get; set; } = string.Empty;
+    public string DialogId { get; set; } = string.Empty;
 
-    public string ToName { get; set; } = string.Empty;
+    public int OpenCount { get; set; }
 
-    public bool IsOpen { get; set; }
+    public IReadOnlyList<TeskilatPermissionLinkModel> Links { get; set; } = [];
+}
+
+public sealed class TeskilatPermissionLinkModel
+{
+    public string OtherName { get; set; } = string.Empty;
+
+    public int OutId { get; set; }
+
+    public bool OutOpen { get; set; }
+
+    public int InId { get; set; }
+
+    public bool InOpen { get; set; }
 }
 
 public sealed class TeskilatMessagesPageModel
@@ -123,9 +201,19 @@ public sealed class TeskilatTasksPageModel
 
     public string? Error { get; set; }
 
+    public string Title { get; set; } = string.Empty;
+
+    public string Body { get; set; } = string.Empty;
+
+    public string Due { get; set; } = string.Empty;
+
+    public IReadOnlyList<int> SelectedAssigneeIds { get; set; } = [];
+
     public IReadOnlyList<TeskilatTaskChildModel> Children { get; set; } = [];
 
     public IReadOnlyList<TeskilatTaskListItemModel> Tasks { get; set; } = [];
+
+    public int? SavedTaskId { get; set; }
 }
 
 public sealed class TeskilatTaskChildModel
@@ -146,6 +234,10 @@ public sealed class TeskilatTaskListItemModel
     public string AssigneeName { get; set; } = string.Empty;
 
     public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
+
+    public string Due { get; set; } = string.Empty;
+
+    public bool Late { get; set; }
 }
 
 public sealed class TeskilatTaskPageModel
@@ -159,6 +251,16 @@ public sealed class TeskilatTaskPageModel
     public string AssigneeName { get; set; } = string.Empty;
 
     public TeskilatTaskProgress Progress { get; set; } = TeskilatTaskProgress.Verildi;
+
+    public string Due { get; set; } = string.Empty;
+
+    public bool Late { get; set; }
+
+    public string? Error { get; set; }
+
+    public bool CanReply { get; set; }
+
+    public IReadOnlyList<TeskilatMessageLineModel> Messages { get; set; } = [];
 }
 
 public sealed class TeskilatBoardPageModel
@@ -229,6 +331,14 @@ public sealed class TeskilatLiveDialogModel
     // Haritadaki görev kartında gösterilen veriliş günü (gg.aa.yyyy).
     public string Given { get; set; } = string.Empty;
 
+    // Son tarih (gg.aa.yyyy). Eski görevlerde boştur.
+    public string Due { get; set; } = string.Empty;
+
+    public bool Late { get; set; }
+
+    // Başkasından gelip bu hesabın henüz açmadığı ileti sayısı.
+    public int Unread { get; set; }
+
     public IReadOnlyList<TeskilatDialogLineModel> Messages { get; set; } = [];
 }
 
@@ -247,6 +357,10 @@ public sealed class TeskilatArchiveDialogModel
     public string State { get; set; } = string.Empty;
 
     public string Cable { get; set; } = string.Empty;
+
+    public string Due { get; set; } = string.Empty;
+
+    public bool Late { get; set; }
 
     public IReadOnlyList<TeskilatDialogLineModel> Messages { get; set; } = [];
 }
@@ -312,6 +426,8 @@ public sealed class TeskilatDistrictFormPageModel
     public string? Title { get; set; }
 
     public string? Body { get; set; }
+
+    public string? Due { get; set; }
 }
 
 public sealed class TeskilatDistrictTaskModel
@@ -328,6 +444,15 @@ public sealed class TeskilatDistrictTaskModel
 public sealed class TeskilatArchivePageModel
 {
     public IReadOnlyList<TeskilatArchiveRowModel> Rows { get; set; } = [];
+
+    public IReadOnlyList<TeskilatArchiveDistrictModel> Districts { get; set; } = [];
+}
+
+public sealed class TeskilatArchiveDistrictModel
+{
+    public string Name { get; set; } = string.Empty;
+
+    public IReadOnlyList<TeskilatArchiveRowModel> Tasks { get; set; } = [];
 }
 
 public sealed class TeskilatArchiveRowModel
@@ -337,6 +462,12 @@ public sealed class TeskilatArchiveRowModel
     public string DistrictName { get; set; } = string.Empty;
 
     public string Title { get; set; } = string.Empty;
+
+    public string Started { get; set; } = string.Empty;
+
+    public string Finished { get; set; } = string.Empty;
+
+    public int MessageCount { get; set; }
 }
 
 public sealed class TeskilatArchiveThreadPageModel

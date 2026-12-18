@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -19,6 +20,12 @@ public sealed class TeskilatAreaController(
     TeskilatTaskService tasks,
     ILogger<TeskilatAreaController> logger) : Controller
 {
+    private static readonly string[] ArchiveShelfOrder =
+    [
+        "Yunusemre", "Şehzadeler", "Akhisar", "Salihli", "Turgutlu", "Soma", "Alaşehir",
+        "Saruhanlı", "Kula", "Demirci", "Kırkağaç", "Gördes", "Sarıgöl", "Selendi",
+        "Ahmetli", "Gölmarmara", "Köprübaşı",
+    ];
     [AllowAnonymous]
     [HttpGet("giris")]
     public async Task<IActionResult> Login(CancellationToken cancellationToken)
@@ -88,7 +95,7 @@ public sealed class TeskilatAreaController(
             return View("AreaMap", await BoardPageAsync(account, cancellationToken));
         }
 
-        return View(HomeModel(account));
+        return View(await ChildDeskAsync(account, cancellationToken));
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -107,7 +114,7 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Home));
         }
 
-        return View(await AccountPageAsync(cancellationToken));
+        return View(await DeskPageAsync(null, cancellationToken));
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -130,7 +137,7 @@ public sealed class TeskilatAreaController(
         var result = await accounts.OpenChildAsync(id, password ?? string.Empty, cancellationToken);
         if (!result.Succeeded)
         {
-            var page = await AccountPageAsync(cancellationToken);
+            var page = await DeskPageAsync(null, cancellationToken);
             page.ErrorAccountId = id;
             page.Error = result.Error;
             return View(nameof(Accounts), page);
@@ -167,14 +174,14 @@ public sealed class TeskilatAreaController(
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpGet("izinler")]
-    public async Task<IActionResult> Permissions(CancellationToken cancellationToken)
+    public async Task<IActionResult> Permissions(string? ilce, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
             return denied;
         }
 
-        return View(await PermissionPageAsync(cancellationToken));
+        return View(nameof(Accounts), await DeskPageAsync(ilce, cancellationToken));
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -195,7 +202,7 @@ public sealed class TeskilatAreaController(
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("izinler/{id:int}/ac")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> OpenPermission(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> OpenPermission(int id, string? ilce, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
@@ -207,13 +214,13 @@ public sealed class TeskilatAreaController(
             logger.LogInformation("Teşkilat izin satırı açıldı: {PermissionId}", id);
         }
 
-        return RedirectToAction(nameof(Permissions));
+        return PermissionReturn(ilce);
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("izinler/{id:int}/kapat")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ClosePermission(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> ClosePermission(int id, string? ilce, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
@@ -225,7 +232,7 @@ public sealed class TeskilatAreaController(
             logger.LogInformation("Teşkilat izin satırı kapatıldı: {PermissionId}", id);
         }
 
-        return RedirectToAction(nameof(Permissions));
+        return PermissionReturn(ilce);
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -322,20 +329,26 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Login));
         }
 
-        return View(await TaskListAsync(account, cancellationToken));
+        var page = await TaskListAsync(account, cancellationToken);
+        if (TempData["TaskSaved"] is string saved && int.TryParse(saved, out var savedId))
+        {
+            page.SavedTaskId = savedId;
+        }
+
+        return View(page);
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("gorevler")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Assign(int assigneeId, string? title, string? body, CancellationToken cancellationToken)
+    public async Task<IActionResult> Assign(int[]? assigneeId, string? title, string? body, string? due, CancellationToken cancellationToken)
     {
         if (await SignedInAsync(cancellationToken) is not { } account)
         {
             return RedirectToAction(nameof(Login));
         }
 
-        var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
+        var result = await tasks.AssignManyAsync(account, assigneeId ?? [], title, body, due, cancellationToken);
         if (result.Forbidden)
         {
             return RedirectToAction(nameof(Tasks));
@@ -345,10 +358,22 @@ public sealed class TeskilatAreaController(
         {
             var page = await TaskListAsync(account, cancellationToken);
             page.Error = result.Error;
+            page.Title = title?.Trim() ?? string.Empty;
+            page.Body = body?.Trim() ?? string.Empty;
+            page.Due = due?.Trim() ?? string.Empty;
+            page.SelectedAssigneeIds = assigneeId ?? [];
             return View(nameof(Tasks), page);
         }
 
-        logger.LogInformation("Teşkilat görevi: {AssignerId} -> {AssigneeId}, görev {TaskId}", account.Id, assigneeId, result.TaskId);
+        logger.LogInformation(
+            "Teşkilat görevi: {AssignerId} -> {TaskIds}",
+            account.Id,
+            string.Join(',', result.TaskIds));
+        if (result.TaskIds.Count > 1)
+        {
+            return RedirectToAction(nameof(Tasks));
+        }
+
         return RedirectToAction(nameof(TaskDetail), new { id = result.TaskId });
     }
 
@@ -393,6 +418,7 @@ public sealed class TeskilatAreaController(
         }
 
         logger.LogInformation("Teşkilat görev ilerlemesi: {AccountId} görev {TaskId} {Progress}", account.Id, id, value);
+        TempData["TaskSaved"] = id.ToString();
         return RedirectToAction(nameof(Tasks));
     }
 
@@ -411,14 +437,109 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Tasks));
         }
 
-        return View(new TeskilatTaskPageModel
+        await messages.MarkTaskSeenAsync(account, task.Id, cancellationToken);
+        return View(await TaskPageAsync(task, null, cancellationToken));
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("gorevler/{id:int}/ileti")]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(30_000_000)]
+    public async Task<IActionResult> ReplyOnTask(
+        int id,
+        string? body,
+        string? yanit,
+        IFormFile? ses,
+        IFormFile? dosya,
+        CancellationToken cancellationToken)
+    {
+        if (await SignedInAsync(cancellationToken) is not { } account)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var task = await tasks.OpenAsync(account, id, cancellationToken);
+        if (task is null)
+        {
+            if (WantsJson(yanit))
+            {
+                return Json(new { ok = false, error = "Görev bulunamadı." });
+            }
+
+            return RedirectToAction(nameof(Tasks));
+        }
+
+        if (ses is { Length: > 0 } && dosya is { Length: > 0 })
+        {
+            if (WantsJson(yanit))
+            {
+                return Json(new { ok = false, error = "Tek ek gönderilebilir." });
+            }
+
+            var clash = await TaskPageAsync(task, "Tek ek gönderilebilir.", cancellationToken);
+            return View(nameof(TaskDetail), clash);
+        }
+
+        var result = await SendTaskMessageAsync(account, id, body, ses, dosya, cancellationToken);
+        if (!result.Succeeded)
+        {
+            if (WantsJson(yanit))
+            {
+                return Json(new { ok = false, error = result.Error });
+            }
+
+            var page = await TaskPageAsync(task, result.Error, cancellationToken);
+            return View(nameof(TaskDetail), page);
+        }
+
+        await messages.MarkTaskSeenAsync(account, id, cancellationToken);
+        logger.LogInformation("Teşkilat görev yanıtı: {SenderId}, görev {TaskId}", account.Id, id);
+        if (!WantsJson(yanit))
+        {
+            return RedirectToAction(nameof(TaskDetail), new { id });
+        }
+
+        var latest = await messages.LatestMessageAsync(id, cancellationToken);
+        var sentAt = latest?.SentAtUtc ?? DateTime.UtcNow;
+        var kind = latest?.AttachmentKind;
+        var fresh = await tasks.OpenAsync(account, id, cancellationToken);
+        var progress = fresh?.Progress ?? TeskilatTaskProgress.Verildi;
+        return Json(new
+        {
+            ok = true,
+            sender = latest?.SenderName ?? account.Name,
+            body = latest?.Body ?? body?.Trim() ?? string.Empty,
+            time = TeskilatDialogTime.Clock(sentAt),
+            at = TeskilatDialogTime.Iso(sentAt),
+            own = true,
+            kind,
+            name = latest?.AttachmentFileName,
+            contentType = latest?.AttachmentContentType,
+            url = string.IsNullOrEmpty(kind) || latest is null ? null : $"/teskilat-alani/iletler/{latest.Id}/ek",
+            state = TeskilatTaskProgressText.Label(progress),
+            cable = TeskilatTaskProgressText.Cable(progress),
+        });
+    }
+
+    private async Task<TeskilatTaskPageModel> TaskPageAsync(
+        TeskilatTaskView task,
+        string? error,
+        CancellationToken cancellationToken)
+    {
+        var lines = await messages.MessagesForTaskAsync(task.Id, cancellationToken);
+        return new TeskilatTaskPageModel
         {
             Id = task.Id,
             Title = task.Title,
             Body = task.Body,
             AssigneeName = task.AssigneeName,
             Progress = task.Progress,
-        });
+            Due = task.DueOn is DateOnly dueOn ? TeskilatDialogTime.Day(dueOn) : string.Empty,
+            Late = task.Progress != TeskilatTaskProgress.Bitti && TeskilatDialogTime.Past(task.DueOn),
+            Error = error,
+            CanReply = task.Progress != TeskilatTaskProgress.Bitti,
+            Messages = lines.Select(MapStored).ToList(),
+        };
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -560,11 +681,14 @@ public sealed class TeskilatAreaController(
         }
 
         logger.LogInformation("Teşkilat görev iletisi: {SenderId}, görev {TaskId}", account.Id, taskId);
+        await messages.MarkTaskSeenAsync(account, taskId, cancellationToken);
         if (WantsJson(yanit))
         {
             var latest = await messages.LatestMessageAsync(taskId, cancellationToken);
             var sentAt = latest?.SentAtUtc ?? DateTime.UtcNow;
             var kind = latest?.AttachmentKind;
+            var fresh = await tasks.OpenAsync(account, taskId, cancellationToken);
+            var progress = fresh?.Progress ?? TeskilatTaskProgress.Verildi;
             return Json(new
             {
                 ok = true,
@@ -577,10 +701,39 @@ public sealed class TeskilatAreaController(
                 name = latest?.AttachmentFileName,
                 contentType = latest?.AttachmentContentType,
                 url = string.IsNullOrEmpty(kind) || latest is null ? null : $"/teskilat-alani/iletler/{latest.Id}/ek",
+                state = TeskilatTaskProgressText.Label(progress),
+                cable = TeskilatTaskProgressText.Cable(progress),
             });
         }
 
         return RedirectToAction(nameof(District), new { slug, gorev = taskId });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpPost("ilce/{slug}/gorev/{taskId:int}/goruldu")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkDistrictTaskSeen(string slug, int taskId, CancellationToken cancellationToken)
+    {
+        if (await CurrentAccountAsync(cancellationToken) is not { } account)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        var district = await FindDistrictAsync(slug, cancellationToken);
+        if (district is null
+            || (account.Rank != TeskilatRank.Parent && district.AccountId != account.Id)
+            || !await tasks.AssigneeOwnsAsync(district.AccountId ?? 0, taskId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        if (!await messages.MarkTaskSeenAsync(account, taskId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        return Json(new { ok = true });
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -658,7 +811,7 @@ public sealed class TeskilatAreaController(
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("ilce/{slug}/gorev")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddDistrictTask(string slug, string? title, string? body, CancellationToken cancellationToken)
+    public async Task<IActionResult> AddDistrictTask(string slug, string? title, string? body, string? due, IFormFile? gorsel, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
@@ -676,7 +829,7 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Login));
         }
 
-        var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
+        var result = await tasks.AssignAsync(account, assigneeId, title, body, due, cancellationToken);
         if (result.Forbidden || !result.Succeeded)
         {
             return View(new TeskilatDistrictFormPageModel
@@ -686,8 +839,14 @@ public sealed class TeskilatAreaController(
                 Monogram = TeskilatMonogram.From(district.Name),
                 Title = title,
                 Body = body,
+                Due = due,
                 Error = result.Error,
             });
+        }
+
+        if (result.TaskId is int taskId)
+        {
+            await SendTaskMessageAsync(account, taskId, body, null, gorsel, cancellationToken);
         }
 
         logger.LogInformation("Teşkilat görevi ilçe sayfasından: {AssignerId} -> {AssigneeId}", account.Id, assigneeId);
@@ -749,15 +908,41 @@ public sealed class TeskilatAreaController(
         }
 
         var rows = await messages.ListArchiveAsync(cancellationToken);
+        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        var grouped = rows.GroupBy(row => row.DistrictName, compare)
+            .ToDictionary(group => group.Key, group => group.ToList(), compare);
+        var districts = ArchiveShelfOrder.Select(name => ArchiveDistrict(name, grouped)).ToList();
+        foreach (var name in grouped.Keys)
+        {
+            if (!ArchiveShelfOrder.Contains(name, compare))
+            {
+                districts.Add(ArchiveDistrict(name, grouped));
+            }
+        }
+
         return View(new TeskilatArchivePageModel
         {
-            Rows = rows.Select(row => new TeskilatArchiveRowModel
-            {
-                TaskId = row.TaskId,
-                DistrictName = row.DistrictName,
-                Title = row.Title,
-            }).ToList(),
+            Rows = rows.Select(MapArchiveRow).ToList(),
+            Districts = districts,
         });
+    }
+
+    [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
+    [HttpGet("arsivim")]
+    public async Task<IActionResult> OwnArchive(CancellationToken cancellationToken)
+    {
+        if (await CurrentAccountAsync(cancellationToken) is not { } account)
+        {
+            await HttpContext.SignOutAsync(TeskilatAuth.Scheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        if (account.Rank == TeskilatRank.Parent)
+        {
+            return RedirectToAction(nameof(Archive));
+        }
+
+        return View(await ChildArchiveAsync(account, cancellationToken));
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
@@ -926,7 +1111,7 @@ public sealed class TeskilatAreaController(
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]
     [HttpPost("merkez/gorevler")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AssignOnScreen(int assigneeId, string? title, string? body, CancellationToken cancellationToken)
+    public async Task<IActionResult> AssignOnScreen(int assigneeId, string? title, string? body, string? due, CancellationToken cancellationToken)
     {
         if (await ParentOnlyAsync(cancellationToken) is { } denied)
         {
@@ -940,7 +1125,7 @@ public sealed class TeskilatAreaController(
             return RedirectToAction(nameof(Login));
         }
 
-        var result = await tasks.AssignAsync(account, assigneeId, title, body, cancellationToken);
+        var result = await tasks.AssignAsync(account, assigneeId, title, body, due, cancellationToken);
         if (result.Forbidden || !result.Succeeded)
         {
             RememberBoardError(result.Error);
@@ -960,6 +1145,13 @@ public sealed class TeskilatAreaController(
         return RedirectToAction(nameof(Login));
     }
 
+    private async Task<TeskilatAccountsPageModel> DeskPageAsync(string? ilce, CancellationToken cancellationToken)
+    {
+        var page = await AccountPageAsync(cancellationToken);
+        page.Permissions = await PermissionPageAsync(ilce, cancellationToken);
+        return page;
+    }
+
     private async Task<TeskilatAccountsPageModel> AccountPageAsync(CancellationToken cancellationToken)
     {
         var rows = await accounts.ListAsync(cancellationToken);
@@ -976,19 +1168,63 @@ public sealed class TeskilatAreaController(
         };
     }
 
-    private async Task<TeskilatPermissionsPageModel> PermissionPageAsync(CancellationToken cancellationToken)
+    private IActionResult PermissionReturn(string? ilce) =>
+        string.IsNullOrWhiteSpace(ilce)
+            ? RedirectToAction(nameof(Permissions))
+            : RedirectToAction(nameof(Permissions), new { ilce = ilce.Trim() });
+
+    private async Task<TeskilatPermissionsPageModel> PermissionPageAsync(string? ilce, CancellationToken cancellationToken)
     {
         var pairs = await permissions.ListAsync(cancellationToken);
+        var compare = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        var names = pairs
+            .SelectMany(pair => new[] { pair.FromName, pair.ToName })
+            .Distinct(compare)
+            .OrderBy(name => name, compare)
+            .ToList();
+        var districts = new List<TeskilatPermissionDistrictModel>(names.Count);
+        for (var index = 0; index < names.Count; index++)
+        {
+            var name = names[index];
+            var links = new List<TeskilatPermissionLinkModel>();
+            foreach (var other in names)
+            {
+                if (compare.Equals(other, name))
+                {
+                    continue;
+                }
+
+                var outgoing = pairs.FirstOrDefault(pair => compare.Equals(pair.FromName, name) && compare.Equals(pair.ToName, other));
+                var incoming = pairs.FirstOrDefault(pair => compare.Equals(pair.FromName, other) && compare.Equals(pair.ToName, name));
+                if (outgoing is null && incoming is null)
+                {
+                    continue;
+                }
+
+                links.Add(new TeskilatPermissionLinkModel
+                {
+                    OtherName = other,
+                    OutId = outgoing?.Id ?? 0,
+                    OutOpen = outgoing?.IsOpen ?? false,
+                    InId = incoming?.Id ?? 0,
+                    InOpen = incoming?.IsOpen ?? false,
+                });
+            }
+
+            districts.Add(new TeskilatPermissionDistrictModel
+            {
+                Name = name,
+                DialogId = "izin-" + index.ToString(CultureInfo.InvariantCulture),
+                OpenCount = links.Sum(link => (link.OutOpen ? 1 : 0) + (link.InOpen ? 1 : 0)),
+                Links = links,
+            });
+        }
+
         return new TeskilatPermissionsPageModel
         {
             ChildToChildEnabled = await permissions.ChildToChildEnabledAsync(cancellationToken),
-            Pairs = pairs.Select(pair => new TeskilatPermissionRowModel
-            {
-                Id = pair.Id,
-                FromName = pair.FromName,
-                ToName = pair.ToName,
-                IsOpen = pair.IsOpen,
-            }).ToList(),
+            OpenDistrict = names.FirstOrDefault(name => compare.Equals(name, ilce?.Trim())),
+            Districts = districts,
         };
     }
 
@@ -1092,6 +1328,9 @@ public sealed class TeskilatAreaController(
             Cable = TeskilatTaskProgressText.Cable(task.Progress),
             Suspended = task.Suspended,
             Given = TeskilatDialogTime.Day(task.CreatedAtUtc),
+            Due = task.DueOn is DateOnly due ? TeskilatDialogTime.Day(due) : string.Empty,
+            Late = task.Progress != TeskilatTaskProgress.Bitti && TeskilatDialogTime.Past(task.DueOn),
+            Unread = task.Unread,
             Messages = task.Messages.Select(MapLine).ToList(),
         };
 
@@ -1105,6 +1344,8 @@ public sealed class TeskilatAreaController(
             Preview = task.Preview,
             State = TeskilatTaskProgressText.Label(task.Progress),
             Cable = TeskilatTaskProgressText.Cable(task.Progress),
+            Due = task.DueOn is DateOnly due ? TeskilatDialogTime.Day(due) : string.Empty,
+            Late = TeskilatDialogTime.Past(task.DueOn),
             Messages = task.Messages.Select(MapLine).ToList(),
         };
 
@@ -1121,6 +1362,26 @@ public sealed class TeskilatAreaController(
             Name = line.AttachmentFileName ?? string.Empty,
             ContentType = line.AttachmentContentType ?? string.Empty,
             Url = string.IsNullOrEmpty(line.AttachmentKind) ? string.Empty : $"/teskilat-alani/iletler/{line.Id}/ek",
+        };
+
+    private static TeskilatArchiveDistrictModel ArchiveDistrict(
+        string name,
+        Dictionary<string, List<TeskilatArchiveRow>> grouped) =>
+        new()
+        {
+            Name = name,
+            Tasks = grouped.TryGetValue(name, out var list) ? list.Select(MapArchiveRow).ToList() : [],
+        };
+
+    private static TeskilatArchiveRowModel MapArchiveRow(TeskilatArchiveRow row) =>
+        new()
+        {
+            TaskId = row.TaskId,
+            DistrictName = row.DistrictName,
+            Title = row.Title,
+            Started = row.StartedAtUtc == default ? string.Empty : TeskilatDialogTime.Day(row.StartedAtUtc),
+            Finished = row.FinishedAtUtc == default ? string.Empty : TeskilatDialogTime.Day(row.FinishedAtUtc),
+            MessageCount = row.MessageCount,
         };
 
     private static TeskilatMessageLineModel MapStored(TeskilatMessageLine line) =>
@@ -1263,6 +1524,8 @@ public sealed class TeskilatAreaController(
                 Body = task.Body,
                 AssigneeName = task.AssigneeName,
                 Progress = task.Progress,
+                Due = task.DueOn is DateOnly dueOn ? TeskilatDialogTime.Day(dueOn) : string.Empty,
+                Late = task.Progress != TeskilatTaskProgress.Bitti && TeskilatDialogTime.Past(task.DueOn),
             }).ToList(),
         };
     }
@@ -1300,6 +1563,10 @@ public sealed class TeskilatAreaController(
         var lines = selected is null
             ? []
             : await messages.MessagesForTaskAsync(selected.Id, cancellationToken);
+        if (selected is not null && await CurrentAccountAsync(cancellationToken) is { } viewer)
+        {
+            await messages.MarkTaskSeenAsync(viewer, selected.Id, cancellationToken);
+        }
         var open = archives.FirstOrDefault(item => item.TaskId == arsiv);
         var archiveLines = open is null
             ? []
@@ -1381,13 +1648,106 @@ public sealed class TeskilatAreaController(
         return await accounts.FindActiveAsync(id, cancellationToken);
     }
 
-    private static TeskilatHomeViewModel HomeModel(TeskilatAccount account) =>
-        new()
+    private async Task<TeskilatHomeViewModel> ChildDeskAsync(
+        TeskilatAccount account,
+        CancellationToken cancellationToken)
+    {
+        var dialog = await OwnDialogAsync(account, cancellationToken);
+        IReadOnlyList<TeskilatBoardDialogModel> dialogs = [];
+        if (dialog is not null)
+        {
+            dialog.Archive = [];
+            dialog.ArchiveCount = 0;
+            dialogs = [dialog];
+        }
+
+        var live = dialogs.FirstOrDefault()?.Live ?? [];
+        var lead = live.FirstOrDefault();
+        return new TeskilatHomeViewModel
         {
             Name = account.Name,
             Rank = RankName(account.Rank),
-            CanManageAccounts = account.Rank == TeskilatRank.Parent,
+            CanManageAccounts = false,
+            Monogram = TeskilatMonogram.From(account.Name),
+            Slug = dialog?.Slug ?? string.Empty,
+            Active = live.Count(task => !task.Suspended),
+            Running = live.Count(task => !task.Suspended && task.Cable == "suruyor"),
+            Given = live.Count(task => !task.Suspended && task.Cable != "suruyor"),
+            Late = live.Count(task => task.Late),
+            Hung = live.Count(task => task.Suspended),
+            LatestTitle = lead?.Title ?? string.Empty,
+            LatestState = lead is null ? string.Empty : lead.Suspended ? "Askıda" : lead.State,
+            Cards = live.Select(task => new TeskilatChildTaskModel
+            {
+                Id = task.Id,
+                Title = task.Title,
+                State = task.Suspended ? "Askıda" : task.State,
+                Due = task.Due,
+                Late = task.Late,
+                Suspended = task.Suspended,
+            }).ToList(),
+            Dialogs = dialogs,
         };
+    }
+
+    private async Task<TeskilatChildArchivePageModel> ChildArchiveAsync(
+        TeskilatAccount account,
+        CancellationToken cancellationToken)
+    {
+        var dialog = await OwnDialogAsync(account, cancellationToken);
+        var papers = (dialog?.Archive ?? [])
+            .Select(item => new TeskilatChildArchiveItemModel
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Finished = DayOnly(item.Completed),
+                MessageCount = item.Messages.Count,
+            })
+            .ToList();
+        if (dialog is not null)
+        {
+            dialog.Live = [];
+        }
+
+        return new TeskilatChildArchivePageModel
+        {
+            Name = account.Name,
+            Slug = dialog?.Slug ?? string.Empty,
+            Monogram = TeskilatMonogram.From(account.Name),
+            Papers = papers,
+            Dialogs = dialog is null ? [] : [dialog],
+        };
+    }
+
+    private async Task<TeskilatBoardDialogModel?> OwnDialogAsync(
+        TeskilatAccount account,
+        CancellationToken cancellationToken)
+    {
+        var board = await tasks.GetBoardDistrictsAsync(cancellationToken);
+        var mine = board.Districts.FirstOrDefault(district => district.AccountId == account.Id);
+        if (mine is null)
+        {
+            return null;
+        }
+
+        var data = await messages.DialogsForDistrictsAsync(
+            account.Id,
+            [(mine.Slug, account.Id)],
+            cancellationToken);
+        var shell = new TeskilatBoardDistrict(
+            account.Name,
+            mine.Slug,
+            [],
+            account.Id,
+            PresidentName: mine.PresidentName);
+        return MapDialog(shell, data.ToDictionary(item => item.Slug, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static string DayOnly(string stamp)
+    {
+        var space = stamp.IndexOf(' ');
+        return space > 0 ? stamp[..space] : stamp;
+    }
 
     private async Task<bool> IsTeskilatSignedInAsync()
     {

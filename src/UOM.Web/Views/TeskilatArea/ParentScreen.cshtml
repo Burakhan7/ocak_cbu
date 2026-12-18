@@ -5,6 +5,23 @@
 @{
     ViewData["Title"] = "Merkez";
     Layout = null;
+    var activeTasks = Model.Connected.Sum(item => item.Cables.Count);
+    var lives = Model.Dialogs.SelectMany(item => item.Live).ToList();
+    var sealActive = lives.Count(item => !item.Suspended);
+    var sealRun = lives.Count(item => !item.Suspended && item.Cable == "suruyor");
+    var sealGiven = lives.Count(item => !item.Suspended && item.Cable != "suruyor");
+    var sealLate = lives.Count(item => item.Late);
+    var sealHung = lives.Count(item => item.Suspended);
+    TeskilatLiveDialogModel? LiveOf(string slug, int? taskId)
+    {
+        if (taskId is not int id)
+        {
+            return null;
+        }
+
+        return Model.Dialogs.FirstOrDefault(item => string.Equals(item.Slug, slug, StringComparison.OrdinalIgnoreCase))
+            ?.Live.FirstOrDefault(item => item.Id == id);
+    }
     var dialogJson = JsonSerializer.Serialize(Model.Dialogs, new JsonSerializerOptions
     {
         Encoder = JavaScriptEncoder.Default,
@@ -17,35 +34,52 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Merkez</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-pano.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board">
+<body class="teskilat-board teskilat-pano">
 <div class="teskilat-board__shell">
     <partial name="_Topbar" />
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-        <p class="teskilat-board__alert" role="alert">@Model.Error</p>
+        <p class="teskilat-board__alert" role="alert"><span>@Model.Error</span><button type="button" class="pano-alert__close">Kapat</button></p>
     }
 
+    <section class="pano-strip" aria-label="Pano özeti">
+        <h1 class="pano-strip__title">Pano</h1>
+        <ul class="pano-strip__seals">
+            <li><span>Aktif</span><strong>@sealActive</strong></li>
+            <li><span>Sürüyor</span><strong>@sealRun</strong></li>
+            <li><span>Verildi</span><strong>@sealGiven</strong></li>
+            <li class="@(sealLate > 0 ? "is-late" : null)"><span>Gecikti</span><strong>@sealLate</strong></li>
+            <li><span>Askıda</span><strong>@sealHung</strong></li>
+        </ul>
+        <ul class="teskilat-board__legend pano-legend" aria-label="Kablo renkleri">
+            <li><span class="pano-dot pano-dot--suruyor" aria-hidden="true"></span> Sürüyor</li>
+            <li><span class="pano-dot pano-dot--verildi" aria-hidden="true"></span> Verildi</li>
+            <li><span class="pano-dot pano-dot--late" aria-hidden="true"></span> Gecikti</li>
+        </ul>
+    </section>
+
     <section class="teskilat-board__tree" aria-label="Yunusemre ve görevi olan ilçeler">
-        @if (Model.Connected.Any(item => item.Cables.Count > 0))
-        {
-            <ul class="teskilat-board__legend" aria-label="Kablo renkleri">
-                <li><span class="teskilat-board__swatch teskilat-board__cable--verildi" aria-hidden="true"></span> Verildi</li>
-                <li><span class="teskilat-board__swatch teskilat-board__cable--suruyor" aria-hidden="true"></span> Sürüyor</li>
-            </ul>
-        }
-        <div class="teskilat-board__stage" id="teskilat-stage">
-            <article class="teskilat-board__hub" id="teskilat-hub">
-                <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
-                <h1>@Model.Name</h1>
-            </article>
+        <div class="teskilat-board__stage pano-canvas" id="teskilat-stage">
+            <svg class="teskilat-board__wires" id="teskilat-wires" aria-hidden="true"></svg>
+            <div class="pano-head">
+                <article class="teskilat-board__hub pano-hub" id="teskilat-hub">
+                    <div class="teskilat-board__logo pano-hub__badge" aria-hidden="true">@Model.Monogram</div>
+                    <div class="pano-hub__copy">
+                        <p class="pano-hub__name">@Model.Name</p>
+                        <p class="pano-hub__meta">Merkez Üs <span aria-hidden="true">•</span> Aktif • @activeTasks Görev</p>
+                    </div>
+                </article>
+            </div>
 
             <div class="teskilat-board__pool" id="teskilat-pool"@(Model.Connected.Count == 0 ? " hidden" : "")>
-                    <svg class="teskilat-board__wires" id="teskilat-wires" aria-hidden="true"></svg>
                     <ul class="teskilat-board__nodes" aria-label="Görevi olan ilçeler">
                         @foreach (var district in Model.Connected)
                         {
@@ -55,17 +89,30 @@
                                 {
                                     @foreach (var cable in district.Cables)
                                     {
-                                        <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress)" data-task-id="@cable.TaskId">
-                                            <span class="teskilat-board__cable-title">@cable.Title</span>
+                                        var live = LiveOf(district.Slug, cable.TaskId);
+                                        var late = live?.Late == true;
+                                        <div class="teskilat-board__cable teskilat-board__cable--@TeskilatTaskProgressText.Cable(cable.Progress) pano-pill@(late ? " is-late" : "")" data-task-id="@cable.TaskId" data-slug="@district.Slug" data-card="bagli">
+                                            <span class="pano-pill__badge" aria-hidden="true">@district.Monogram</span>
+                                            <span class="pano-pill__name">@district.Name</span>
+                                            <span class="pano-pill__sep" aria-hidden="true"></span>
+                                            <span class="teskilat-board__cable-title" title="@cable.Title">@cable.Title</span>
                                             <span class="teskilat-board__cable-state">@TeskilatTaskProgressText.Label(cable.Progress)</span>
+                                            @if (!string.IsNullOrEmpty(live?.Due))
+                                            {
+                                                <span class="pano-pill__due">@live.Due</span>
+                                            }
+                                            @if (late)
+                                            {
+                                                <span class="pano-pill__late">Gecikti</span>
+                                            }
                                         </div>
                                     }
                                 }
                                 @if (hung)
                                 {
-                                    <a class="teskilat-board__node-card teskilat-board__node-card--askida" id="askida-@district.Slug-@district.SuspendedTaskId" href="/teskilat-alani/ilce/@district.Slug?gorev=@district.SuspendedTaskId" data-slug="@district.Slug" data-card="askida" data-task-id="@district.SuspendedTaskId" draggable="false">
+                                    <a class="teskilat-board__node-card teskilat-board__node-card--askida pano-pill" id="askida-@district.Slug-@district.SuspendedTaskId" href="/teskilat-alani/ilce/@district.Slug?gorev=@district.SuspendedTaskId" data-slug="@district.Slug" data-card="askida" data-task-id="@district.SuspendedTaskId" draggable="false">
                                         <span class="teskilat-board__live" aria-hidden="true"></span>
-                                        <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
+                                        <span class="teskilat-board__logo teskilat-board__logo--card pano-pill__badge" aria-hidden="true">@district.Monogram</span>
                                         <span class="teskilat-board__node-copy">
                                             <p class="teskilat-board__node-name">@district.Name</p>
                                             <p class="teskilat-board__node-task">@district.SuspendedTitle</p>
@@ -86,33 +133,54 @@
             </div>
             @if (Model.Connected.Count == 0)
             {
-                <p class="teskilat-board__empty">Aktif görev yok.</p>
+                <p class="teskilat-board__empty">Aktif görev yok. <a href="/teskilat-alani/gorevler">Toplu görev ver</a></p>
             }
         </div>
     </section>
 
     <section class="teskilat-board__catalog" aria-labelledby="ilceler-baslik">
-        <h2 id="ilceler-baslik">İlçeler</h2>
-        <div class="teskilat-board__grid">
+        @{
+            var busyDistricts = Model.Districts.Count(item => Model.Connected.Where(row => string.Equals(row.Slug, item.Slug, StringComparison.OrdinalIgnoreCase)).Sum(row => row.Cables.Count) > 0);
+        }
+        <div class="ilce-tools">
+            <h2 id="ilceler-baslik">İlçeler <span class="ilce-total">@Model.Districts.Count</span></h2>
+            <div class="ilce-filters" role="group" aria-label="İlçe süzgeci">
+                <button type="button" data-ilce-filter="all" aria-pressed="true">Tümü</button>
+                <button type="button" data-ilce-filter="busy" aria-pressed="false">Aktif Görevliler (@busyDistricts)</button>
+                <button type="button" data-ilce-filter="idle" aria-pressed="false">Boşta (@(Model.Districts.Count - busyDistricts))</button>
+            </div>
+        </div>
+        <div class="teskilat-board__grid" data-mod2="@(Model.Districts.Count % 2)" data-mod4="@(Model.Districts.Count % 4)">
             @foreach (var district in Model.Districts)
             {
-                <article class="teskilat-board__district" id="ilce-@district.Slug">
-                    <a class="teskilat-board__district-link" href="/teskilat-alani/ilce/@district.Slug" data-slug="@district.Slug">
-                        <span class="teskilat-board__logo teskilat-board__logo--card" aria-hidden="true">@district.Monogram</span>
-                        <h3>@district.Name</h3>
-                    </a>
-                    <span class="teskilat-board__archive-count" aria-label="Arşiv @district.ArchiveCount">@district.ArchiveCount</span>
-                    @if (district.AccountId is int accountId)
+                var connected = Model.Connected.FirstOrDefault(item => string.Equals(item.Slug, district.Slug, StringComparison.OrdinalIgnoreCase));
+                var activeCount = connected?.Cables.Count ?? 0;
+                var lead = connected?.Cables.FirstOrDefault();
+                var live = lead is null ? null : LiveOf(district.Slug, lead.TaskId);
+                var last = live?.Messages.LastOrDefault();
+                var when = !string.IsNullOrEmpty(last?.Time) ? last.Time : live?.Given;
+                <article class="teskilat-board__district" id="ilce-@district.Slug" data-count="@activeCount" data-busy="@(activeCount > 0 ? "1" : "0")">
+                    <div class="ilce-top">
+                        <span class="ilce-mark" aria-hidden="true">@district.Monogram</span>
+                        <h3 class="ilce-name">@district.Name</h3>
+                        <span class="ilce-count@(activeCount > 0 ? " is-live" : "")" aria-label="@(activeCount == 0 ? "Aktif görev yok" : activeCount + " aktif görev")">@(activeCount == 0 ? "0" : activeCount == 1 ? "1 aktif" : activeCount + " görev")</span>
+                    </div>
+                    <div class="ilce-mid">
+                        @if (lead is not null)
+                        {
+                            <p class="ilce-summary">Görev: @lead.Title</p>
+                            <p class="ilce-when">Son işlem: @(string.IsNullOrEmpty(when) ? "—" : when)</p>
+                        }
+                        else
+                        {
+                            <p class="ilce-summary ilce-summary--quiet">Görev atanmadı • Beklemede</p>
+                        }
+                    </div>
+                    @if (district.AccountId is not null)
                     {
                         <div class="teskilat-board__menu">
-                            <div class="teskilat-board__dock">
-                                <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev"><svg class="teskilat-board__option-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>Görev ekle</a>
-                                <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle"><svg class="teskilat-board__option-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.8 6.2a1.9 1.9 0 0 1 2.7 2.7L8.2 17.2 5 18l.8-3.2 8-8.6z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>Düzenle</a>
-                                <form method="post" action="/teskilat-alani/merkez/hesaplar/@accountId/kapat" onsubmit="return confirm('Bu teşkilat hesabı kapatılsın mı?');">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn teskilat-board__option teskilat-board__option--close"><svg class="teskilat-board__option-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14M10 7V5.5h4V7M7.5 7.5l.7 11h7.6l.7-11" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>Sil</button>
-                                </form>
-                            </div>
+                            <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/gorev"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Görev ekle</a>
+                            <a class="btn teskilat-board__option" href="/teskilat-alani/ilce/@district.Slug/duzenle"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.2 2.6l3.2 3.2L5.8 13.4 2.2 14l.6-3.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Düzenle</a>
                         </div>
                     }
                 </article>
@@ -142,6 +210,9 @@
             <button type="button" class="btn teskilat-dialog__action" data-act="arsiv-devam">Göreve devam et</button>
             <button type="button" class="btn teskilat-dialog__action" data-act="arsiv-sil">Sil</button>
         </div>
+        <div class="pano-switch" id="pano-switch" hidden>
+            <p class="pano-switch__due" id="pano-due"></p>
+        </div>
         <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
         <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
         <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
@@ -162,5 +233,6 @@
 <script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
 <script src="~/js/teskilat-pool.js" asp-append-version="true"></script>
 <script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
+<script src="~/js/teskilat-pano.js" asp-append-version="true"></script>
 </body>
 </html>

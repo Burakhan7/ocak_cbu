@@ -38,8 +38,8 @@ public class TeskilatBoardDialogIntegrationTests
         var frame = css.IndexOf(".teskilat-dialog__frame {", StringComparison.Ordinal);
         frame.Should().BeGreaterThanOrEqualTo(0);
         var frameRule = css[frame..css.IndexOf('}', frame)];
-        frameRule.Should().Contain("width: 75vw");
-        frameRule.Should().Contain("height: 75vh");
+        frameRule.Should().Contain("52rem");
+        frameRule.Should().Contain("85vh");
         frameRule.Should().Contain("overflow: hidden");
         css.Should().Contain("html.teskilat-dialog-open");
         css.Should().Contain("body.teskilat-dialog-open");
@@ -102,23 +102,17 @@ public class TeskilatBoardDialogIntegrationTests
 
         var catalog = board[catalogAt..];
         var ahmetli = Card(catalog, "id=\"ilce-ahmetli\"");
-        var linkStart = ahmetli.IndexOf("teskilat-board__district-link", StringComparison.Ordinal);
-        var linkEnd = ahmetli.IndexOf("</a>", linkStart, StringComparison.Ordinal);
-        var link = ahmetli[linkStart..linkEnd];
-        link.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
-        link.Should().NotContain("Görev ekle");
-        link.Should().NotContain("Düzenle");
-        link.Should().NotContain(">Sil<");
+        ahmetli.Should().NotContain("teskilat-board__district-link");
         ahmetli.Should().Contain("Görev ekle");
         ahmetli.Should().Contain("Düzenle");
-        ahmetli.Should().Contain(">Sil<");
+        ahmetli.Should().NotContain(">Sil<");
         ahmetli.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/gorev\"");
         ahmetli.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
-        Regex.IsMatch(ahmetli, "teskilat-board__archive-count\"[^>]*>1<").Should().BeTrue();
+        ahmetli.Should().Contain(">1 aktif<");
         var yunusemre = Card(catalog, "id=\"ilce-yunusemre\"");
         yunusemre.Should().NotContain(">Sil<");
         yunusemre.Should().NotContain("Görev ekle");
-        Regex.IsMatch(yunusemre, "teskilat-board__archive-count\"[^>]*>0<").Should().BeTrue();
+        yunusemre.Should().Contain(">0<");
 
         var empty = await parent.PostAsync(
             $"/teskilat-alani/ilce/ahmetli/gorev/{liveId}",
@@ -162,7 +156,7 @@ public class TeskilatBoardDialogIntegrationTests
         var page = await client.GetStringAsync("/teskilat-alani/gorevler");
         var assigned = await client.PostAsync(
             "/teskilat-alani/gorevler",
-            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body)));
+            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body), ("due", "2099-12-31")));
         assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
         return int.Parse(Regex.Match(Location(assigned), @"/gorevler/(\d+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
     }

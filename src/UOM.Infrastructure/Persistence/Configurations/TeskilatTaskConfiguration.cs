@@ -22,6 +22,7 @@ public class TeskilatTaskConfiguration : IEntityTypeConfiguration<TeskilatTask>
 
         builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
         builder.Property(e => e.Body).HasMaxLength(2000).IsRequired();
+        builder.Property(e => e.DueOn).HasColumnType("date");
         builder.Property(e => e.Progress)
             .HasConversion<int>()
             .HasDefaultValue(TeskilatTaskProgress.Verildi)

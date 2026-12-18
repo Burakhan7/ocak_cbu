@@ -141,7 +141,7 @@ public class TeskilatDistrictPageIntegrationTests
         var page = await client.GetStringAsync("/teskilat-alani/gorevler");
         var assigned = await client.PostAsync(
             "/teskilat-alani/gorevler",
-            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body)));
+            Fields(page, ("assigneeId", assigneeId.ToString()), ("title", title), ("body", body), ("due", "2099-12-31")));
         assigned.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var location = Location(assigned);
         location.Should().StartWith("/teskilat-alani/gorevler/");

@@ -9,7 +9,7 @@
     var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var gap = 10;
     var pad = 14;
-    var colors = { verildi: "#6b7280", suruyor: "#c45c00", bitti: "#1f7a3f" };
+    var colors = { verildi: "#94A3B8", suruyor: "#D97706", bitti: "#1f7a3f" };
     var cableMax = 0;
     var cards = nodes.map(function (node, index) {
         return {
@@ -19,15 +19,8 @@
                 var kind = "verildi";
                 if (el.classList.contains("teskilat-board__cable--suruyor")) kind = "suruyor";
                 else if (el.classList.contains("teskilat-board__cable--bitti")) kind = "bitti";
-                var glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                var flow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                glow.setAttribute("class", "teskilat-wire teskilat-wire--glow");
-                flow.setAttribute("class", "teskilat-wire teskilat-wire--flow");
-                glow.setAttribute("stroke", colors[kind]);
-                flow.setAttribute("stroke", colors[kind]);
-                svg.appendChild(glow);
-                svg.appendChild(flow);
-                return { el: el, index: cableIndex, glow: glow, flow: flow };
+                var paths = makePaths(kind);
+                return { el: el, index: cableIndex, glow: paths.glow, flow: paths.flow, hit: paths.hit };
             }),
             index: index,
             cx: 0,
@@ -45,6 +38,41 @@
     var pointer = null;
     var dragCard = null;
     var dragSlop = 6;
+    var drawFrame = 0;
+
+    function makePaths(kind) {
+        var ns = "http://www.w3.org/2000/svg";
+        var glow = document.createElementNS(ns, "path");
+        var flow = document.createElementNS(ns, "path");
+        var hit = document.createElementNS(ns, "path");
+        var color = colors[kind] || colors.verildi;
+        glow.setAttribute("class", "teskilat-wire teskilat-wire--glow");
+        flow.setAttribute("class", "teskilat-wire teskilat-wire--flow");
+        hit.setAttribute("class", "teskilat-wire teskilat-wire--hit");
+        glow.setAttribute("stroke", color);
+        flow.setAttribute("stroke", color);
+        hit.setAttribute("stroke", "transparent");
+        hit.setAttribute("stroke-width", "14");
+        hit.setAttribute("fill", "none");
+        svg.appendChild(glow);
+        svg.appendChild(flow);
+        svg.appendChild(hit);
+        return { glow: glow, flow: flow, hit: hit };
+    }
+
+    function removePaths(cable) {
+        if (cable.glow && cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
+        if (cable.flow && cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
+        if (cable.hit && cable.hit.parentNode) cable.hit.parentNode.removeChild(cable.hit);
+    }
+
+    function scheduleDraw() {
+        if (drawFrame) return;
+        drawFrame = window.requestAnimationFrame(function () {
+            drawFrame = 0;
+            draw();
+        });
+    }
 
     function metrics() {
         var poolRect = pool.getBoundingClientRect();
@@ -264,44 +292,7 @@
         };
     }
 
-    function draw(m, time) {
-        var hub = hubAnchor(m);
-        svg.setAttribute("viewBox", "0 0 " + m.width + " " + m.height);
-        svg.style.width = m.width + "px";
-        svg.style.height = m.height + "px";
-        cards.forEach(function (card) {
-            card.node.style.left = (card.cx - card.w / 2) + "px";
-            card.node.style.top = (card.cy - card.h / 2) + "px";
-            var count = card.cables.length || 1;
-            card.cables.forEach(function (cable, i) {
-                var spread = (i - (count - 1) / 2) * Math.min(36, Math.max(20, card.w * 0.34));
-                var x1 = hub.x;
-                var y1 = hub.y;
-                var x2 = card.cx + spread;
-                var y2 = card.cy - card.h / 2;
-                var dx = x2 - x1;
-                var dy = y2 - y1;
-                var dist = Math.hypot(dx, dy) || 1;
-                var sway = reduced ? 0 : Math.sin(time / 540 + card.index * 0.8 + i) * 7;
-                var nx = -dy / dist;
-                var ny = dx / dist;
-                var c1x = x1 + dx * 0.34 + nx * sway;
-                var c1y = y1 + dy * 0.34 + ny * sway;
-                var c2x = x1 + dx * 0.7 - nx * sway * 0.6;
-                var c2y = y1 + dy * 0.7 - ny * sway * 0.6;
-                var d = "M " + x1.toFixed(1) + " " + y1.toFixed(1)
-                    + " C " + c1x.toFixed(1) + " " + c1y.toFixed(1)
-                    + ", " + c2x.toFixed(1) + " " + c2y.toFixed(1)
-                    + ", " + x2.toFixed(1) + " " + y2.toFixed(1);
-                cable.glow.setAttribute("d", d);
-                cable.flow.setAttribute("d", d);
-                var along = count === 1 ? 0.62 : 0.5 + i * 0.18;
-                var mid = pointOnCurve(x1, y1, c1x, c1y, c2x, c2y, x2, y2, along);
-                cable.el.style.left = (mid.x - (card.cx - card.w / 2)) + "px";
-                cable.el.style.top = (mid.y - (card.cy - card.h / 2)) + "px";
-            });
-        });
-    }
+    function drawLegacyUnused() { }
 
     function findConnected(slug) {
         var i;
@@ -354,8 +345,7 @@
         var id = String(taskId);
         card.cables = card.cables.filter(function (cable) {
             if (cable.el.getAttribute("data-task-id") !== id) return true;
-            if (cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
-            if (cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
+            removePaths(cable);
             if (cable.el.parentNode) cable.el.parentNode.removeChild(cable.el);
             return false;
         });
@@ -373,26 +363,37 @@
         }
         if (kind !== "suruyor" && kind !== "verildi") kind = "verildi";
         var el = document.createElement("div");
-        el.className = "teskilat-board__cable teskilat-board__cable--" + kind;
+        el.className = "teskilat-board__cable teskilat-board__cable--" + kind + " pano-pill";
         el.setAttribute("data-task-id", id);
+        el.setAttribute("data-slug", card.card.getAttribute("data-slug") || "");
+        el.setAttribute("data-card", "bagli");
+        var badge = document.createElement("span");
+        badge.className = "pano-pill__badge";
+        badge.setAttribute("aria-hidden", "true");
+        badge.textContent = siblingText(el.getAttribute("data-slug"), ".teskilat-board__logo", "");
+        var nameEl = document.createElement("span");
+        nameEl.className = "pano-pill__name";
+        nameEl.textContent = siblingText(el.getAttribute("data-slug"), ".teskilat-board__node-name", "");
+        var sep = document.createElement("span");
+        sep.className = "pano-pill__sep";
+        sep.setAttribute("aria-hidden", "true");
         var titleEl = document.createElement("span");
         titleEl.className = "teskilat-board__cable-title";
         titleEl.textContent = title || "";
         var stateEl = document.createElement("span");
         stateEl.className = "teskilat-board__cable-state";
         stateEl.textContent = state || "";
+        el.appendChild(badge);
+        el.appendChild(nameEl);
+        el.appendChild(sep);
         el.appendChild(titleEl);
         el.appendChild(stateEl);
+        bindCable(el);
         card.node.insertBefore(el, card.card);
-        var glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        var flow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        glow.setAttribute("class", "teskilat-wire teskilat-wire--glow");
-        flow.setAttribute("class", "teskilat-wire teskilat-wire--flow");
-        glow.setAttribute("stroke", colors[kind] || colors.verildi);
-        flow.setAttribute("stroke", colors[kind] || colors.verildi);
-        svg.appendChild(glow);
-        svg.appendChild(flow);
-        card.cables.push({ el: el, index: card.cables.length, glow: glow, flow: flow });
+        var paths = makePaths(kind);
+        var cable = { el: el, index: card.cables.length, glow: paths.glow, flow: paths.flow, hit: paths.hit };
+        card.cables.push(cable);
+        bindWire(cable);
         paintCard(card);
     }
 
@@ -414,10 +415,7 @@
     }
 
     function removeCard(card) {
-        card.cables.forEach(function (cable) {
-            if (cable.glow.parentNode) cable.glow.parentNode.removeChild(cable.glow);
-            if (cable.flow.parentNode) cable.flow.parentNode.removeChild(cable.flow);
-        });
+        card.cables.forEach(removePaths);
         if (card.node.parentNode) card.node.parentNode.removeChild(card.node);
         cards = cards.filter(function (item) { return item !== card; });
     }
@@ -430,15 +428,8 @@
                 var kind = "verildi";
                 if (el.classList.contains("teskilat-board__cable--suruyor")) kind = "suruyor";
                 else if (el.classList.contains("teskilat-board__cable--bitti")) kind = "bitti";
-                var glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                var flow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                glow.setAttribute("class", "teskilat-wire teskilat-wire--glow");
-                flow.setAttribute("class", "teskilat-wire teskilat-wire--flow");
-                glow.setAttribute("stroke", colors[kind]);
-                flow.setAttribute("stroke", colors[kind]);
-                svg.appendChild(glow);
-                svg.appendChild(flow);
-                return { el: el, index: cableIndex, glow: glow, flow: flow };
+                var paths = makePaths(kind);
+                return { el: el, index: cableIndex, glow: paths.glow, flow: paths.flow, hit: paths.hit };
             }),
             index: index,
             cx: 0,
@@ -470,7 +461,7 @@
         var li = document.createElement("li");
         li.className = "teskilat-board__node";
         var link = document.createElement("a");
-        link.className = "teskilat-board__node-card teskilat-board__node-card--askida";
+        link.className = "teskilat-board__node-card teskilat-board__node-card--askida pano-pill";
         link.id = "askida-" + slug + "-" + taskId;
         link.href = "/teskilat-alani/ilce/" + encodeURIComponent(slug) + "?gorev=" + taskId;
         link.setAttribute("data-slug", slug);
@@ -481,7 +472,7 @@
         live.className = "teskilat-board__live";
         live.setAttribute("aria-hidden", "true");
         var logo = document.createElement("span");
-        logo.className = "teskilat-board__logo teskilat-board__logo--card";
+        logo.className = "teskilat-board__logo teskilat-board__logo--card pano-pill__badge";
         logo.setAttribute("aria-hidden", "true");
         logo.textContent = siblingText(slug, ".teskilat-board__logo", monogram);
         var copy = document.createElement("span");
@@ -499,7 +490,9 @@
         link.appendChild(copy);
         li.appendChild(link);
         list.appendChild(li);
-        return adopt(li);
+        var adopted = adopt(li);
+        if (adopted) bindCable(adopted.card);
+        return adopted;
     }
 
     function addConnected(slug, name, monogram) {
@@ -590,36 +583,191 @@
         }
     };
 
-    function layout(reset) {
-        if (!cards.length) return;
-        var m = metrics();
-        if (m.width < 2 || m.hubRect.width < 2) return;
-        rememberCable(m);
-        var cols = sizeCards(m);
-        if (reset) place(m, cols);
-        else cards.forEach(function (card) { clampCard(m, card); });
-        draw(m, reduced ? 0 : performance.now());
+    function stageEl() {
+        return document.getElementById("teskilat-stage") || pool;
+    }
+
+    function stylePath(cable) {
+        var suruyor = cable.el.classList.contains("teskilat-board__cable--suruyor");
+        var late = cable.el.classList.contains("is-late");
+        var hot = cable.el.classList.contains("is-hot");
+        var color = late ? "#b42318" : (suruyor ? colors.suruyor : colors.verildi);
+        cable.flow.setAttribute("stroke", color);
+        cable.flow.setAttribute("stroke-width", hot ? "3" : (suruyor || late ? "2" : "1.5"));
+        cable.flow.setAttribute("fill", "none");
+        cable.flow.setAttribute("data-task-id", cable.el.getAttribute("data-task-id") || "");
+        if (suruyor && !late) {
+            cable.flow.setAttribute("stroke-dasharray", "7 11");
+            cable.flow.classList.add("is-flowing");
+        } else {
+            cable.flow.classList.remove("is-flowing");
+            cable.flow.setAttribute("stroke-dasharray", late ? "3 4" : "5 5");
+        }
+        if (hot) cable.flow.classList.add("is-hot");
+        else cable.flow.classList.remove("is-hot");
+        cable.glow.setAttribute("stroke", "none");
+    }
+
+    function draw() {
+        var stage = stageEl();
+        if (!stage) return;
+        var stageRect = stage.getBoundingClientRect();
+        var width = stage.clientWidth;
+        var height = stage.clientHeight;
+        if (width < 2 || height < 2) return;
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.style.width = width + "px";
+        svg.style.height = height + "px";
+        var hubRect = hubEl.getBoundingClientRect();
+        var x1 = hubRect.left + hubRect.width / 2 - stageRect.left;
+        var y1 = hubRect.bottom - stageRect.top;
+        cards.forEach(function (card) {
+            card.cables.forEach(function (cable) {
+                var rect = cable.el.getBoundingClientRect();
+                if (rect.width < 2) return;
+                var left = rect.left - stageRect.left;
+                var top = rect.top - stageRect.top;
+                var center = left + rect.width / 2;
+                var x2 = center;
+                var y2 = top;
+                if (top + 8 < y1) {
+                    x2 = center < x1 ? left + rect.width : left;
+                    y2 = top + rect.height / 2;
+                } else if (center < x1 - 24) {
+                    x2 = left + rect.width - 16;
+                } else if (center > x1 + 24) {
+                    x2 = left + 16;
+                }
+                var hook = Math.min(28, Math.max(16, y2 - y1 - 10));
+                var d = "M " + x1.toFixed(1) + " " + y1.toFixed(1)
+                    + " C " + x1.toFixed(1) + " " + (y2 - hook).toFixed(1)
+                    + ", " + x2.toFixed(1) + " " + (y2 - hook).toFixed(1)
+                    + ", " + x2.toFixed(1) + " " + y2.toFixed(1);
+                stylePath(cable);
+                cable.flow.setAttribute("d", d);
+                cable.glow.setAttribute("d", d);
+                if (cable.hit) cable.hit.setAttribute("d", d);
+            });
+        });
         pool.classList.add("is-ready");
     }
 
-    function tick(now) {
-        if (!cards.length) {
-            window.requestAnimationFrame(tick);
+    function layout() {
+        draw();
+    }
+
+    function readShift(el) {
+        var value = el.style.transform || "";
+        var match = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(value);
+        if (!match) return { x: 0, y: 0 };
+        return { x: parseFloat(match[1]) || 0, y: parseFloat(match[2]) || 0 };
+    }
+
+    function setHot(el, on) {
+        var stage = stageEl();
+        Array.prototype.forEach.call(document.querySelectorAll(".pano-pill.is-hot, .teskilat-board__cable.is-hot"), function (node) {
+            node.classList.remove("is-hot");
+        });
+        if (!on || !stage) {
+            if (stage) stage.classList.remove("is-hot");
+            draw();
             return;
         }
-        var m = metrics();
-        if (dragCard && pointer) {
-            dragCard.cx = pointer.x - dragCard.ox;
-            dragCard.cy = pointer.y - dragCard.oy;
-            clampCard(m, dragCard);
-        }
-        var n;
-        for (n = 0; n < 4; n++) separate(m);
-        integrate(m);
-        separate(m);
-        draw(m, now || 0);
-        window.requestAnimationFrame(tick);
+        stage.classList.add("is-hot");
+        el.classList.add("is-hot");
+        draw();
     }
+
+    function placeWithinBoard(el, x, y) {
+        el.style.transform = "translate(" + x + "px, " + y + "px)";
+        var catalog = document.querySelector(".teskilat-board__catalog");
+        if (!catalog) return;
+        var limit = catalog.getBoundingClientRect().top - 16;
+        var rect = el.getBoundingClientRect();
+        if (rect.bottom > limit) {
+            y -= rect.bottom - limit;
+            el.style.transform = "translate(" + x + "px, " + y + "px)";
+        }
+    }
+
+    function bindCable(el) {
+        if (!el || el.getAttribute("data-bound") === "1") return;
+        el.setAttribute("data-bound", "1");
+        var armed = false;
+        var moved = false;
+        var originX = 0;
+        var originY = 0;
+        var baseX = 0;
+        var baseY = 0;
+        el.addEventListener("pointerdown", function (event) {
+            if (event.button !== undefined && event.button !== 0) return;
+            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+            armed = true;
+            moved = false;
+            originX = event.clientX;
+            originY = event.clientY;
+            var shift = readShift(el);
+            baseX = shift.x;
+            baseY = shift.y;
+            if (el.setPointerCapture) el.setPointerCapture(event.pointerId);
+        });
+        el.addEventListener("pointermove", function (event) {
+            if (!armed) return;
+            var dx = event.clientX - originX;
+            var dy = event.clientY - originY;
+            if (!moved && Math.hypot(dx, dy) < dragSlop) return;
+            moved = true;
+            el.classList.add("is-dragging");
+            placeWithinBoard(el, baseX + dx, baseY + dy);
+            scheduleDraw();
+        });
+        function finish(event) {
+            if (!armed) return;
+            var open = event && event.type === "pointerup" && !moved;
+            armed = false;
+            el.classList.remove("is-dragging");
+            if (el.hasPointerCapture && event && el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
+            if (open) {
+                var slug = el.getAttribute("data-slug");
+                if (slug && window.TeskilatMerkez) window.TeskilatMerkez.openLive(slug, el.getAttribute("data-task-id"));
+            } else draw();
+        }
+        el.addEventListener("pointerup", finish);
+        el.addEventListener("pointercancel", finish);
+        el.addEventListener("pointerenter", function () { setHot(el, true); });
+        el.addEventListener("pointerleave", function (event) {
+            if (event.relatedTarget && event.relatedTarget.getAttribute && event.relatedTarget.getAttribute("data-task-id") === el.getAttribute("data-task-id") && event.relatedTarget.classList.contains("teskilat-wire--hit")) return;
+            if (!el.classList.contains("is-dragging")) setHot(el, false);
+        });
+    }
+
+    function bindWire(cable) {
+        if (!cable.hit || cable.hit.getAttribute("data-bound") === "1") return;
+        cable.hit.setAttribute("data-bound", "1");
+        cable.hit.setAttribute("data-task-id", cable.el.getAttribute("data-task-id") || "");
+        cable.hit.addEventListener("pointerenter", function () { setHot(cable.el, true); });
+        cable.hit.addEventListener("pointerleave", function (event) {
+            if (event.relatedTarget === cable.el || (cable.el.contains && cable.el.contains(event.relatedTarget))) return;
+            if (!cable.el.classList.contains("is-dragging")) setHot(cable.el, false);
+        });
+    }
+
+    window.TeskilatPool.setKind = function (taskId, kind) {
+        var id = String(taskId);
+        var label = kind === "suruyor" ? "Sürüyor" : "Verildi";
+        cards.forEach(function (card) {
+            card.cables.forEach(function (cable) {
+                if (cable.el.getAttribute("data-task-id") !== id) return;
+                cable.el.classList.remove("teskilat-board__cable--verildi", "teskilat-board__cable--suruyor", "teskilat-board__cable--bitti");
+                cable.el.classList.add("teskilat-board__cable--" + kind);
+                var state = cable.el.querySelector(".teskilat-board__cable-state");
+                if (state) state.textContent = label;
+                paintCard(card);
+                stylePath(cable);
+            });
+        });
+        draw();
+    };
 
     function localPoint(event) {
         var m = metrics();
@@ -698,8 +846,16 @@
     }
 
     cards.forEach(watch);
+    cards.forEach(function (card) {
+        card.cables.forEach(function (cable) {
+            bindCable(cable.el);
+            bindWire(cable);
+        });
+        if (card.card.getAttribute("data-card") === "askida") bindCable(card.card);
+    });
 
-    layout(true);
-    window.requestAnimationFrame(tick);
-    window.addEventListener("resize", function () { layout(false); });
+    layout();
+    var stage = stageEl();
+    if (stage && window.ResizeObserver) new ResizeObserver(function () { scheduleDraw(); }).observe(stage);
+    window.addEventListener("resize", function () { scheduleDraw(); });
 })();

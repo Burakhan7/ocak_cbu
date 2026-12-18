@@ -8,25 +8,30 @@
         User.FindFirst(TeskilatAuth.RankClaim)?.Value,
         "parent",
         StringComparison.OrdinalIgnoreCase);
+    var area = path.Equals("/teskilat-alani", StringComparison.OrdinalIgnoreCase);
     var pano = Is("/teskilat-alani/merkez") || Is("/teskilat-alani/ilce");
+    var desk = Is("/teskilat-alani/hesaplar") || Is("/teskilat-alani/izinler");
     string? Mark(bool on) => on ? "page" : null;
 }
 <header class="teskilat-board__topbar">
-    <a class="teskilat-board__home" href="/teskilat-alani">Teşkilat alanı</a>
+    <a class="teskilat-board__home" href="/teskilat-alani" aria-current="@Mark(area)">Teşkilat alanı</a>
     <nav class="teskilat-board__nav" aria-label="Teşkilat">
         @if (parent)
         {
             <a href="/teskilat-alani/merkez" aria-current="@Mark(pano)">Pano</a>
-            <a href="/teskilat-alani/hesaplar" aria-current="@Mark(Is("/teskilat-alani/hesaplar"))">Hesaplar</a>
-            <a href="/teskilat-alani/izinler" aria-current="@Mark(Is("/teskilat-alani/izinler"))">İzinler</a>
-        }
-        <a href="/teskilat-alani/yazismalar" aria-current="@Mark(Is("/teskilat-alani/yazismalar"))">Yazışmalar</a>
-        <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Görevler</a>
-        @if (parent)
-        {
+            <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Toplu görev</a>
             <a href="/teskilat-alani/arsiv" aria-current="@Mark(Is("/teskilat-alani/arsiv"))">Arşiv</a>
         }
+        else
+        {
+            <a href="/teskilat-alani/gorevler" aria-current="@Mark(Is("/teskilat-alani/gorevler"))">Görevlerim</a>
+            <a href="/teskilat-alani/arsivim" aria-current="@Mark(Is("/teskilat-alani/arsivim"))">Arşivim</a>
+        }
     </nav>
+    @if (parent)
+    {
+        <a class="teskilat-board__desk" href="/teskilat-alani/hesaplar" aria-current="@Mark(desk)">Hesaplar ve izinler</a>
+    }
     <form class="teskilat-board__logout" method="post" asp-action="Logout">
         <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış yap</button>
     </form>

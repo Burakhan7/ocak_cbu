@@ -1,90 +1,145 @@
 @using UOM.Domain.Enums
 @model TeskilatTasksPageModel
 @{
-    ViewData["Title"] = "Görevler";
+    var pageTitle = Model.CanAssign ? "Toplu görev" : "Görevlerim";
+    ViewData["Title"] = pageTitle;
     Layout = null;
+    var open = Model.Tasks.Where(task => task.Progress != TeskilatTaskProgress.Bitti).ToList();
+    var done = Model.Tasks.Where(task => task.Progress == TeskilatTaskProgress.Bitti).ToList();
+    var picked = Model.SelectedAssigneeIds.Count;
+    var districtError = Model.Error == "En az bir ilçe seçin.";
+    int Count(Func<TeskilatTaskListItemModel, bool> match) => Model.Tasks.Count(match);
 }
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Görevler</title>
+    <title>@pageTitle</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-gorev.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board">
-<partial name="_Topbar" />
-<div class="container py-5" style="max-width:760px;">
-    <h1 class="h3 mb-3">Görevler</h1>
-    @if (!string.IsNullOrEmpty(Model.Error))
-    {
-        <p class="text-danger">@Model.Error</p>
-    }
-    @if (Model.CanAssign && Model.Children.Count > 0)
-    {
-        <form method="post" asp-action="Assign" class="card card-body mb-4">
-            <div class="mb-3">
-                <label class="form-label" for="assigneeId">İlçe</label>
-                <select class="form-select" id="assigneeId" name="assigneeId">
-                    @foreach (var child in Model.Children)
-                    {
-                        <option value="@child.Id">@child.Name</option>
-                    }
-                </select>
-            </div>
-            <div class="mb-3">
-                <label class="form-label" for="title">Başlık</label>
-                <input class="form-control" id="title" name="title" maxlength="200" />
-            </div>
-            <div class="mb-3">
-                <label class="form-label" for="body">Metin</label>
-                <textarea class="form-control" id="body" name="body" rows="3" maxlength="2000"></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary">Görevi ver</button>
-        </form>
-    }
-    @if (Model.Tasks.Count == 0)
-    {
-        <p class="text-muted">Görev yok.</p>
-    }
-    else
-    {
-        <ul class="list-group">
-            @foreach (var task in Model.Tasks)
+<body class="teskilat-board teskilat-gorev">
+<div class="teskilat-board__shell">
+    <partial name="_Topbar" />
+
+    <div class="gorev-desk">
+        @if (Model.CanAssign && Model.Children.Count > 0)
+        {
+            <section class="gorev-order" aria-labelledby="gorev-emri">
+                <h1 id="gorev-emri">Görev emri</h1>
+                @if (!string.IsNullOrEmpty(Model.Error))
+                {
+                    <p id="gorev-hata" class="gorev-error" role="alert" tabindex="-1" autofocus>@Model.Error</p>
+                }
+                <form method="post" action="/teskilat-alani/gorevler" class="gorev-sheet">
+                    @Html.AntiForgeryToken()
+                    <fieldset class="gorev-chips" aria-describedby="ilce-yardim" aria-invalid="@(districtError ? "true" : "false")">
+                        <legend>İlçeler</legend>
+                        <div class="gorev-chips__tools">
+                            <button type="button" data-pick="all">Tümünü seç</button>
+                            <button type="button" data-pick="none">Temizle</button>
+                            <p id="ilce-yardim">@(picked == 1 ? "1 ilçe seçildi" : picked + " ilçe seçildi")</p>
+                        </div>
+                        <div class="gorev-chips__grid">
+                            @foreach (var child in Model.Children)
+                            {
+                                var inputId = "assignee-" + child.Id;
+                                var on = Model.SelectedAssigneeIds.Contains(child.Id);
+                                <span class="gorev-chip">
+                                    <input type="checkbox" id="@inputId" name="assigneeId" value="@child.Id" @(on ? "checked" : null) />
+                                    <label for="@inputId"><span aria-hidden="true">@TeskilatMonogram.From(child.Name)</span>@child.Name</label>
+                                </span>
+                            }
+                        </div>
+                    </fieldset>
+                    <label class="gorev-field" for="title">Başlık
+                        <input id="title" name="title" maxlength="200" autocomplete="off" value="@Model.Title" />
+                    </label>
+                    <label class="gorev-field" for="body">Metin
+                        <textarea id="body" name="body" rows="4" maxlength="2000">@Model.Body</textarea>
+                    </label>
+                    <div class="gorev-due">
+                        <label class="gorev-field" for="due">Son tarih
+                            <input id="due" name="due" type="date" required autocomplete="off" value="@Model.Due" />
+                        </label>
+                        <div class="gorev-due__chips" role="group" aria-label="Hızlı son tarih">
+                            <button type="button" data-days="1">Yarın</button>
+                            <button type="button" data-days="3">3 gün</button>
+                            <button type="button" data-days="7">1 hafta</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary gorev-submit" id="gorev-ver">Görevi ver@(picked > 0 ? $" · {picked} ilçe" : "")</button>
+                </form>
+            </section>
+        }
+        else if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <p id="gorev-hata" class="gorev-error" role="alert" tabindex="-1" autofocus>@Model.Error</p>
+        }
+
+        <section class="gorev-book" aria-labelledby="gorev-defteri">
+            <h1 id="gorev-defteri">@(Model.CanAssign ? "Görev defteri" : "Görevlerim")</h1>
+            @if (Model.Tasks.Count == 0)
             {
-                <li class="list-group-item">
-                    <a href="/teskilat-alani/gorevler/@task.Id">@task.Title</a>
+                <p class="gorev-empty">Görev yok.</p>
+            }
+            else
+            {
+                <div class="gorev-filters">
+                    <div class="gorev-filters__status" role="group" aria-label="İlerleme süzgeci">
+                        <button type="button" data-gorev-filter="tumu" aria-pressed="true">Tümü <span>@Model.Tasks.Count</span></button>
+                        <button type="button" data-gorev-filter="verildi" aria-pressed="false">Verildi <span>@Count(task => task.Progress == TeskilatTaskProgress.Verildi)</span></button>
+                        <button type="button" data-gorev-filter="suruyor" aria-pressed="false">Sürüyor <span>@Count(task => task.Progress == TeskilatTaskProgress.Suruyor)</span></button>
+                        <button type="button" data-gorev-filter="gecikti" aria-pressed="false">Gecikti <span>@Count(task => task.Late)</span></button>
+                        <button type="button" data-gorev-filter="bitti" aria-pressed="false">Bitti <span>@done.Count</span></button>
+                    </div>
+                    <label class="gorev-filters__search">Ara
+                        <input id="gorev-ara" type="search" autocomplete="off" />
+                    </label>
                     @if (Model.CanAssign)
                     {
-                        <div>@task.AssigneeName</div>
-                        <form method="post" action="/teskilat-alani/gorevler/@task.Id/ilerleme" class="d-flex flex-wrap gap-2 align-items-center mt-2">
-                            <label class="form-label mb-0" for="ilerleme-@task.Id">İlerleme</label>
-                            <select class="form-select form-select-sm w-auto" id="ilerleme-@task.Id" name="progress">
-                                @foreach (var option in new[] { TeskilatTaskProgress.Verildi, TeskilatTaskProgress.Suruyor, TeskilatTaskProgress.Bitti })
+                        <label class="gorev-filters__district">İlçe
+                            <select id="gorev-ilce">
+                                <option value="">Tümü</option>
+                                @foreach (var name in Model.Tasks.Select(task => task.AssigneeName).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCulture))
                                 {
-                                    if (task.Progress == option)
-                                    {
-                                        <option value="@option" selected>@TeskilatTaskProgressText.Label(option)</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="@option">@TeskilatTaskProgressText.Label(option)</option>
-                                    }
+                                    <option value="@name">@name</option>
                                 }
                             </select>
-                            <button type="submit" class="btn btn-outline-secondary btn-sm">Kaydet</button>
-                        </form>
+                        </label>
                     }
-                    else
+                </div>
+                <ul class="gorev-list">
+                    @foreach (var task in open)
                     {
-                        <p class="mb-0">İlerleme: @TeskilatTaskProgressText.Label(task.Progress)</p>
+                        <partial name="_TaskRow" model="(Model, task)" />
                     }
-                </li>
+                </ul>
+                @if (done.Count > 0)
+                {
+                    <details class="gorev-done">
+                        <summary>Tamamlananlar <span>@done.Count</span></summary>
+                        <ul class="gorev-list">
+                            @foreach (var task in done)
+                            {
+                                <partial name="_TaskRow" model="(Model, task)" />
+                            }
+                        </ul>
+                        @if (Model.CanAssign)
+                        {
+                            <a class="gorev-archive" href="/teskilat-alani/arsiv">Arşiv</a>
+                        }
+                    </details>
+                }
             }
-        </ul>
-    }
+        </section>
+    </div>
 </div>
+<script src="~/js/teskilat-gorev.js" asp-append-version="true"></script>
 </body>
 </html>
