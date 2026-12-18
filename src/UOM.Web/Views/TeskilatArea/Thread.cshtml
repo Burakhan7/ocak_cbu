@@ -6,42 +6,54 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <partial name="_KurmayHead" />
     <title>Yazışma</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board">
-<partial name="_Topbar" />
-<div class="container py-5" style="max-width:760px;">
-    <h1 class="h3 mb-3">@Model.Title</h1>
+<body class="kd teskilat-board">
+<div class="kd-app">
+    <partial name="_KurmaySidebar" />
+    <main class="kd-main">
+        <header class="kd-header">
+            <div class="kd-header__text">
+                <p class="kd-crumb">Teşkilat alanı / Yazışmalar</p>
+                <h1 class="kd-title">@Model.Title</h1>
+            </div>
+        </header>
+        <div class="kd-body">
+        <div class="kd-content kd-content--narrow">
     @if (!string.IsNullOrEmpty(Model.Error))
     {
         <p class="text-danger">@Model.Error</p>
     }
-    <div class="mb-4">
+    <div class="kd-card kd-card--pad kd-msgs">
         @foreach (var message in Model.Messages)
         {
-            <article class="card card-body mb-2">
-                <strong>@message.SenderName</strong>
-                @if (!string.IsNullOrEmpty(message.Body))
-                {
-                    <p class="mb-0">@message.Body</p>
-                }
-                <partial name="_MessageMedia" model="message" />
+            var own = string.Equals(message.SenderName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase);
+            <article class="kd-msg">
+                <span class="kd-avatar@(own ? " kd-avatar--navy" : "")" aria-hidden="true">@TeskilatMonogram.From(message.SenderName)</span>
+                <div>
+                    <p class="kd-msg__who">@message.SenderName</p>
+                    @if (!string.IsNullOrEmpty(message.Body))
+                    {
+                        <p class="kd-msg__text">@message.Body</p>
+                    }
+                    <partial name="_MessageMedia" model="message" />
+                </div>
             </article>
         }
     </div>
     @if (Model.CanReply)
     {
-        <form method="post" asp-action="Reply" asp-route-id="@Model.Id">
+        <form method="post" asp-action="Reply" asp-route-id="@Model.Id" class="kd-card kd-card--pad kd-composer">
             <label class="form-label" for="body">İleti</label>
-            <textarea class="form-control mb-3" id="body" name="body" rows="3" maxlength="2000"></textarea>
-            <button type="submit" class="btn btn-primary">Gönder</button>
+            <textarea class="form-control" id="body" name="body" rows="3" maxlength="2000"></textarea>
+            <button type="submit" class="kd-btn kd-btn--primary">Gönder</button>
         </form>
     }
+        </div>
+        </div>
+    </main>
 </div>
+<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
 </body>
 </html>
