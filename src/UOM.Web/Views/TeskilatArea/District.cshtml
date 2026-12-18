@@ -7,34 +7,38 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <partial name="_KurmayHead" />
     <title>@Model.Name</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board teskilat-district">
-<div class="teskilat-board__shell">
-    <partial name="_Topbar" />
+<body class="kd teskilat-board teskilat-district">
+<div class="kd-app">
+    <partial name="_KurmaySidebar" />
+    <main class="kd-main">
+        <header class="kd-header">
+            <div class="kd-header__text">
+                <p class="kd-crumb">Teşkilat alanı / Pano / İlçe</p>
+                <h1 class="kd-title teskilat-district__name">@Model.Name</h1>
+            </div>
+        </header>
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-        <p class="teskilat-board__alert" role="alert">@Model.Error</p>
+        <p class="kd-alert teskilat-board__alert" role="alert">@Model.Error</p>
     }
 
+    <div class="kd-body">
     @if (Model.Tasks.Count > 0)
     {
-        <article class="teskilat-district__card">
-            <div class="teskilat-board__logo" aria-hidden="true">@Model.Monogram</div>
+        <section class="kd-content">
+        <article class="teskilat-district__card kd-card">
+            <div class="teskilat-board__logo kd-avatar kd-avatar--navy" aria-hidden="true">@Model.Monogram</div>
             <div class="teskilat-district__card-body">
-                <h1>@Model.Name</h1>
-                <ul class="teskilat-district__tasks">
+                <ul class="teskilat-district__tasks kd-list">
                     @foreach (var task in Model.Tasks)
                     {
                         var current = task.Id == Model.SelectedTaskId;
                         <li>
-                            <a href="/teskilat-alani/ilce/@Model.Slug?gorev=@task.Id@(Model.OpenArchiveId is int open ? $"&arsiv={open}" : "")" aria-current="@(current ? "true" : "false")">
+                            <a class="kd-row" href="/teskilat-alani/ilce/@Model.Slug?gorev=@task.Id@(Model.OpenArchiveId is int open ? $"&arsiv={open}" : "")" aria-current="@(current ? "true" : "false")">
                                 <span>@task.Title</span>
                                 <span class="teskilat-district__progress teskilat-district__progress--@TeskilatTaskProgressText.Cable(task.Progress)">@task.ProgressLabel</span>
                             </a>
@@ -43,6 +47,7 @@
                 </ul>
             </div>
         </article>
+        </section>
 
         <section class="teskilat-district__chat" aria-label="@Model.Name yazışması">
             @if (Model.Messages.Count == 0)
@@ -51,36 +56,33 @@
             }
             else
             {
-                <ol class="teskilat-district__lines teskilat-dialog__lines">
+                <ol class="teskilat-district__lines teskilat-dialog__lines kd-msgs">
                     @foreach (var line in Model.Messages)
                     {
                         <partial name="_ChatLine" model="line" />
                     }
                 </ol>
             }
-            <form method="post" action="/teskilat-alani/ilce/@Model.Slug/gorev/@Model.SelectedTaskId">
+            <form method="post" class="kd-composer" action="/teskilat-alani/ilce/@Model.Slug/gorev/@Model.SelectedTaskId">
                 @Html.AntiForgeryToken()
                 <label class="teskilat-board__field">İleti
                     <textarea name="body" maxlength="2000" rows="3"></textarea>
                 </label>
-                <button type="submit" class="btn btn-primary">Gönder</button>
+                <button type="submit" class="kd-btn kd-btn--primary">Gönder</button>
             </form>
         </section>
     }
     else if (Model.Archives.Count == 0)
     {
-        <h1 class="teskilat-district__name">@Model.Name</h1>
-        <p class="teskilat-district__empty">Görev yok.</p>
-    }
-    else
-    {
-        <h1 class="teskilat-district__name">@Model.Name</h1>
+        <div class="kd-content">
+            <p class="teskilat-district__empty kd-empty">Görev yok.</p>
+        </div>
     }
 
     @if (Model.OpenArchiveId is int openArchiveId)
     {
         var openArchive = Model.Archives.First(item => item.TaskId == openArchiveId);
-        <section class="teskilat-district__archive-chat" aria-label="@openArchive.Title arşivi">
+        <section class="teskilat-district__archive-chat kd-card kd-card--pad" aria-label="@openArchive.Title arşivi">
             <p class="teskilat-archive__district">@openArchive.DistrictName</p>
             <h2>@openArchive.Title</h2>
             <p class="teskilat-district__empty">Bu yazışma salt okunur.</p>
@@ -91,7 +93,7 @@
                 }
                 else
                 {
-                    <ol class="teskilat-district__lines teskilat-dialog__lines">
+                    <ol class="teskilat-district__lines teskilat-dialog__lines kd-msgs">
                         @foreach (var line in Model.ArchiveMessages)
                         {
                             <partial name="_ChatLine" model="line" />
@@ -114,7 +116,7 @@
 
                 var gorev = Model.SelectedTaskId is int selectedId ? $"&gorev={selectedId}" : "";
                 <li>
-                    <a class="teskilat-district__archive" href="/teskilat-alani/ilce/@Model.Slug?arsiv=@archive.TaskId@gorev">
+                    <a class="teskilat-district__archive kd-row" href="/teskilat-alani/ilce/@Model.Slug?arsiv=@archive.TaskId@gorev">
                         <span class="teskilat-archive__district">@archive.DistrictName</span>
                         <span class="teskilat-archive__title">@archive.Title</span>
                     </a>
@@ -122,6 +124,9 @@
             }
         </ul>
     }
+    </div>
+    </main>
 </div>
+<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
 </body>
 </html>
