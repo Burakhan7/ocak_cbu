@@ -1,4 +1,3 @@
-@using System.Linq
 @using System.Text.Encodings.Web
 @using System.Text.Json
 @model TeskilatHomeViewModel
@@ -6,8 +5,6 @@
     ViewData["Title"] = Model.Name;
     Layout = null;
     var count = Model.Cards.Count;
-    string StateOf(TeskilatChildTaskModel card) => card.Suspended ? "askida" : card.State == "Sürüyor" ? "suruyor" : "verildi";
-    var groups = new[] { ("suruyor", "Sürüyor"), ("verildi", "Verildi"), ("askida", "Askıda") };
     var dialogJson = JsonSerializer.Serialize(Model.Dialogs, new JsonSerializerOptions
     {
         Encoder = JavaScriptEncoder.Default,
@@ -17,120 +14,121 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <partial name="_KurmayHead" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@Model.Name</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-pano.css" asp-append-version="true" />
 </head>
-<body class="kd teskilat-board teskilat-pano teskilat-ilce" data-slug="@Model.Slug">
-<div class="kd-app">
-    <partial name="_KurmaySidebar" />
-    <main class="kd-main">
-        <header class="kd-header">
-            <div class="kd-header__text">
-                <p class="kd-crumb">Teşkilat alanı / Masa</p>
-                <h1 class="kd-title">@Model.Name</h1>
-                <p class="kd-crumb">Rütbe: <strong>@Model.Rank</strong></p>
-            </div>
-        </header>
+<body class="teskilat-board teskilat-pano teskilat-ilce" data-slug="@Model.Slug">
+<div class="teskilat-board__shell">
+    <partial name="_Topbar" />
 
-        <ul class="kd-stats pano-strip__seals" aria-label="Masa özeti">
+    <section class="pano-strip" aria-label="Masa özeti">
+        <h1 class="pano-strip__title">@Model.Name</h1>
+        <ul class="pano-strip__seals">
             <li><span>Aktif</span><strong>@Model.Active</strong></li>
             <li><span>Sürüyor</span><strong>@Model.Running</strong></li>
             <li><span>Verildi</span><strong>@Model.Given</strong></li>
             <li class="@(Model.Late > 0 ? "is-late" : null)"><span>Gecikti</span><strong>@Model.Late</strong></li>
             <li><span>Askıda</span><strong>@Model.Hung</strong></li>
         </ul>
+    </section>
 
-        <div class="kd-body">
-            <section class="kd-content" aria-labelledby="gorevlerim-baslik">
-                <h2 id="gorevlerim-baslik" class="kd-sr">Görevlerim</h2>
-                <div class="kd-tabs" role="tablist" aria-label="Görev durumu">
-                    <button type="button" role="tab" class="kd-tab" data-kd-tab="all" aria-selected="true">Tümü <span class="kd-tab__count" data-kd-tab-count>@count</span></button>
-                    <button type="button" role="tab" class="kd-tab" data-kd-tab="suruyor" aria-selected="false">Sürüyor <span class="kd-tab__count" data-kd-tab-count></span></button>
-                    <button type="button" role="tab" class="kd-tab" data-kd-tab="verildi" aria-selected="false">Verildi <span class="kd-tab__count" data-kd-tab-count></span></button>
-                    <button type="button" role="tab" class="kd-tab" data-kd-tab="late" aria-selected="false">Gecikti <span class="kd-tab__count" data-kd-tab-count></span></button>
-                    <button type="button" role="tab" class="kd-tab" data-kd-tab="askida" aria-selected="false">Askıda <span class="kd-tab__count" data-kd-tab-count></span></button>
-                </div>
-                <div class="kd-card">
-                    @if (count == 0)
-                    {
-                        <p class="kd-empty">Görev yok.</p>
-                    }
-                    @foreach (var (key, label) in groups)
-                    {
-                        var inGroup = Model.Cards.Where(card => StateOf(card) == key).ToList();
-                        <div class="kd-group" data-kd-group="@key" @(inGroup.Count == 0 ? "hidden" : "")>
-                            <span class="kd-dot kd-dot--@key" aria-hidden="true"></span>@label <span class="kd-group__count" data-kd-group-count>@inGroup.Count</span>
-                        </div>
-                        <div data-kd-list="@key">
-                            @foreach (var card in inGroup)
-                            {
-                                var state = StateOf(card);
-                                var due = string.IsNullOrEmpty(card.Due) ? "Tarih yok" : (card.Late ? "Gecikti · " + card.Due : card.Due);
-                                <button type="button"
-                                        class="kd-row@(card.Late ? " is-late" : "")"
-                                        id="gorev-@card.Id"
-                                        data-kd-row
-                                        data-task="@card.Id"
-                                        data-state="@state"
-                                        data-late="@(card.Late ? "1" : "0")"
-                                        data-search="@card.Title">
-                                    <span class="kd-row__code">GRV-@card.Id</span>
-                                    <span class="kd-dot kd-dot--@(card.Late ? "late" : state)" aria-hidden="true"></span>
-                                    <span class="kd-row__title" title="@card.Title">@card.Title</span>
-                                    <span class="kd-pill">@card.State</span>
-                                    <span class="kd-row__due@(card.Late ? " is-late" : "")">@due</span>
-                                </button>
-                            }
-                        </div>
-                    }
-                    <p class="kd-empty" id="kd-empty" hidden>Bu süzgece uyan görev yok.</p>
-                </div>
-            </section>
-
-            <aside class="kd-detail" aria-label="Görev detayı">
-                @if (count > 0)
-                {
-                    <div class="teskilat-dialog" id="teskilat-dialog" hidden>
-                        <div class="teskilat-dialog__frame" role="dialog" aria-modal="true" aria-labelledby="teskilat-dialog-title">
-                            <header class="teskilat-dialog__bar">
-                                <button type="button" class="teskilat-dialog__back" id="teskilat-dialog-back" hidden>Geri</button>
-                                <span class="teskilat-board__logo teskilat-board__logo--card" id="teskilat-dialog-badge" aria-hidden="true"></span>
-                                <div class="teskilat-dialog__heading">
-                                    <h2 id="teskilat-dialog-title"></h2>
-                                    <p class="teskilat-dialog__state" id="teskilat-dialog-state"></p>
-                                    <div class="teskilat-dialog__tasks" id="teskilat-dialog-tasks"></div>
-                                </div>
-                                <button type="button" class="teskilat-dialog__close" id="teskilat-dialog-close" aria-label="Kapat">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
-                                </button>
-                            </header>
-                            <p class="teskilat-dialog__meta" id="teskilat-dialog-meta" hidden></p>
-                            <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
-                            <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
-                            <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
-                            <form class="teskilat-dialog__composer" id="teskilat-dialog-composer" hidden>
-                                @Html.AntiForgeryToken()
-                                <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
-                                <button type="button" class="teskilat-dialog__voice" id="teskilat-dialog-voice" aria-label="Ses" aria-pressed="false">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.5a2.2 2.2 0 0 0-2.2 2.2v5.1a2.2 2.2 0 0 0 4.4 0V6.7A2.2 2.2 0 0 0 12 4.5z" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M7.2 11.2a4.8 4.8 0 0 0 9.6 0M12 16v3.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
-                                </button>
-                                <button type="button" class="teskilat-dialog__file" id="teskilat-dialog-file-button" aria-label="Dosya">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.2 12.8l6.3-6.3a2.6 2.6 0 0 1 3.7 3.7l-7.6 7.6a4 4 0 0 1-5.7-5.7l7.2-7.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                </button>
-                                <input type="file" id="teskilat-dialog-file" name="dosya" hidden accept="image/*,video/*,audio/*,.pdf,.docx,.pptx,.xlsx,.zip,.webp,.gif,.png,.jpg,.jpeg" />
-                                <button type="submit" class="btn btn-primary">Gönder</button>
-                            </form>
-                        </div>
+    <section class="teskilat-board__tree" aria-label="İlçe masası">
+        <div class="teskilat-board__stage pano-canvas">
+            <div class="pano-head">
+                <article class="teskilat-board__hub pano-hub">
+                    <div class="teskilat-board__logo pano-hub__badge" aria-hidden="true">@Model.Monogram</div>
+                    <div class="pano-hub__copy">
+                        <p class="pano-hub__name">@Model.Name</p>
+                        <p class="pano-hub__meta">İlçe masası <span aria-hidden="true">•</span> Aktif • @Model.Active görev</p>
+                        <p class="pano-hub__meta">Rütbe: <strong>@Model.Rank</strong></p>
                     </div>
-                    <script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
-                    <script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
-                    <script src="~/js/teskilat-ilce.js" asp-append-version="true"></script>
-                }
-                <div class="kd-detail__empty"><strong>Bir görev seç</strong>Soldaki listeden bir görev seçince ayrıntısı ve yazışması burada açılır.</div>
-            </aside>
+                </article>
+            </div>
         </div>
-    </main>
+    </section>
+
+    <section class="teskilat-board__catalog" aria-labelledby="gorevlerim-baslik">
+        <div class="ilce-tools">
+            <h2 id="gorevlerim-baslik">Görevlerim <span class="ilce-total">@count</span></h2>
+        </div>
+        <div class="teskilat-board__grid" data-mod2="@(count % 2)" data-mod4="@(count == 0 ? 1 : count % 4)">
+            @if (count == 0)
+            {
+                <article class="teskilat-board__district" data-count="0" data-busy="0">
+                    <div class="ilce-top">
+                        <span class="ilce-mark" aria-hidden="true">@Model.Monogram</span>
+                        <h3 class="ilce-name">@Model.Name</h3>
+                        <span class="ilce-count" aria-label="Aktif görev yok">0</span>
+                    </div>
+                    <div class="ilce-mid">
+                        <p class="ilce-summary ilce-summary--quiet">Görev yok.</p>
+                    </div>
+                </article>
+            }
+            else
+            {
+                @foreach (var card in Model.Cards)
+                {
+                    <article class="teskilat-board__district@(card.Late ? " is-late" : "")" id="gorev-@card.Id" data-task="@card.Id" data-count="1" data-busy="1" tabindex="0">
+                        <div class="ilce-top">
+                            <span class="ilce-mark" aria-hidden="true">@Model.Monogram</span>
+                            <h3 class="ilce-name">@card.Title</h3>
+                            <span class="ilce-count is-live">@card.State</span>
+                        </div>
+                        <div class="ilce-mid">
+                            <p class="ilce-summary">@card.State</p>
+                            <p class="ilce-when">@(string.IsNullOrEmpty(card.Due) ? "Son tarih yok" : "Son tarih: " + card.Due)</p>
+                        </div>
+                    </article>
+                }
+            }
+        </div>
+    </section>
 </div>
-<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
+@if (count > 0)
+{
+    <div class="teskilat-dialog" id="teskilat-dialog" hidden>
+        <div class="teskilat-dialog__frame" role="dialog" aria-modal="true" aria-labelledby="teskilat-dialog-title">
+            <header class="teskilat-dialog__bar">
+                <button type="button" class="teskilat-dialog__back" id="teskilat-dialog-back" hidden>Geri</button>
+                <span class="teskilat-board__logo teskilat-board__logo--card" id="teskilat-dialog-badge" aria-hidden="true"></span>
+                <div class="teskilat-dialog__heading">
+                    <h2 id="teskilat-dialog-title"></h2>
+                    <p class="teskilat-dialog__state" id="teskilat-dialog-state"></p>
+                    <div class="teskilat-dialog__tasks" id="teskilat-dialog-tasks"></div>
+                </div>
+                <button type="button" class="teskilat-dialog__close" id="teskilat-dialog-close" aria-label="Kapat">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+                </button>
+            </header>
+            <p class="teskilat-dialog__meta" id="teskilat-dialog-meta" hidden></p>
+            <p class="teskilat-dialog__note" id="teskilat-dialog-note" hidden>Bu yazışma salt okunur.</p>
+            <div class="teskilat-dialog__body" id="teskilat-dialog-body"></div>
+            <p class="teskilat-dialog__error" id="teskilat-dialog-error" hidden></p>
+            <form class="teskilat-dialog__composer" id="teskilat-dialog-composer" hidden>
+                @Html.AntiForgeryToken()
+                <input type="text" name="body" maxlength="2000" autocomplete="off" aria-label="İleti" />
+                <button type="button" class="teskilat-dialog__voice" id="teskilat-dialog-voice" aria-label="Ses" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.5a2.2 2.2 0 0 0-2.2 2.2v5.1a2.2 2.2 0 0 0 4.4 0V6.7A2.2 2.2 0 0 0 12 4.5z" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M7.2 11.2a4.8 4.8 0 0 0 9.6 0M12 16v3.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="teskilat-dialog__file" id="teskilat-dialog-file-button" aria-label="Dosya">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.2 12.8l6.3-6.3a2.6 2.6 0 0 1 3.7 3.7l-7.6 7.6a4 4 0 0 1-5.7-5.7l7.2-7.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <input type="file" id="teskilat-dialog-file" name="dosya" hidden accept="image/*,video/*,audio/*,.pdf,.docx,.pptx,.xlsx,.zip,.webp,.gif,.png,.jpg,.jpeg" />
+                <button type="submit" class="btn btn-primary">Gönder</button>
+            </form>
+        </div>
+    </div>
+    <script type="application/json" id="teskilat-dialog-data">@Html.Raw(dialogJson)</script>
+    <script src="~/js/teskilat-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/teskilat-ilce.js" asp-append-version="true"></script>
+}
 </body>
 </html>

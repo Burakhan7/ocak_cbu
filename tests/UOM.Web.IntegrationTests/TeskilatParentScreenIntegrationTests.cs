@@ -70,7 +70,7 @@ public class TeskilatParentScreenIntegrationTests
         TeskilatMonogram.From("Kırkağaç").Should().Be("KI");
         TeskilatMonogram.From("Gölmarmara").Should().Be("GÖ");
 
-        board.Should().Contain("kd-side");
+        board.Should().Contain("teskilat-board__topbar");
         board.Should().Contain(">YU<");
         board.Should().Contain(">Yunusemre<");
         board.Should().Contain("Aktif görev yok.");
@@ -225,8 +225,7 @@ public class TeskilatParentScreenIntegrationTests
         childHome.Should().NotContain("href=\"/teskilat-alani/hesaplar\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/izinler\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
-        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\"");
-        childHome.Should().Contain("Görevlerim");
+        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\">Görevlerim");
         childHome.Should().NotContain(">Arşiv<");
         childHome.Should().NotContain("Görev ekle");
         childHome.Should().NotContain(">Düzenle<");

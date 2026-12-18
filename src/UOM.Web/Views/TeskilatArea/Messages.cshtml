@@ -6,29 +6,25 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <partial name="_KurmayHead" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yazışmalar</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="kd teskilat-board">
-<div class="kd-app">
-    <partial name="_KurmaySidebar" />
-    <main class="kd-main">
-        <header class="kd-header">
-            <div class="kd-header__text">
-                <p class="kd-crumb">Teşkilat alanı / Yazışmalar</p>
-                <h1 class="kd-title">Yazışmalar</h1>
-            </div>
-        </header>
-        <div class="kd-body">
-        <div class="kd-content kd-content--narrow">
+<body class="teskilat-board">
+<partial name="_Topbar" />
+<div class="container py-5" style="max-width:760px;">
+    <h1 class="h3 mb-3">Yazışmalar</h1>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
         <p class="text-danger">@Model.Error</p>
     }
     @if (Model.Recipients.Count > 0)
     {
-        <form method="post" asp-action="Send" class="kd-card kd-card--pad">
-            <div class="kd-field">
+        <form method="post" asp-action="Send" class="card card-body mb-4">
+            <div class="mb-3">
                 <label class="form-label" for="recipientId">Kime</label>
                 <select class="form-select" id="recipientId" name="recipientId">
                     @foreach (var recipient in Model.Recipients)
@@ -37,11 +33,11 @@
                     }
                 </select>
             </div>
-            <div class="kd-field">
+            <div class="mb-3">
                 <label class="form-label" for="body">İleti</label>
                 <textarea class="form-control" id="body" name="body" rows="3" maxlength="2000"></textarea>
             </div>
-            <button type="submit" class="kd-btn kd-btn--primary">Gönder</button>
+            <button type="submit" class="btn btn-primary">Gönder</button>
         </form>
     }
     @if (Model.Threads.Count == 0)
@@ -50,23 +46,16 @@
     }
     else
     {
-        <ul class="list-group kd-card kd-list">
+        <ul class="list-group">
             @foreach (var thread in Model.Threads)
             {
                 <li class="list-group-item">
-                    <a class="kd-row" href="/teskilat-alani/yazismalar/@thread.Id">
-                        <span class="kd-avatar" aria-hidden="true">@TeskilatMonogram.From(thread.Title)</span>
-                        <span class="kd-row__title">@thread.Title</span>
-                        <span class="kd-drow__task">@thread.LastBody</span>
-                    </a>
+                    <a href="/teskilat-alani/yazismalar/@thread.Id">@thread.Title</a>
+                    <div>@thread.LastBody</div>
                 </li>
             }
         </ul>
     }
-        </div>
-        </div>
-    </main>
 </div>
-<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
 </body>
 </html>

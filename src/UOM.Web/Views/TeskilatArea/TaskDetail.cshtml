@@ -2,74 +2,60 @@
 @{
     ViewData["Title"] = "Görev";
     Layout = null;
-    var cable = TeskilatTaskProgressText.Cable(Model.Progress);
-    var step = Model.Progress == UOM.Domain.Enums.TeskilatTaskProgress.Bitti ? 3 : Model.Progress == UOM.Domain.Enums.TeskilatTaskProgress.Suruyor ? 2 : 1;
 }
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <partial name="_KurmayHead" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Görev</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-gorev.css" asp-append-version="true" />
 </head>
-<body class="kd teskilat-board teskilat-gorev">
-<div class="kd-app">
-    <partial name="_KurmaySidebar" />
-    <main class="kd-main">
-        <header class="kd-header">
-            <div class="kd-header__text">
-                <p class="kd-crumb">Teşkilat alanı / Toplu görev / GRV-@Model.Id</p>
-                <h1 class="kd-title">@Model.Title</h1>
-            </div>
-        </header>
-        <div class="kd-body">
-            <div class="kd-content kd-content--narrow gorev-paper">
-                <div class="kd-card kd-card--pad">
-                    <dl class="kd-meta">
-                        <div><dt>Durum</dt><dd><span class="kd-dot kd-dot--@(Model.Late ? "late" : cable)" aria-hidden="true"></span> @TeskilatTaskProgressText.Label(Model.Progress)</dd></div>
-                        <div><dt>Teslim</dt><dd class="@(Model.Late ? "is-late" : null)">@(string.IsNullOrEmpty(Model.Due) ? "Tarih yok" : Model.Due)@(Model.Late ? " · Gecikti" : "")</dd></div>
-                        <div><dt>İlçe</dt><dd>@Model.AssigneeName</dd></div>
-                    </dl>
-                    <div class="kd-steps@(Model.Late ? " is-late" : "")" aria-hidden="true">
-                        <span class="@(step >= 1 ? "is-on" : null)"></span>
-                        <span class="@(step >= 2 ? "is-on" : null)"></span>
-                        <span class="@(step >= 3 ? "is-on" : null)"></span>
-                    </div>
-                    <p class="kd-msg__text">@Model.Body</p>
-                    @if (!string.IsNullOrEmpty(Model.Error))
-                    {
-                        <p class="text-danger" role="alert">@Model.Error</p>
-                    }
-                </div>
-                <h2 class="kd-section__title">Yazışma</h2>
-                <div class="kd-card kd-card--pad">
-                    @if (Model.Messages.Count == 0)
-                    {
-                        <p>Bu görevde ileti yok.</p>
-                    }
-                    else
-                    {
-                        <ol class="teskilat-district__lines teskilat-dialog__lines kd-msgs">
-                            @foreach (var line in Model.Messages)
-                            {
-                                <partial name="_ChatLine" model="line" />
-                            }
-                        </ol>
-                    }
-                    @if (Model.CanReply)
-                    {
-                        <form method="post" class="teskilat-form kd-composer" action="/teskilat-alani/gorevler/@Model.Id/ileti">
-                            @Html.AntiForgeryToken()
-                            <label class="teskilat-board__field" for="gorev-ileti">İleti
-                                <textarea id="gorev-ileti" name="body" required maxlength="2000" rows="3"></textarea>
-                            </label>
-                            <button type="submit" class="kd-btn kd-btn--primary">Gönder</button>
-                        </form>
-                    }
-                </div>
-            </div>
-        </div>
-    </main>
+<body class="teskilat-board teskilat-gorev">
+<div class="teskilat-board__shell">
+<partial name="_Topbar" />
+<div class="gorev-paper">
+    <h1>@Model.Title</h1>
+    <p class="mb-2">İlçe: <strong>@Model.AssigneeName</strong></p>
+    <p class="mb-2">İlerleme: <strong>@TeskilatTaskProgressText.Label(Model.Progress)</strong></p>
+    @if (!string.IsNullOrEmpty(Model.Due))
+    {
+        <p class="mb-2">Son tarih: <strong>@Model.Due</strong>@(Model.Late ? " · Gecikti" : "")</p>
+    }
+    <p class="mb-4">@Model.Body</p>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <p class="text-danger" role="alert">@Model.Error</p>
+    }
+    @if (Model.Messages.Count == 0)
+    {
+        <p>Bu görevde ileti yok.</p>
+    }
+    else
+    {
+        <ol class="teskilat-district__lines teskilat-dialog__lines">
+            @foreach (var line in Model.Messages)
+            {
+                <partial name="_ChatLine" model="line" />
+            }
+        </ol>
+    }
+    @if (Model.CanReply)
+    {
+        <form method="post" class="teskilat-form mt-3" action="/teskilat-alani/gorevler/@Model.Id/ileti">
+            @Html.AntiForgeryToken()
+            <label class="teskilat-board__field" for="gorev-ileti">İleti
+                <textarea id="gorev-ileti" name="body" required maxlength="2000" rows="3"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Gönder</button>
+        </form>
+    }
 </div>
-<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
+</div>
 </body>
 </html>

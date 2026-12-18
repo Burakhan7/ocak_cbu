@@ -35,18 +35,30 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <partial name="_KurmayHead" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Merkez</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Lora:wght@600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-kurmay.css" asp-append-version="true" />
 </head>
 <body class="kd teskilat-board teskilat-pano">
-<div class="kd-app">
-    <partial name="_KurmaySidebar" />
+<div class="teskilat-board__shell">
+    <partial name="_Topbar" />
     <main class="kd-main">
         <header class="kd-header">
             <div class="kd-header__text">
                 <p class="kd-crumb">Teşkilat alanı / Pano</p>
                 <h1 class="kd-title">Görev defteri</h1>
             </div>
+            <label class="kd-search kd-search--page" for="kd-ara">
+                <span class="kd-sr">Ara</span>
+                <input id="kd-ara" type="search" placeholder="Ara" autocomplete="off" />
+                <kbd>Ctrl K</kbd>
+            </label>
             <a class="kd-btn kd-btn--primary" href="/teskilat-alani/gorevler">Toplu görev ver</a>
         </header>
 

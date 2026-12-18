@@ -10,33 +10,26 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yönetici girişi</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Lora:wght@600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" />
-    <link rel="stylesheet" href="~/css/teskilat-kurmay.css" asp-append-version="true" />
 </head>
-<body class="kd kd-login">
-<div class="kd-login__card">
-    <div class="kd-login__brand kd-brand">
-        <div class="kd-brand__logo" aria-hidden="true">LOGO</div>
-        <span class="kd-brand__name">Teşkilat Alanı</span>
-    </div>
-    <h1 class="kd-login__title">Yönetici girişi</h1>
-    <p class="kd-login__sub">Teşkilat hesabı<br />Teşkilat adı: @TeskilatAccounts.ParentName</p>
-    <form method="post">
+<body class="bg-light d-flex align-items-center min-vh-100">
+<div class="container" style="max-width:420px;">
+    <h1 class="h4 mb-1 text-center">Yönetici girişi</h1>
+    <p class="text-center text-muted mb-4">Teşkilat hesabı<br />Teşkilat adı: @TeskilatAccounts.ParentName</p>
+    <form method="post" class="card card-body shadow-sm">
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-        <div class="kd-field">
+        <div class="mb-3">
             <label asp-for="Name" class="form-label"></label>
             <input asp-for="Name" class="form-control" autocomplete="username" />
         </div>
-        <div class="kd-field">
+        <div class="mb-3">
             <label asp-for="Password" class="form-label"></label>
             <input asp-for="Password" class="form-control" autocomplete="current-password" />
         </div>
-        <button type="submit" class="kd-btn kd-btn--primary" style="width:100%">Giriş yap</button>
+        <button type="submit" class="btn btn-primary w-100">Giriş yap</button>
     </form>
-    <a class="kd-login__back" href="/">Siteye dön</a>
+    <p class="text-center mt-3 mb-0"><a href="/">Siteye dön</a></p>
 </div>
 </body>
 </html>
