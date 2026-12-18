@@ -17,21 +17,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@pageTitle</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Lora:ital,wght@0,500;0,600;1,500&amp;display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Lora:wght@600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/teskilat-gorev.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-kurmay.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board teskilat-gorev">
+<body class="kd teskilat-board teskilat-gorev">
 <div class="teskilat-board__shell">
     <partial name="_Topbar" />
-
-    <div class="gorev-desk">
+    <main class="kd-main">
+        <header class="kd-header">
+            <div class="kd-header__text">
+                <p class="kd-crumb">Teşkilat alanı / @pageTitle</p>
+                <h1 class="kd-title">@pageTitle</h1>
+            </div>
+        </header>
+        <div class="kd-body">
+            <div class="kd-content gorev-desk">
         @if (Model.CanAssign && Model.Children.Count > 0)
         {
-            <section class="gorev-order" aria-labelledby="gorev-emri">
-                <h1 id="gorev-emri">Görev emri</h1>
+            <section class="gorev-order kd-card kd-card--pad" aria-labelledby="gorev-emri">
+                <h2 id="gorev-emri" class="kd-section__title">Görev emri</h2>
                 @if (!string.IsNullOrEmpty(Model.Error))
                 {
                     <p id="gorev-hata" class="gorev-error" role="alert" tabindex="-1" autofocus>@Model.Error</p>
@@ -41,39 +48,39 @@
                     <fieldset class="gorev-chips" aria-describedby="ilce-yardim" aria-invalid="@(districtError ? "true" : "false")">
                         <legend>İlçeler</legend>
                         <div class="gorev-chips__tools">
-                            <button type="button" data-pick="all">Tümünü seç</button>
-                            <button type="button" data-pick="none">Temizle</button>
+                            <button type="button" class="kd-btn kd-btn--quiet kd-btn--xs" data-pick="all">Tümünü seç</button>
+                            <button type="button" class="kd-btn kd-btn--quiet kd-btn--xs" data-pick="none">Temizle</button>
                             <p id="ilce-yardim">@(picked == 1 ? "1 ilçe seçildi" : picked + " ilçe seçildi")</p>
                         </div>
-                        <div class="gorev-chips__grid">
+                        <div class="gorev-chips__grid kd-check-grid">
                             @foreach (var child in Model.Children)
                             {
                                 var inputId = "assignee-" + child.Id;
                                 var on = Model.SelectedAssigneeIds.Contains(child.Id);
                                 <span class="gorev-chip">
                                     <input type="checkbox" id="@inputId" name="assigneeId" value="@child.Id" @(on ? "checked" : null) />
-                                    <label for="@inputId"><span aria-hidden="true">@TeskilatMonogram.From(child.Name)</span>@child.Name</label>
+                                    <label class="kd-check" for="@inputId"><span aria-hidden="true">@TeskilatMonogram.From(child.Name)</span>@child.Name</label>
                                 </span>
                             }
                         </div>
                     </fieldset>
-                    <label class="gorev-field" for="title">Başlık
+                    <label class="gorev-field kd-field" for="title">Başlık
                         <input id="title" name="title" maxlength="200" autocomplete="off" value="@Model.Title" />
                     </label>
-                    <label class="gorev-field" for="body">Metin
+                    <label class="gorev-field kd-field" for="body">Metin
                         <textarea id="body" name="body" rows="4" maxlength="2000">@Model.Body</textarea>
                     </label>
                     <div class="gorev-due">
-                        <label class="gorev-field" for="due">Son tarih
+                        <label class="gorev-field kd-field" for="due">Son tarih
                             <input id="due" name="due" type="date" required autocomplete="off" value="@Model.Due" />
                         </label>
                         <div class="gorev-due__chips" role="group" aria-label="Hızlı son tarih">
-                            <button type="button" data-days="1">Yarın</button>
-                            <button type="button" data-days="3">3 gün</button>
-                            <button type="button" data-days="7">1 hafta</button>
+                            <button type="button" class="kd-tab kd-tab--sm" data-days="1">Yarın</button>
+                            <button type="button" class="kd-tab kd-tab--sm" data-days="3">3 gün</button>
+                            <button type="button" class="kd-tab kd-tab--sm" data-days="7">1 hafta</button>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary gorev-submit" id="gorev-ver">Görevi ver@(picked > 0 ? $" · {picked} ilçe" : "")</button>
+                    <button type="submit" class="kd-btn kd-btn--primary gorev-submit" id="gorev-ver">Görevi ver@(picked > 0 ? $" · {picked} ilçe" : "")</button>
                 </form>
             </section>
         }
@@ -83,20 +90,20 @@
         }
 
         <section class="gorev-book" aria-labelledby="gorev-defteri">
-            <h1 id="gorev-defteri">@(Model.CanAssign ? "Görev defteri" : "Görevlerim")</h1>
+            <h2 id="gorev-defteri" class="kd-section__title">@(Model.CanAssign ? "Görev defteri" : "Görevlerim")</h2>
             @if (Model.Tasks.Count == 0)
             {
-                <p class="gorev-empty">Görev yok.</p>
+                <p class="gorev-empty kd-empty">Görev yok.</p>
             }
             else
             {
                 <div class="gorev-filters">
-                    <div class="gorev-filters__status" role="group" aria-label="İlerleme süzgeci">
-                        <button type="button" data-gorev-filter="tumu" aria-pressed="true">Tümü <span>@Model.Tasks.Count</span></button>
-                        <button type="button" data-gorev-filter="verildi" aria-pressed="false">Verildi <span>@Count(task => task.Progress == TeskilatTaskProgress.Verildi)</span></button>
-                        <button type="button" data-gorev-filter="suruyor" aria-pressed="false">Sürüyor <span>@Count(task => task.Progress == TeskilatTaskProgress.Suruyor)</span></button>
-                        <button type="button" data-gorev-filter="gecikti" aria-pressed="false">Gecikti <span>@Count(task => task.Late)</span></button>
-                        <button type="button" data-gorev-filter="bitti" aria-pressed="false">Bitti <span>@done.Count</span></button>
+                    <div class="gorev-filters__status kd-tabs" role="group" aria-label="İlerleme süzgeci">
+                        <button type="button" class="kd-tab" data-gorev-filter="tumu" aria-pressed="true">Tümü <span>@Model.Tasks.Count</span></button>
+                        <button type="button" class="kd-tab" data-gorev-filter="verildi" aria-pressed="false">Verildi <span>@Count(task => task.Progress == TeskilatTaskProgress.Verildi)</span></button>
+                        <button type="button" class="kd-tab" data-gorev-filter="suruyor" aria-pressed="false">Sürüyor <span>@Count(task => task.Progress == TeskilatTaskProgress.Suruyor)</span></button>
+                        <button type="button" class="kd-tab" data-gorev-filter="gecikti" aria-pressed="false">Gecikti <span>@Count(task => task.Late)</span></button>
+                        <button type="button" class="kd-tab" data-gorev-filter="bitti" aria-pressed="false">Bitti <span>@done.Count</span></button>
                     </div>
                     <label class="gorev-filters__search">Ara
                         <input id="gorev-ara" type="search" autocomplete="off" />
@@ -114,7 +121,8 @@
                         </label>
                     }
                 </div>
-                <ul class="gorev-list">
+                <div class="kd-card">
+                <ul class="gorev-list kd-list">
                     @foreach (var task in open)
                     {
                         <partial name="_TaskRow" model="(Model, task)" />
@@ -124,7 +132,7 @@
                 {
                     <details class="gorev-done">
                         <summary>Tamamlananlar <span>@done.Count</span></summary>
-                        <ul class="gorev-list">
+                        <ul class="gorev-list kd-list">
                             @foreach (var task in done)
                             {
                                 <partial name="_TaskRow" model="(Model, task)" />
@@ -136,10 +144,14 @@
                         }
                     </details>
                 }
+                </div>
             }
         </section>
-    </div>
+            </div>
+        </div>
+    </main>
 </div>
 <script src="~/js/teskilat-gorev.js" asp-append-version="true"></script>
+<script src="~/js/teskilat-kurmay.js" asp-append-version="true"></script>
 </body>
 </html>

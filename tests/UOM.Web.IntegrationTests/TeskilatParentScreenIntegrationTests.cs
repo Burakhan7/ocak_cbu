@@ -70,11 +70,11 @@ public class TeskilatParentScreenIntegrationTests
         TeskilatMonogram.From("Kırkağaç").Should().Be("KI");
         TeskilatMonogram.From("Gölmarmara").Should().Be("GÖ");
 
-        var hub = Between(board, "teskilat-board__hub", "teskilat-board__empty");
-        hub.Should().Contain("teskilat-board__logo");
-        hub.Should().Contain(">YU<");
-        hub.Should().Contain(">Yunusemre<");
-        hub.Should().NotContain("<img");
+        board.Should().Contain("teskilat-board__topbar");
+        board.Should().Contain(">YU<");
+        board.Should().Contain(">Yunusemre<");
+        board.Should().Contain("Aktif görev yok.");
+        board.Should().NotContain("<img");
         board.Should().NotContain("<img");
         board.Should().Contain("Aktif görev yok.");
         board.Should().NotContain("teskilat-board__cable");
@@ -139,25 +139,25 @@ public class TeskilatParentScreenIntegrationTests
         withOne.Should().Contain("Sürüyor");
         withOne.Should().NotContain("teskilat-board__cable--bitti");
         var nodes = Between(withOne, "teskilat-board__nodes", "teskilat-board__catalog");
-        nodes.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
-        nodes.Should().Contain("teskilat-board__node-card--verildi");
+        nodes.Should().Contain("data-slug=\"ahmetli\"");
+        nodes.Should().Contain("teskilat-board__cable--verildi");
         nodes.Should().NotContain("/gorev");
         nodes.Should().NotContain("/duzenle");
-        nodes.Should().Contain("id=\"bagli-ahmetli\"");
+        nodes.Should().Contain("data-slug=\"ahmetli\"");
         nodes.Should().Contain(">AH<");
         nodes.Should().Contain(">Ahmetli<");
         nodes.Should().NotContain(">Akhisar<");
         nodes.Should().NotContain("Görev ekle");
         Cable(nodes, TaskTitle).Should().Contain("teskilat-board__cable--verildi");
         Regex.Matches(nodes, "teskilat-board__cable--").Count.Should().Be(1);
-        Regex.Matches(nodes, "class=\"teskilat-board__node\"").Count.Should().Be(1);
+        Regex.Matches(nodes, "data-kd-row").Count.Should().Be(1);
 
         await AssignAsync(parent, ahmetliId, SecondTitle, SecondBody);
         var stillOne = Between(
             Text(await parent.GetStringAsync("/teskilat-alani/merkez")),
             "teskilat-board__nodes",
             "teskilat-board__catalog");
-        Regex.Matches(stillOne, "class=\"teskilat-board__node\"").Count.Should().Be(1);
+        Regex.Matches(stillOne, "data-kd-row").Count.Should().Be(2);
         stillOne.Should().Contain(TaskTitle);
         stillOne.Should().Contain(SecondTitle);
         Cable(stillOne, SecondTitle).Should().Contain("teskilat-board__cable--verildi");
@@ -186,8 +186,8 @@ public class TeskilatParentScreenIntegrationTests
         ahmetliAfter.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/gorev\"");
         ahmetliAfter.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli/duzenle\"");
         ahmetliAfter.Should().NotContain("<form");
-        both.Should().Contain("href=\"/teskilat-alani/ilce/ahmetli\"");
-        both.Should().Contain("href=\"/teskilat-alani/ilce/akhisar\"");
+        both.Should().Contain("data-slug=\"ahmetli\"");
+        both.Should().Contain("data-slug=\"akhisar\"");
         both.Should().NotContain("/gorev");
         both.Should().NotContain("/duzenle");
 
@@ -340,7 +340,7 @@ public class TeskilatParentScreenIntegrationTests
         nodes.Should().Contain(menuTitle);
         Cable(nodes, menuTitle).Should().Contain("teskilat-board__cable--verildi");
         Regex.Matches(nodes, "teskilat-board__cable--").Count.Should().Be(2);
-        Regex.Matches(nodes, "class=\"teskilat-board__node\"").Count.Should().Be(1);
+        Regex.Matches(nodes, "data-kd-row").Count.Should().Be(2);
         Text(await parent.GetStringAsync("/teskilat-alani/gorevler")).Should().Contain("Görevi ver");
 
         var child = CreateClient(factory);
