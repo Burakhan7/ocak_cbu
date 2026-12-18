@@ -398,6 +398,23 @@ body.kd .teskilat-district__card { display: block; }
 body.kd .teskilat-district__card .teskilat-board__logo { margin: 16px 16px 0; }
 body.kd .teskilat-district__tasks { margin: 0; padding: 0; list-style: none; }
 body.kd .teskilat-board__catalog { margin-top: 28px; }
+body.kd .teskilat-board__nodes { display: block; }
+body.kd [data-kd-list] { display: block; }
+body.kd .teskilat-board__cable,
+body.kd .teskilat-board__cable:hover {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  flex: none;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  padding: 8px 16px;
+  transform: none;
+}
+body.kd .teskilat-board__cable::before,
+body.kd .teskilat-board__cable::after { display: none; content: none; }
 body.kd .teskilat-board__district { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--kd-line-soft); box-sizing: border-box; background: var(--kd-surface); }
 body.kd .teskilat-board__district[data-busy="1"] { cursor: pointer; }
 body.kd .teskilat-board__district[hidden] { display: none; }
