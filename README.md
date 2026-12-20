@@ -24,7 +24,7 @@ Connection string ve diğer gizli değerler repoda tutulmaz. Yerel SQL için Use
 
 ```bash
 dotnet user-secrets init --project src/UOM.Web
-dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost,1433;Database=UOM;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False" --project src/UOM.Web
+dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost,1434;Database=UOM;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False" --project src/UOM.Web
 ```
 
 ## Veritabanı: migrate ve seed (Faz 1)
@@ -130,7 +130,7 @@ docker compose --project-directory docker -f docker/docker-compose.yml --env-fil
 
 - Web: http://localhost:8080
 - Sağlık: konteyner içinden `http://127.0.0.1:8080/health` (loopback). Makineden yayınlanan porta erişirken `X-Health-Key` başlığı gerekir; değer `HEALTH_ACCESS_KEY` / `Health:AccessKey`. SQL bağlıysa `sqlserver` kontrolü sağlıklı; bağlantı yoksa *Degraded* (yine **200**)
-- SQL Server: `localhost:1433` (geliştirme parolası `docker/.env.example` içinde)
+- SQL Server: `localhost:1434` (konteyner içi ve Docker ağı 1433; geliştirme parolası `docker/.env.example` içinde)
 - Yüklenen dosyalar `uom-uploads` volume’unda (`/app/wwwroot/uploads`)
 - Yerel Docker profili `Database__AutoMigrate=true` ile açılışta migrate + seed yapar. Production’da bu kapalı kalır; migration için `--migrate` kullanın
 
@@ -186,7 +186,7 @@ Yayında içerik: `Published` ve `PublishedAtUtc <= now`. Taslaklar public’te 
 Örnek yerel akış:
 
 ```bash
-export ConnectionStrings__Default="Server=localhost,1433;Database=UOM;..."
+export ConnectionStrings__Default="Server=localhost,1434;Database=UOM;..."
 export Database__AutoMigrate=true
 export SEED_ADMIN_EMAIL=admin@ulkuocaklari.local
 export SEED_ADMIN_PASSWORD='ChangeMe!SecurePass12'
