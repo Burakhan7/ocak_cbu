@@ -531,7 +531,7 @@ a.card:hover .card-body strong {
   overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
   scrollbar-width: none;
-  touch-action: pan-y;
+  touch-action: manipulation;
 }
 
 .home-showcase__track::-webkit-scrollbar {

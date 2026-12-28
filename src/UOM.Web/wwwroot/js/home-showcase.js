@@ -99,14 +99,16 @@
             setDisabled(nextBtn, index >= slides.length - 1, prevBtn);
         }
 
-        function shiftForParking(apply, lockOverflow) {
+        // Sıra değişirken görüntü yerinde kalsın diye kaydırma anında telafi edilir.
+        // overflow-x burada kapatılmaz: Chrome'da kapatıp açmak kabın scrollend olayını
+        // kalıcı olarak susturuyor, döngü de ilk adımdan sonra donup kalıyordu.
+        function shiftForParking(apply) {
             var index = nearestIndex();
             var before = slides[index].getBoundingClientRect().left;
             var scrollBefore = track.scrollLeft;
             compensating = true;
             track.style.scrollBehavior = "auto";
             track.style.scrollSnapType = "none";
-            if (lockOverflow) track.style.overflowX = "hidden";
             apply();
             var delta = slides[index].getBoundingClientRect().left - before;
             track.scrollLeft = scrollBefore + delta;
@@ -115,7 +117,6 @@
             if (Math.abs(fix) > 2) track.scrollLeft += fix;
             window.requestAnimationFrame(function () {
                 window.requestAnimationFrame(function () {
-                    track.style.overflowX = "";
                     track.style.scrollBehavior = "";
                     compensating = false;
                 });
@@ -147,13 +148,12 @@
             settling = true;
             var index = pendingIndex !== null ? pendingIndex : nearestIndex();
             var replay = trip ? heldDirection : null;
-            var skipLock = replay !== null;
             trip = false;
             heldDirection = null;
             if (looping) {
                 shiftForParking(function () {
                     track.style.setProperty("--current", String(index));
-                }, !skipLock);
+                });
                 centerSlide(index);
             }
             setMarker(index);
@@ -173,7 +173,7 @@
                 trip = true;
                 shiftForParking(function () {
                     track.style.setProperty("--current", "initial");
-                }, false);
+                });
             }
             var delta = deltaToCenter(slides[index]);
             startLeft = track.scrollLeft;
@@ -257,7 +257,12 @@
         }, { passive: true });
 
         if ("onscrollend" in window) {
-            track.addEventListener("scrollend", onSettle);
+            // Lenis, kendi kaydırmadığı anlarda window üzerinde yakalama evresinde
+            // scrollend'in yayılmasını durduruyor; olay kaba hiç ulaşmıyordu. Aynı düğümdeki
+            // dinleyiciler stopPropagation'dan etkilenmediği için window'da yakalanır.
+            window.addEventListener("scrollend", function (event) {
+                if (event.target === track) onSettle();
+            }, true);
         } else {
             var timer = 0;
             track.addEventListener("scroll", function () {
@@ -269,7 +274,7 @@
         if (looping) {
             shiftForParking(function () {
                 track.style.setProperty("--current", "0");
-            }, true);
+            });
         }
         setMarker(0);
         updateDisabled(0);
