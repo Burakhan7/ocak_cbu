@@ -1,4 +1,5 @@
 @model UOM.Application.Features.Public.Models.NewsDetailDto
+@using UOM.Domain.Enums
 @{
     ViewData["Title"] = string.IsNullOrWhiteSpace(Model.MetaTitle) ? Model.Title : Model.MetaTitle;
     ViewData["Description"] = string.IsNullOrWhiteSpace(Model.MetaDescription) ? Model.Summary : Model.MetaDescription;
@@ -23,7 +24,7 @@
             @published.ToLocalDisplay()
             @if (!string.IsNullOrWhiteSpace(Model.CategoryName))
             {
-                <span> · @Model.Scope · @Model.CategoryName</span>
+                <span> · @Model.Scope.ToTurkish() · @Model.CategoryName</span>
             }
         </p>
     }

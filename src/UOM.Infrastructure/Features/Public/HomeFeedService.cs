@@ -1,4 +1,5 @@
 using UOM.Application.Features.Public;
+using UOM.Domain.Enums;
 using UOM.Application.Features.Public.Models;
 using UOM.Application.Formatting;
 
@@ -71,7 +72,7 @@ public sealed class HomeFeedService(
             item.PublishedAtUtc?.ToLocalDisplay(),
             "/haberler/" + item.Slug,
             null,
-            item.Scope.ToString());
+            item.Scope.ToTurkish());
 
     private static HomeFeedCardDto MapEvent(EventListItemDto item) =>
         new(

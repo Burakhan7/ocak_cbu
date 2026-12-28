@@ -6,6 +6,10 @@
     var fieldId = '@ViewData["FieldId"]';
     tinymce.init({
       selector: '#' + fieldId,
+      // Kendi sunucumuzdan GPL sürümü: tema, kaplama, simge ve eklentiler lib/tinymce altında.
+      license_key: 'gpl',
+      // Türkçe harfler &uuml; gibi varlıklara çevrilmesin: site araması gövdede düz metin arıyor.
+      entity_encoding: 'raw',
       height: 360,
       menubar: false,
       plugins: 'lists link code',

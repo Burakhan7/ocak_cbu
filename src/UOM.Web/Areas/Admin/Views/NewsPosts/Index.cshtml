@@ -21,7 +21,7 @@
         <tr>
             <td>@item.Title</td>
             <td>@item.Status</td>
-            <td>@item.Scope</td>
+            <td>@item.Scope.ToTurkish()</td>
             <td class="text-nowrap">
                 <a href="@Url.Action("Edit", new { id = item.Id })">Düzenle</a>
                 <partial name="_AdminDeleteForm" model="item.Id" />

@@ -51,7 +51,7 @@
         </div>
         <div class="col-md-4">
             <label class="form-label">Kapsam</label>
-            <select asp-for="Scope" class="form-select" asp-items="Html.GetEnumSelectList<NewsScope>()"></select>
+            <select asp-for="Scope" class="form-select" asp-items="Enum.GetValues<NewsScope>().Select(s => new SelectListItem(s.ToTurkish(), ((int)s).ToString()))"></select>
         </div>
         <div class="col-md-8">
             <label class="form-label" asp-for="Slug">Adres (slug)</label>
@@ -59,8 +59,9 @@
             <div class="form-text">Boş bırakılırsa başlıktan üretilir. Yayındaki adres değişirse eski adres yeni adrese yönlendirilir.</div>
         </div>
         <div class="col-12">
-            <label class="form-label">Özet</label>
-            <textarea asp-for="Summary" class="form-control" rows="2"></textarea>
+            <label class="form-label" asp-for="Summary">Özet</label>
+            <textarea asp-for="Summary" class="form-control" rows="2" maxlength="500"></textarea>
+            <div class="form-text">Haber listesinde ve ana sayfa vitrininde kartın altında, haber sayfasında başlığın altında görünür. Meta açıklama boşsa arama motorları ve paylaşım önizlemeleri de bunu kullanır. En fazla 500 karakter.</div>
         </div>
         <div class="col-12">
             <label class="form-label">Gövde</label>
