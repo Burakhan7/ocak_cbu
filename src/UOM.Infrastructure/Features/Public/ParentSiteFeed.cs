@@ -20,6 +20,13 @@ public sealed class ParentSiteFeed(
 
     private static readonly string[] RssPaths = ["/feed", "/rss"];
 
+    // Başarısız bir denemeden sonra bu kadar beklenir (o sürede sayfalar her istekte ana siteyi beklemesin).
+    public static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(2);
+
+    // Son başarılı sonuçlar: ana site bir an yanıt vermezse ana sayfa boş kalmasın, bunlar gösterilsin.
+    private volatile ParentSiteSnapshot? lastFeed;
+    private volatile ParentSiteHubExtras? lastHub;
+
     public async Task<ParentSiteSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
         var current = options.Value;
@@ -28,17 +35,12 @@ public sealed class ParentSiteFeed(
             return ParentSiteSnapshot.Empty;
         }
 
-        var snapshot = await cache.GetOrCreateAsync(CacheKey, async entry =>
+        if (cache.TryGetValue(CacheKey, out ParentSiteSnapshot? cached) && cached is not null)
         {
-            var loaded = await FetchAsync(current, cancellationToken);
-            var minutes = Math.Clamp(current.CacheMinutes <= 0 ? 30 : current.CacheMinutes, 5, 180);
-            entry.AbsoluteExpirationRelativeToNow = loaded.Items.Count > 0
-                ? TimeSpan.FromMinutes(minutes)
-                : TimeSpan.FromMinutes(5);
-            return loaded;
-        });
+            return cached;
+        }
 
-        return snapshot ?? ParentSiteSnapshot.Empty;
+        return await LoadFeedAsync(current, cancellationToken);
     }
 
     public async Task<ParentSiteHubExtras> GetHubExtrasAsync(CancellationToken cancellationToken = default)
@@ -49,18 +51,81 @@ public sealed class ParentSiteFeed(
             return ParentSiteHubExtras.Empty;
         }
 
-        var snapshot = await cache.GetOrCreateAsync(HubCacheKey, async entry =>
+        if (cache.TryGetValue(HubCacheKey, out ParentSiteHubExtras? cached) && cached is not null)
         {
-            var loaded = await FetchHubAsync(current, cancellationToken);
-            var minutes = Math.Clamp(current.CacheMinutes <= 0 ? 30 : current.CacheMinutes, 5, 180);
-            entry.AbsoluteExpirationRelativeToNow = loaded.Magazines.Count + loaded.Videos.Count > 0
-                ? TimeSpan.FromMinutes(minutes)
-                : TimeSpan.FromMinutes(5);
-            return loaded;
-        });
+            return cached;
+        }
 
-        return snapshot ?? ParentSiteHubExtras.Empty;
+        return await LoadHubAsync(current, cancellationToken);
     }
+
+    // Açılışta arka planda çağrılır (ParentSiteWarmupHostedService): önbelleğe bakmadan, henüz hiç başarılı
+    // sonuç alınamamış kısmı yeniden çeker. İkisi de en az bir kez alındıysa true döner.
+    public async Task<bool> WarmAsync(CancellationToken cancellationToken = default)
+    {
+        var current = options.Value;
+        if (!current.Enabled)
+        {
+            return true;
+        }
+
+        if (lastFeed is null)
+        {
+            await LoadFeedAsync(current, cancellationToken);
+        }
+
+        if (lastHub is null)
+        {
+            await LoadHubAsync(current, cancellationToken);
+        }
+
+        return lastFeed is not null && lastHub is not null;
+    }
+
+    private async Task<ParentSiteSnapshot> LoadFeedAsync(ParentSiteOptions current, CancellationToken cancellationToken)
+    {
+        var loaded = await FetchAsync(current, cancellationToken);
+        if (loaded.Items.Count > 0)
+        {
+            lastFeed = loaded;
+            cache.Set(CacheKey, loaded, FreshFor(current));
+            return loaded;
+        }
+
+        var previous = lastFeed;
+        if (previous is not null)
+        {
+            logger.LogWarning("Ana site şu an yanıt vermiyor; son alınan haberler gösteriliyor.");
+        }
+
+        var shown = previous ?? loaded;
+        cache.Set(CacheKey, shown, RetryAfterFailure);
+        return shown;
+    }
+
+    private async Task<ParentSiteHubExtras> LoadHubAsync(ParentSiteOptions current, CancellationToken cancellationToken)
+    {
+        var loaded = await FetchHubAsync(current, cancellationToken);
+        if (loaded.Magazines.Count + loaded.Videos.Count > 0)
+        {
+            lastHub = loaded;
+            cache.Set(HubCacheKey, loaded, FreshFor(current));
+            return loaded;
+        }
+
+        var previous = lastHub;
+        if (previous is not null)
+        {
+            logger.LogWarning("Ana site şu an yanıt vermiyor; son alınan dergi ve videolar gösteriliyor.");
+        }
+
+        var shown = previous ?? loaded;
+        cache.Set(HubCacheKey, shown, RetryAfterFailure);
+        return shown;
+    }
+
+    private static TimeSpan FreshFor(ParentSiteOptions current) =>
+        TimeSpan.FromMinutes(Math.Clamp(current.CacheMinutes <= 0 ? 30 : current.CacheMinutes, 5, 180));
 
     private async Task<ParentSiteSnapshot> FetchAsync(ParentSiteOptions current, CancellationToken cancellationToken)
     {

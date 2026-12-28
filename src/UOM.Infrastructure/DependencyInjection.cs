@@ -141,7 +141,9 @@ public static class DependencyInjection
                 AutomaticDecompression = DecompressionMethods.All,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             });
-        services.AddSingleton<IParentSiteFeed, ParentSiteFeed>();
+        services.AddSingleton<ParentSiteFeed>();
+        services.AddSingleton<IParentSiteFeed>(sp => sp.GetRequiredService<ParentSiteFeed>());
+        services.AddHostedService<ParentSiteWarmupHostedService>();
         services.AddScoped<IHomeFeedService, HomeFeedService>();
         services.AddScoped<IPublicParentHubService, PublicParentHubService>();
         services.AddScoped<IPublicOrganizationService, PublicOrganizationService>();

@@ -136,6 +136,55 @@ public class ParentSiteFillTests
     }
 
     [Fact]
+    public async Task Feed_keeps_showing_the_last_news_when_the_parent_site_stops_answering()
+    {
+        var handler = new ParentPageHandler();
+        handler.Pages["https://ulkuocaklari.org.tr/blog"] = BlogListing;
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var feed = OneOriginFeed(handler, cache);
+
+        (await feed.GetAsync()).Items.Should().HaveCount(1);
+
+        handler.Down = true;
+        cache.Remove(ParentSiteFeed.CacheKey);
+        var during = await feed.GetAsync();
+
+        during.Items.Should().ContainSingle().Which.Title.Should().Be("Yeni atama");
+    }
+
+    [Fact]
+    public async Task Warmup_fetches_again_after_a_failed_start_without_waiting_for_the_cache()
+    {
+        var handler = new ParentPageHandler { Down = true };
+        handler.Pages["https://ulkuocaklari.org.tr/blog"] = BlogListing;
+        var feed = OneOriginFeed(handler, new MemoryCache(new MemoryCacheOptions()));
+
+        (await feed.GetAsync()).Items.Should().BeEmpty();
+
+        handler.Down = false;
+        (await feed.GetAsync()).Items.Should().BeEmpty("başarısız sonuç kısa bir süre önbellekte kalır");
+
+        await feed.WarmAsync();
+        (await feed.GetAsync()).Items.Should().ContainSingle().Which.Title.Should().Be("Yeni atama");
+    }
+
+    private const string BlogListing = """
+        <div class="blogs-item">
+          <a href="https://ulkuocaklari.org.tr/blog/i/haber">
+            <div class="blogs-img" data-background-image="https://ulkuocaklari.org.tr/uploads/blog/haber.jpg"></div>
+          </a>
+          <h5>Yeni atama</h5>
+        </div>
+        """;
+
+    private static ParentSiteFeed OneOriginFeed(ParentPageHandler handler, IMemoryCache cache) =>
+        new(
+            new ParentClientFactory(handler),
+            cache,
+            Options.Create(new ParentSiteOptions { Enabled = true, Origins = ["https://ulkuocaklari.org.tr"] }),
+            NullLogger<ParentSiteFeed>.Instance);
+
+    [Fact]
     public void Listing_html_marks_events_and_skips_duplicate_urls()
     {
         const string html = """
@@ -512,10 +561,18 @@ public class ParentSiteFillTests
 
         public List<string> Requests { get; } = [];
 
+        // true iken her istek, konteyner açılışındaki DNS hatası gibi bağlantı hatası verir.
+        public bool Down { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.GetLeftPart(UriPartial.Path).TrimEnd('/');
             Requests.Add(url);
+            if (Down)
+            {
+                throw new HttpRequestException("Name or service not known (ulkuocaklari.org.tr:443)");
+            }
+
             if (!Pages.TryGetValue(url, out var body))
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request });
