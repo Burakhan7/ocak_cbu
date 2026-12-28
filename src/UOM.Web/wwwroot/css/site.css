@@ -1411,9 +1411,7 @@ body.teskilat-board {
   --bs-link-hover-color: #3d2918;
   margin: 0;
   overflow-x: clip;
-  background:
-    radial-gradient(ellipse 78% 34% at 50% -8%, rgba(201, 181, 154, 0.42), transparent 70%),
-    var(--home-paper-2);
+  background: #f7f7f8;
   color: var(--home-on-light);
   font-family: var(--font-body);
 }
@@ -1460,10 +1458,10 @@ body.teskilat-board h3 {
 .teskilat-board__desk {
   display: inline-flex;
   align-items: center;
-  min-height: 2.5rem;
+  padding: 0.55rem 0;
   color: var(--home-on-dark);
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.1;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -1482,7 +1480,6 @@ body.teskilat-board h3 {
 .teskilat-board__nav a,
 .teskilat-board__desk {
   flex: 0 0 auto;
-  padding-bottom: 2px;
   border-bottom: 2px solid transparent;
 }
 
@@ -1495,7 +1492,11 @@ body.teskilat-board h3 {
   border-bottom-color: #c4a574;
 }
 
-.teskilat-board__desk {
+.teskilat-board__tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
   margin-left: auto;
 }
 
@@ -1506,29 +1507,29 @@ body.teskilat-board h3 {
   padding-top: 0;
   padding-bottom: 0;
   line-height: 1;
-  --bs-btn-color: #f6f0e6;
-  --bs-btn-border-color: rgba(246, 240, 230, 0.55);
+  --bs-btn-color: #1c1814;
+  --bs-btn-border-color: #f6f0e6;
   --bs-btn-hover-color: #1c1814;
-  --bs-btn-hover-bg: #f6f0e6;
-  --bs-btn-hover-border-color: #f6f0e6;
+  --bs-btn-hover-bg: #fff;
+  --bs-btn-hover-border-color: #fff;
   --bs-btn-active-color: #1c1814;
   --bs-btn-active-bg: #e7d9c6;
   --bs-btn-active-border-color: #e7d9c6;
-  color: #f6f0e6;
-  background-color: transparent;
-  border-color: rgba(246, 240, 230, 0.55);
-}
-
-.teskilat-board__logout .btn:hover,
-.teskilat-board__logout .btn:focus {
   color: #1c1814;
   background-color: #f6f0e6;
   border-color: #f6f0e6;
 }
 
+.teskilat-board__logout .btn:hover,
+.teskilat-board__logout .btn:focus {
+  color: #1c1814;
+  background-color: #fff;
+  border-color: #fff;
+}
+
 .teskilat-board__nav {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   align-items: center;
   flex-wrap: nowrap;
   gap: 0.4rem 1.15rem;
@@ -1549,11 +1550,14 @@ body.teskilat-board h3 {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  margin: 0 0 0 auto;
+  margin: 0;
 }
 
-.teskilat-board__desk + .teskilat-board__logout {
-  margin-left: 0.35rem;
+@media (min-width: 48.01rem) {
+  .teskilat-board__nav {
+    padding-left: 1.25rem;
+    border-left: 1px solid rgba(232, 214, 190, 0.22);
+  }
 }
 
 @media (max-width: 48rem) {
@@ -1572,7 +1576,7 @@ body.teskilat-board h3 {
   .teskilat-board__desk {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    padding-block: 0.75rem;
   }
 
   .teskilat-board__logout .btn {
@@ -2661,6 +2665,12 @@ body.teskilat-dialog-open {
   gap: 0.35rem;
   color: #625a50;
   font-size: 0.75rem;
+}
+
+.teskilat-dialog__bubble--own .teskilat-dialog__who {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  text-align: right;
 }
 
 .teskilat-dialog__avatar {

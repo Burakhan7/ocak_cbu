@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.RateLimiting;
 using UOM.Domain.Entities;
 using UOM.Domain.Enums;
@@ -18,6 +19,7 @@ public sealed class TeskilatAreaController(
     TeskilatPermissionService permissions,
     TeskilatMessageService messages,
     TeskilatTaskService tasks,
+    IFileVersionProvider fileVersions,
     ILogger<TeskilatAreaController> logger) : Controller
 {
     private static readonly string[] ArchiveShelfOrder =
@@ -42,16 +44,29 @@ public sealed class TeskilatAreaController(
     [HttpPost("giris")]
     [EnableRateLimiting("login")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(TeskilatLoginViewModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Login(TeskilatLoginViewModel model, string? yanit, CancellationToken cancellationToken)
     {
+        // yanit=json: giriş sayfasındaki kurt animasyonu formu fetch ile gönderir; yönlendirme yerine JSON alır.
+        var json = string.Equals(yanit, "json", StringComparison.OrdinalIgnoreCase);
         if (!ModelState.IsValid)
         {
+            if (json)
+            {
+                var first = ModelState.Values.SelectMany(entry => entry.Errors).FirstOrDefault()?.ErrorMessage;
+                return Json(new { ok = false, error = string.IsNullOrEmpty(first) ? "Geçersiz giriş denemesi." : first });
+            }
+
             return View(model);
         }
 
         var account = await signIn.FindByPasswordAsync(model.Name, model.Password, cancellationToken);
         if (account is null)
         {
+            if (json)
+            {
+                return Json(new { ok = false, error = "Geçersiz giriş denemesi." });
+            }
+
             model.Password = string.Empty;
             ModelState.Remove(nameof(model.Password));
             ModelState.AddModelError(string.Empty, "Geçersiz giriş denemesi.");
@@ -66,6 +81,11 @@ public sealed class TeskilatAreaController(
             ],
             TeskilatAuth.Scheme));
 
+        if (json)
+        {
+            HttpContext.Items[TeskilatAuth.JsonLoginItem] = true;
+        }
+
         await HttpContext.SignInAsync(
             TeskilatAuth.Scheme,
             principal,
@@ -76,7 +96,47 @@ public sealed class TeskilatAreaController(
             });
 
         logger.LogInformation("Teşkilat girişi: {AccountId}", account.Id);
+        if (json)
+        {
+            var parent = account.Rank == TeskilatRank.Parent;
+            return Json(new
+            {
+                ok = true,
+                redirect = Url.Action(nameof(Home)) ?? "/teskilat-alani",
+                preload = LandingAssets(parent),
+                map = parent ? Url.Content("~/img/map/") : null,
+            });
+        }
+
         return RedirectToAction(nameof(Home));
+    }
+
+    // Girişten sonra açılacak sayfanın istediği dosyalar; URL'ler sayfadaki asp-append-version ile aynı (?v=),
+    // böylece giriş animasyonu sırasında indirilenler önbellekten gelir.
+    private IReadOnlyList<string> LandingAssets(bool parent)
+    {
+        string Versioned(string path) => fileVersions.AddFileVersionToPath(Request.PathBase, Url.Content(path));
+        var common = new List<string>
+        {
+            Url.Content("~/lib/bootstrap/dist/css/bootstrap.min.css"),
+            Versioned("~/css/tokens.css"),
+            Versioned("~/css/site.css"),
+            Versioned("~/js/teskilat-dialog.js"),
+        };
+        if (parent)
+        {
+            common.Add(Versioned("~/css/teskilat-map-25d.css"));
+            common.Add(Versioned("~/js/teskilat-map-25d.js"));
+            common.Add(Url.Content("~/img/map/districts.json"));
+        }
+        else
+        {
+            common.Add(Versioned("~/css/teskilat-kurmay.css"));
+            common.Add(Versioned("~/js/teskilat-pano.js"));
+            common.Add(Versioned("~/js/teskilat-kurmay.js"));
+        }
+
+        return common;
     }
 
     [Authorize(AuthenticationSchemes = TeskilatAuth.Scheme)]

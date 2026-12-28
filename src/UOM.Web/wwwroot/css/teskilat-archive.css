@@ -1,5 +1,5 @@
 body.teskilat-archive {
-  background: #f7f7f7;
+  background: #f7f7f8;
 }
 
 body.teskilat-archive .teskilat-board__shell > .arsiv-room {
@@ -11,7 +11,7 @@ body.teskilat-archive .teskilat-board__shell > .arsiv-room {
   margin: 0 auto;
   padding: 1.5rem 0.5rem 3rem;
   color: #1e2022;
-  background: #f7f7f7;
+  background: #f7f7f8;
 }
 
 body.teskilat-archive .arsiv-room h1,

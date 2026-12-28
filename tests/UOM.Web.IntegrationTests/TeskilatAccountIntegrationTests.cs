@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
@@ -135,6 +136,78 @@ public class TeskilatAccountIntegrationTests
         db.TeskilatAccounts.Add(parent);
         await db.SaveChangesAsync();
         await scope.ServiceProvider.GetRequiredService<TeskilatParentBootstrap>().EnsureAsync();
+    }
+
+    [Fact]
+    public async Task Json_login_signs_in_and_lists_landing_assets_wrong_password_does_not()
+    {
+        using var factory = CreateFactory();
+        await SeedDistrictAccountsAsync(factory.Services);
+
+        var wrong = CreateClient(factory, allowRedirect: false);
+        var refused = await JsonLoginAsync(wrong, TeskilatAccounts.ParentName, "yanlis-sifre");
+        refused.Response.StatusCode.Should().Be(HttpStatusCode.OK);
+        refused.Body.GetProperty("ok").GetBoolean().Should().BeFalse();
+        refused.Body.GetProperty("error").GetString().Should().Be("Geçersiz giriş denemesi.");
+        CookieNames(refused.Response).Should().NotContain(name => name.Contains("Teskilat", StringComparison.OrdinalIgnoreCase));
+        (await wrong.GetAsync("/teskilat-alani")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var parent = CreateClient(factory, allowRedirect: false);
+        var signed = await JsonLoginAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
+        signed.Body.GetProperty("ok").GetBoolean().Should().BeTrue();
+        signed.Body.GetProperty("redirect").GetString().Should().Be("/teskilat-alani");
+        signed.Body.GetProperty("map").GetString().Should().Be("/img/map/");
+        var parentAssets = signed.Body.GetProperty("preload").EnumerateArray().Select(item => item.GetString()!).ToList();
+        parentAssets.Should().Contain(url => url.StartsWith("/js/teskilat-map-25d.js?v=", StringComparison.Ordinal));
+        parentAssets.Should().Contain(url => url.StartsWith("/css/teskilat-map-25d.css?v=", StringComparison.Ordinal));
+        parentAssets.Should().Contain("/img/map/districts.json");
+        var map = await parent.GetStringAsync("/teskilat-alani");
+        foreach (var versioned in parentAssets.Where(url => url.Contains("?v=", StringComparison.Ordinal)))
+        {
+            map.Should().Contain(versioned.Replace("&", "&amp;", StringComparison.Ordinal));
+        }
+
+        var accountsHtml = await parent.GetStringAsync("/teskilat-alani/hesaplar");
+        var opened = await parent.PostAsync(
+            $"/teskilat-alani/hesaplar/{RowId(accountsHtml, ChildName)}/ac",
+            Form(accountsHtml, ChildPassword));
+        opened.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var child = CreateClient(factory, allowRedirect: false);
+        var childSigned = await JsonLoginAsync(child, ChildName, ChildPassword);
+        childSigned.Body.GetProperty("ok").GetBoolean().Should().BeTrue();
+        childSigned.Body.GetProperty("map").ValueKind.Should().Be(JsonValueKind.Null);
+        childSigned.Body.GetProperty("preload").EnumerateArray().Select(item => item.GetString()!)
+            .Should().NotContain(url => url.Contains("map", StringComparison.OrdinalIgnoreCase));
+        (await child.GetAsync("/teskilat-alani")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Korunan sayfadan atılınca giriş adresi ?ReturnUrl= taşır; çerez işleyicisi oradaki girişi kendiliğinden
+        // yönlendirmeye çevirmemeli, yoksa kurt animasyonu JSON yerine sayfa alıp düz forma düşer.
+        var bounced = CreateClient(factory, allowRedirect: false);
+        var fromReturnUrl = await JsonLoginAsync(bounced, TeskilatAccounts.ParentName, ParentPassword, "/teskilat-alani/giris?ReturnUrl=%2Fteskilat-alani");
+        fromReturnUrl.Body.GetProperty("ok").GetBoolean().Should().BeTrue();
+        fromReturnUrl.Response.Headers.Location.Should().BeNull();
+        (await bounced.GetAsync("/teskilat-alani")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    private static async Task<(HttpResponseMessage Response, JsonElement Body)> JsonLoginAsync(
+        HttpClient client,
+        string name,
+        string password,
+        string path = "/teskilat-alani/giris")
+    {
+        var html = await LoginHtmlAsync(client);
+        var response = await client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = Token(html),
+            ["Name"] = name,
+            ["Password"] = password,
+            ["yanit"] = "json",
+        }));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return (response, document.RootElement.Clone());
     }
 
     private static async Task AssertStoredHashIsNotPasswordAsync(IServiceProvider services, int id, string password)

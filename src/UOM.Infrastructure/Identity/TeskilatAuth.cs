@@ -11,4 +11,10 @@ public static class TeskilatAuth
     public const string LoginPath = "/teskilat-alani/giris";
 
     public const string HomePath = "/teskilat-alani";
+
+    /// <summary>
+    /// HttpContext.Items anahtarı: giriş JSON ile yapılıyor (giriş sayfasındaki kurt animasyonu).
+    /// Varsa çerez işleyicisi girişten sonra ?ReturnUrl= adresine kendiliğinden yönlendirmez; yanıt JSON kalır.
+    /// </summary>
+    public const string JsonLoginItem = "teskilat-json-login";
 }

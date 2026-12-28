@@ -1,0 +1,85 @@
+/* Yönetici girişi: rozet + form; girişte rozetteki kurt çömelip maviye döner (teskilat-giris.js). */
+
+body.tg {
+  min-height: 100vh;
+  margin: 0;
+  background: #f4f7fa;
+  overflow-x: hidden;
+}
+
+.tg-stage {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 6vw, 88px);
+  padding: 32px 20px;
+  box-sizing: border-box;
+}
+
+.tg-emblem {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(150px, 26vw, 260px);
+  aspect-ratio: 1;
+}
+
+.tg-badge {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tg-panel {
+  flex: 0 1 420px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+/* Yer baştan ayrılır: yazı belirince form kaymasın (animasyon sırasında yerleşim değişmesin). */
+.tg-status {
+  min-height: 1.25em;
+  margin: 10px 0 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-text-muted, #505050);
+}
+
+/* Uyanış SVG içindeki grupta; dönme noktası data-pivot'tan gelir. */
+.tg-howl {
+  transform-box: view-box;
+}
+
+.tg-form.is-busy {
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .tg-stage {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 20px;
+    padding-top: 28px;
+  }
+
+  .tg-emblem {
+    width: clamp(120px, 38vw, 170px);
+  }
+
+  .tg-panel {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+
+.tg-error ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.tg-error:empty,
+.tg-error ul:empty {
+  display: none;
+}

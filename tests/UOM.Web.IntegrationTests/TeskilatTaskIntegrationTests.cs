@@ -33,7 +33,7 @@ public class TeskilatTaskIntegrationTests
 
         var parent = CreateClient(factory);
         var parentHome = await SignInAsync(parent, TeskilatAccounts.ParentName, ParentPassword);
-        parentHome.Should().Contain("href=\"/teskilat-alani/gorevler\"");
+        (await parent.GetStringAsync("/teskilat-alani/merkez")).Should().Contain("href=\"/teskilat-alani/gorevler\"");
         var form = await parent.GetStringAsync("/teskilat-alani/gorevler");
         Text(form).Should().Contain("Görevi ver");
         var assigned = await parent.PostAsync(
@@ -60,7 +60,8 @@ public class TeskilatTaskIntegrationTests
 
         var ahmetli = CreateClient(factory);
         var ahmetliHome = await SignInAsync(ahmetli, "Ahmetli", AhmetliPassword);
-        ahmetliHome.Should().Contain("href=\"/teskilat-alani/gorevler\"");
+        ahmetliHome.Should().Contain("href=\"/teskilat-alani\" aria-current=\"page\">Görevlerim");
+        Text(ahmetliHome).Should().Contain(TaskTitle);
         ahmetliHome.Should().NotContain("İzinler");
         var ownList = Text(await ahmetli.GetStringAsync("/teskilat-alani/gorevler"));
         ownList.Should().Contain(TaskTitle);

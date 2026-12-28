@@ -59,6 +59,17 @@ public static class IdentityServiceCollectionExtensions
                 options.AccessDeniedPath = TeskilatAuth.LoginPath;
                 options.SlidingExpiration = true;
                 options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                // Giriş sayfasında ?ReturnUrl= varken SignInAsync yanıtı 302'ye çevirir. JSON girişte bu,
+                // denetleyicinin döndürdüğü JSON'un yerine geçiyordu; o istekte yönlendirme atlanır.
+                options.Events.OnRedirectToReturnUrl = context =>
+                {
+                    if (!context.HttpContext.Items.ContainsKey(TeskilatAuth.JsonLoginItem))
+                    {
+                        context.Response.Redirect(context.RedirectUri);
+                    }
+
+                    return Task.CompletedTask;
+                };
             });
     }
 

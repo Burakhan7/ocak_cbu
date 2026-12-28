@@ -13,7 +13,7 @@
 
     const RISE_MS = 600;
     const LAND_MS = 320;
-    const HOVER_IN_MS = 0;          // kalkış, imleç ilçeye veya karta değince başlar
+    const HOVER_IN_MS = 120;        // kalkış, imleç ilçe üzerinde bu süre kalınca başlar (hızlı geçişte zıplamaz)
     const HOVER_OUT_MS = 150;       // karta giderken ilçe hemen inmesin; inişin kendisi LAND_MS sürer
     const TREMOR_MS = 150;
     const FADE_MS = 80;

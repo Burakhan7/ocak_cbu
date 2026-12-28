@@ -184,6 +184,13 @@ try
             if (ctx.Context.Request.Query.ContainsKey("v"))
             {
                 ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                return;
+            }
+
+            // Harita görselleri sürümsüz istenir; giriş sayfası bunları önceden indirir, harita önbellekten alsın.
+            if (path.StartsWith("/img/map/", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Context.Response.Headers.CacheControl = "public, max-age=3600";
             }
         },
     });

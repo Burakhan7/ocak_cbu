@@ -42,8 +42,8 @@ public class TeskilatParentScreenIntegrationTests
         home.Should().Contain("href=\"/teskilat-alani/hesaplar\">Hesaplar ve izinler");
         home.Should().NotContain("href=\"/teskilat-alani/izinler\"");
         home.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
-        home.Should().Contain("href=\"/teskilat-alani/gorevler\">Toplu görev");
-        home.IndexOf(">Arşiv<").Should().BeGreaterThan(home.IndexOf(">Toplu görev<"));
+        home.Should().NotContain("href=\"/teskilat-alani/gorevler\">Toplu görev");
+        home.IndexOf(">Arşiv<").Should().BeGreaterThan(home.IndexOf(">Pano<"));
         home.IndexOf(">Hesaplar ve izinler<").Should().BeGreaterThan(home.IndexOf(">Arşiv<"));
         home.IndexOf("Çıkış yap").Should().BeGreaterThan(home.IndexOf(">Hesaplar ve izinler<"));
 
@@ -225,7 +225,7 @@ public class TeskilatParentScreenIntegrationTests
         childHome.Should().NotContain("href=\"/teskilat-alani/hesaplar\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/izinler\"");
         childHome.Should().NotContain("href=\"/teskilat-alani/yazismalar\"");
-        childHome.Should().Contain("href=\"/teskilat-alani/gorevler\">Görevlerim");
+        childHome.Should().Contain("href=\"/teskilat-alani\" aria-current=\"page\">Görevlerim");
         childHome.Should().NotContain(">Arşiv<");
         childHome.Should().NotContain("Görev ekle");
         childHome.Should().NotContain(">Düzenle<");

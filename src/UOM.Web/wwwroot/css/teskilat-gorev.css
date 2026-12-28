@@ -1,9 +1,5 @@
 body.teskilat-gorev {
-  background:
-    linear-gradient(rgba(30, 32, 34, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(30, 32, 34, 0.035) 1px, transparent 1px),
-    #f3eee4;
-  background-size: 28px 28px, 28px 28px, auto;
+  background: #f7f7f8;
   color: #1e2022;
 }
 

@@ -208,7 +208,7 @@
         paintMeta(task);
         showActions(task);
         markSeen(district, task);
-        if (input) input.focus();
+        if (input) input.focus({ preventScroll: true });
         if (window.TeskilatPano && window.TeskilatPano.note) window.TeskilatPano.note(task);
     }
 

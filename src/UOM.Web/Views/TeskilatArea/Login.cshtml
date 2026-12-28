@@ -11,25 +11,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yönetici girişi</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/tokens.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-giris.css" asp-append-version="true" />
 </head>
-<body class="bg-light d-flex align-items-center min-vh-100">
-<div class="container" style="max-width:420px;">
-    <h1 class="h4 mb-1 text-center">Yönetici girişi</h1>
-    <p class="text-center text-muted mb-4">Teşkilat hesabı<br />Teşkilat adı: @TeskilatAccounts.ParentName</p>
-    <form method="post" class="card card-body shadow-sm">
-        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-        <div class="mb-3">
-            <label asp-for="Name" class="form-label"></label>
-            <input asp-for="Name" class="form-control" autocomplete="username" />
-        </div>
-        <div class="mb-3">
-            <label asp-for="Password" class="form-label"></label>
-            <input asp-for="Password" class="form-control" autocomplete="current-password" />
-        </div>
-        <button type="submit" class="btn btn-primary w-100">Giriş yap</button>
-    </form>
-    <p class="text-center mt-3 mb-0"><a href="/">Siteye dön</a></p>
-</div>
+<body class="tg">
+<main class="tg-stage">
+    <div class="tg-emblem">
+        <partial name="_GirisKurdu" />
+    </div>
+    <div class="tg-panel">
+        <h1 class="h4 mb-1 text-center">Yönetici girişi</h1>
+        <p class="text-center text-muted mb-4">Teşkilat hesabı<br />Teşkilat adı: @TeskilatAccounts.ParentName</p>
+        <form method="post" class="card card-body shadow-sm tg-form" id="tg-form">
+            @* Kutu her zaman sayfada: ModelOnly özeti hata yokken hiç basılmaz, JS hatayı buraya yazar. *@
+            <div class="text-danger tg-error" id="tg-error" role="alert"><div asp-validation-summary="ModelOnly"></div></div>
+            <div class="mb-3">
+                <label asp-for="Name" class="form-label"></label>
+                <input asp-for="Name" class="form-control" autocomplete="username" />
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="current-password" />
+            </div>
+            <button type="submit" class="btn btn-primary w-100" id="tg-submit">Giriş yap</button>
+            <p class="tg-status" id="tg-status" aria-live="polite"></p>
+        </form>
+        <p class="text-center mt-3 mb-0"><a href="/">Siteye dön</a></p>
+    </div>
+</main>
+<script src="~/js/teskilat-giris.js" asp-append-version="true" defer></script>
 </body>
 </html>

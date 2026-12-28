@@ -10,148 +10,171 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hesaplar ve izinler</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Lora:wght@600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/teskilat-kurmay.css" asp-append-version="true" />
 </head>
-<body class="teskilat-board">
-<partial name="_Topbar" />
-<div class="container py-5 teskilat-permit" style="max-width:760px;">
-    <h1 class="h3 mb-4">Hesaplar ve izinler</h1>
-    <h2 class="h5">Hesaplar</h2>
-    <table class="table align-middle">
-        <thead>
-        <tr>
-            <th>Teşkilat</th>
-            <th>Rütbe</th>
-            <th>Durum</th>
-            <th></th>
-        </tr>
-        </thead>
-        <tbody>
-        @foreach (var account in Model.Accounts)
-        {
-            <tr>
-                <td>@account.Name</td>
-                <td>@account.Rank</td>
-                <td>@(account.IsOpen ? "Açık" : "Kapalı")</td>
-                <td>
-                    @if (account.CanToggle && !account.IsOpen)
-                    {
-                        <form method="post" asp-action="Open" asp-route-id="@account.Id" class="d-flex gap-2">
-                            <label class="visually-hidden" for="sifre-@account.Id">Şifre</label>
-                            <input id="sifre-@account.Id" class="form-control" type="password" name="password" autocomplete="new-password" maxlength="200" placeholder="Şifre" />
-                            <button type="submit" class="btn btn-primary text-nowrap">Hesabı aç</button>
-                        </form>
-                        @if (Model.ErrorAccountId == account.Id && !string.IsNullOrEmpty(Model.Error))
+<body class="kd teskilat-board teskilat-hesap">
+<div class="teskilat-board__shell">
+    <partial name="_Topbar" />
+    <main class="kd-main">
+        <header class="kd-header">
+            <div class="kd-header__text">
+                <p class="kd-crumb">Teşkilat alanı / Hesaplar ve izinler</p>
+                <h1 class="kd-title">Hesaplar ve izinler</h1>
+            </div>
+        </header>
+        <div class="kd-body">
+            <div class="kd-content hesap-desk">
+                <section class="kd-card" aria-labelledby="hesap-baslik">
+                    <div class="hesap-card__head">
+                        <h2 id="hesap-baslik" class="kd-section__title">Hesaplar</h2>
+                    </div>
+                    <table class="hesap-table">
+                        <thead>
+                        <tr>
+                            <th>Teşkilat</th>
+                            <th>Rütbe</th>
+                            <th>Durum</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var account in Model.Accounts)
                         {
-                            <div class="text-danger small mt-1">@Model.Error</div>
+                            <tr>
+                                <td>@account.Name</td>
+                                <td>@account.Rank</td>
+                                <td>@(account.IsOpen ? "Açık" : "Kapalı")</td>
+                                <td>
+                                    @if (account.CanToggle && !account.IsOpen)
+                                    {
+                                        <form method="post" asp-action="Open" asp-route-id="@account.Id" class="hesap-open">
+                                            <label class="visually-hidden" for="sifre-@account.Id">Şifre</label>
+                                            <input id="sifre-@account.Id" class="form-control" type="password" name="password" autocomplete="new-password" maxlength="200" placeholder="Şifre" />
+                                            <button type="submit" class="btn btn-primary text-nowrap">Hesabı aç</button>
+                                        </form>
+                                        @if (Model.ErrorAccountId == account.Id && !string.IsNullOrEmpty(Model.Error))
+                                        {
+                                            <div class="hesap-error">@Model.Error</div>
+                                        }
+                                    }
+                                    else if (account.CanToggle && account.IsOpen)
+                                    {
+                                        <form method="post" asp-action="Close" asp-route-id="@account.Id">
+                                            <button type="submit" class="btn btn-outline-secondary">Hesabı kapat</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </section>
+
+                <section class="kd-card kd-card--pad hesap-permit teskilat-permit__switch @(permits.ChildToChildEnabled ? "is-open" : "is-closed")" aria-labelledby="izin-baslik">
+                    <h2 id="izin-baslik" class="kd-section__title">İlçeler arası iletişim</h2>
+                    <p class="teskilat-permit__status">Durum: <strong>@(permits.ChildToChildEnabled ? "Açık" : "Kapalı")</strong></p>
+                    @if (permits.ChildToChildEnabled)
+                    {
+                        <p>İlçeler, aşağıdaki kayıtlarda açık olan yönlere yazabilir. Merkez teşkilatın gönderimi bu anahtardan etkilenmez.</p>
+                    }
+                    else
+                    {
+                        <p>İlçeler birbirine yazamaz. Kayıtlı izinler duruyor; anahtar açılınca yeniden geçerli olur. Merkez teşkilatın gönderimi bu anahtardan etkilenmez.</p>
+                    }
+                    @if (permits.ChildToChildEnabled)
+                    {
+                        <form method="post" action="/teskilat-alani/izinler/anahtar">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="enabled" value="false" />
+                            <button type="submit" class="btn btn-outline-secondary">İlçeler arası iletişimi kapat</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form method="post" action="/teskilat-alani/izinler/anahtar">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="enabled" value="true" />
+                            <button type="submit" class="btn btn-primary">İlçeler arası iletişimi aç</button>
+                        </form>
+                    }
+                </section>
+
+                <section class="kd-section" aria-labelledby="ilce-izin-baslik">
+                    <div class="kd-section__head">
+                        <h2 id="ilce-izin-baslik" class="kd-section__title">İzinler</h2>
+                    </div>
+                    @if (permits.Districts.Count == 0)
+                    {
+                        <p class="kd-empty">İlçe yok.</p>
+                    }
+                    else
+                    {
+                        <ul class="teskilat-permit__list">
+                            @foreach (var district in permits.Districts)
+                            {
+                                <li>
+                                    <button type="button" class="teskilat-permit__opener" command="show-modal" commandfor="@district.DialogId" aria-haspopup="dialog">
+                                        <span>@district.Name</span>
+                                        <span class="teskilat-permit__count">@(permits.ChildToChildEnabled ? district.OpenCount + " açık" : "Yazışma kapalı")</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                        @foreach (var district in permits.Districts)
+                        {
+                            var titleId = district.DialogId + "-baslik";
+                            var returning = string.Equals(permits.OpenDistrict, district.Name, StringComparison.Ordinal);
+                            <dialog id="@district.DialogId" class="teskilat-permit__dialog" closedby="any" aria-labelledby="@titleId" @(returning ? "data-return" : null)>
+                                <form method="dialog" class="teskilat-permit__dismiss">
+                                    <button type="submit" autofocus>Kapat</button>
+                                </form>
+                                <h1 id="@titleId">@district.Name</h1>
+                                @if (permits.ChildToChildEnabled)
+                                {
+                                    <p class="teskilat-permit__lead">Diğer ilçelerle yazışma izni. Ok yönü kimin kime yazacağını gösterir.</p>
+                                }
+                                else
+                                {
+                                    <p class="teskilat-permit__lead">Anahtar kapalı. Bu izinleri değiştirebilirsin; ilçeler anahtar açılana kadar birbirine yazamaz.</p>
+                                }
+                                <ul class="teskilat-permit__links">
+                                    @foreach (var link in district.Links)
+                                    {
+                                        <li>
+                                            <h2>@link.OtherName</h2>
+                                            @if (link.OutId > 0)
+                                            {
+                                                <form method="post" action="/teskilat-alani/izinler/@link.OutId/@(link.OutOpen ? "kapat" : "ac")" data-from="@district.Name" data-to="@link.OtherName">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="ilce" value="@district.Name" />
+                                                    <span>@district.Name → @link.OtherName: <strong>@(link.OutOpen ? "Açık" : "Kapalı")</strong></span>
+                                                    <button type="submit" class="btn @(link.OutOpen ? "btn-outline-secondary" : "btn-primary")">@(link.OutOpen ? "Kapat" : "Aç")</button>
+                                                </form>
+                                            }
+                                            @if (link.InId > 0)
+                                            {
+                                                <form method="post" action="/teskilat-alani/izinler/@link.InId/@(link.InOpen ? "kapat" : "ac")" data-from="@link.OtherName" data-to="@district.Name">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="ilce" value="@district.Name" />
+                                                    <span>@link.OtherName → @district.Name: <strong>@(link.InOpen ? "Açık" : "Kapalı")</strong></span>
+                                                    <button type="submit" class="btn @(link.InOpen ? "btn-outline-secondary" : "btn-primary")">@(link.InOpen ? "Kapat" : "Aç")</button>
+                                                </form>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </dialog>
                         }
                     }
-                    else if (account.CanToggle && account.IsOpen)
-                    {
-                        <form method="post" asp-action="Close" asp-route-id="@account.Id">
-                            <button type="submit" class="btn btn-outline-secondary">Hesabı kapat</button>
-                        </form>
-                    }
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table>
-
-    <h2 class="h5 mt-4">İzinler</h2>
-    <section class="card card-body mb-4 teskilat-permit__switch @(permits.ChildToChildEnabled ? "is-open" : "is-closed")">
-        <h2 class="h6">İlçeler arası iletişim</h2>
-        <p class="teskilat-permit__status">Durum: <strong>@(permits.ChildToChildEnabled ? "Açık" : "Kapalı")</strong></p>
-        @if (permits.ChildToChildEnabled)
-        {
-            <p>İlçeler, aşağıdaki kayıtlarda açık olan yönlere yazabilir. Merkez teşkilatın gönderimi bu anahtardan etkilenmez.</p>
-        }
-        else
-        {
-            <p>İlçeler birbirine yazamaz. Kayıtlı izinler duruyor; anahtar açılınca yeniden geçerli olur. Merkez teşkilatın gönderimi bu anahtardan etkilenmez.</p>
-        }
-        @if (permits.ChildToChildEnabled)
-        {
-            <form method="post" action="/teskilat-alani/izinler/anahtar">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="enabled" value="false" />
-                <button type="submit" class="btn btn-outline-secondary">İlçeler arası iletişimi kapat</button>
-            </form>
-        }
-        else
-        {
-            <form method="post" action="/teskilat-alani/izinler/anahtar">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="enabled" value="true" />
-                <button type="submit" class="btn btn-primary">İlçeler arası iletişimi aç</button>
-            </form>
-        }
-    </section>
-    @if (permits.Districts.Count == 0)
-    {
-        <p>İlçe yok.</p>
-    }
-    else
-    {
-        <ul class="teskilat-permit__list">
-            @foreach (var district in permits.Districts)
-            {
-                <li>
-                    <button type="button" class="teskilat-permit__opener" command="show-modal" commandfor="@district.DialogId" aria-haspopup="dialog">
-                        <span>@district.Name</span>
-                        <span class="teskilat-permit__count">@(permits.ChildToChildEnabled ? district.OpenCount + " açık" : "Yazışma kapalı")</span>
-                    </button>
-                </li>
-            }
-        </ul>
-        @foreach (var district in permits.Districts)
-        {
-            var titleId = district.DialogId + "-baslik";
-            var returning = string.Equals(permits.OpenDistrict, district.Name, StringComparison.Ordinal);
-            <dialog id="@district.DialogId" class="teskilat-permit__dialog" closedby="any" aria-labelledby="@titleId" @(returning ? "data-return" : null)>
-                <form method="dialog" class="teskilat-permit__dismiss">
-                    <button type="submit" autofocus>Kapat</button>
-                </form>
-                <h1 id="@titleId">@district.Name</h1>
-                @if (permits.ChildToChildEnabled)
-                {
-                    <p class="teskilat-permit__lead">Diğer ilçelerle yazışma izni. Ok yönü kimin kime yazacağını gösterir.</p>
-                }
-                else
-                {
-                    <p class="teskilat-permit__lead">Anahtar kapalı. Bu izinleri değiştirebilirsin; ilçeler anahtar açılana kadar birbirine yazamaz.</p>
-                }
-                <ul class="teskilat-permit__links">
-                    @foreach (var link in district.Links)
-                    {
-                        <li>
-                            <h2>@link.OtherName</h2>
-                            @if (link.OutId > 0)
-                            {
-                                <form method="post" action="/teskilat-alani/izinler/@link.OutId/@(link.OutOpen ? "kapat" : "ac")" data-from="@district.Name" data-to="@link.OtherName">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="ilce" value="@district.Name" />
-                                    <span>@district.Name → @link.OtherName: <strong>@(link.OutOpen ? "Açık" : "Kapalı")</strong></span>
-                                    <button type="submit" class="btn @(link.OutOpen ? "btn-outline-secondary" : "btn-primary")">@(link.OutOpen ? "Kapat" : "Aç")</button>
-                                </form>
-                            }
-                            @if (link.InId > 0)
-                            {
-                                <form method="post" action="/teskilat-alani/izinler/@link.InId/@(link.InOpen ? "kapat" : "ac")" data-from="@link.OtherName" data-to="@district.Name">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="ilce" value="@district.Name" />
-                                    <span>@link.OtherName → @district.Name: <strong>@(link.InOpen ? "Açık" : "Kapalı")</strong></span>
-                                    <button type="submit" class="btn @(link.InOpen ? "btn-outline-secondary" : "btn-primary")">@(link.InOpen ? "Kapat" : "Aç")</button>
-                                </form>
-                            }
-                        </li>
-                    }
-                </ul>
-            </dialog>
-        }
-    }
+                </section>
+            </div>
+        </div>
+    </main>
 </div>
 <script src="~/js/teskilat-permissions.js" asp-append-version="true"></script>
 </body>
