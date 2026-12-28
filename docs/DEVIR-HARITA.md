@@ -7,7 +7,7 @@ PR #71'den sonra Claude Code ile yapılan işin özeti. Bu iş PR #72 ile `main`
 - **Three.js haritası kullanımdan kalktı.** Sayfadaki harita artık Blender'da önceden render edilmiş WebP katmanlarından oluşuyor. `wwwroot/js/teskilat-map.js` yalnızca geri dönüş için duruyor, hiçbir sayfa yüklemiyor.
 - **`MANISA_3D_MAP_PLAN.md` geçerli değil.** Three.js/React tabanlı eski plan; yalnızca yerelde duruyor, repoda yok.
 - **`district-map.js` başka bir bileşen** (ana sayfadaki "Ocağa uğra" haritası). Bu işle ilgisi yok, dokunulmadı.
-- **Kod değişince imajı yeniden build et.** Yoksa site eski kodu gösterir: `cd docker`, sonra `docker compose up -d --build web`. Adres: `http://localhost:8080/teskilat-alani/`. Harita yalnızca parent hesabına (`Yunusemre`) açılır.
+- **Kod değişince imajı yeniden build et.** Yoksa site eski kodu gösterir: `cd docker`, sonra `docker compose up -d --build web`. Adres: `http://localhost:8081/teskilat-alani/`. Harita yalnızca parent hesabına (`Yunusemre`) açılır.
 
 ## Ne yapıldı
 

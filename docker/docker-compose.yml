@@ -53,7 +53,8 @@ services:
       # TESKILAT_PARENT_PASSWORD is the same: env_file only. An empty ${VAR:-}
       # override would wipe docker/.env. The app reads the process environment.
     ports:
-      - "8080:8080"
+      # Makinede 8081 (8080 başka projelerle çakışıyordu); konteynerin içi 8080 kalır.
+      - "8081:8080"
     volumes:
       - uom-uploads:/app/wwwroot/uploads
 

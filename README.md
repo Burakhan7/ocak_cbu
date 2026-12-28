@@ -113,7 +113,7 @@ cp docker/.env.example docker/.env
 docker compose --project-directory docker -f docker/docker-compose.yml --env-file docker/.env up --build
 ```
 
-İlk çalıştırmada volume daha önce **SEED** olmadan migrate edildiyse SuperAdmin oluşmamış olabilir; bir kez `down -v` ile sıfırlayın veya kullanıcıyı elle ekleyin. Yönetim: `http://localhost:8080/yonetim` — `docker/.env.example` içindeki geliştirme e-posta/şifre (girişten sonra şifre değişimi zorunlu).
+İlk çalıştırmada volume daha önce **SEED** olmadan migrate edildiyse SuperAdmin oluşmamış olabilir; bir kez `down -v` ile sıfırlayın veya kullanıcıyı elle ekleyin. Yönetim: `http://localhost:8081/yonetim` — `docker/.env.example` içindeki geliştirme e-posta/şifre (girişten sonra şifre değişimi zorunlu).
 
 `web` konteyneri SQL Server **sağlıklı** olana kadar bekler (`depends_on: service_healthy`). İlk migrate, SQL henüz hazır değilken veya `UOM` veritabanı zaten varken oluşan kısa süreli **SQL 1801** yarışına karşı uygulama tarafında geri denemeli migrate yapar.
 
@@ -128,8 +128,8 @@ docker compose --project-directory docker -f docker/docker-compose.yml --env-fil
 
 **ImageSharp (görsel işleme):** NuGet denetimi açıkken Release derlemesi paket güvenlik uyarılarını hata sayar. Şu an `SixLabors.ImageSharp` **3.1.12** kullanılıyor; güvenlik yamaları **3.2.0+** ile gelir ve doğrudan referans için ücretsiz [Six Labors Community](https://licensing.sixlabors.com) build lisansı gerekir (`UOM.Infrastructure`, `UOM.Application.Tests` assembly adları). İleride `sixlabors.lic` köke eklenip sürüm 3.2.0’a çıkıldığında `Directory.Build.props` içindeki geçici `NuGetAuditSuppress` satırları kaldırılmalıdır.
 
-- Web: http://localhost:8080
-- Sağlık: konteyner içinden `http://127.0.0.1:8080/health` (loopback). Makineden yayınlanan porta erişirken `X-Health-Key` başlığı gerekir; değer `HEALTH_ACCESS_KEY` / `Health:AccessKey`. SQL bağlıysa `sqlserver` kontrolü sağlıklı; bağlantı yoksa *Degraded* (yine **200**)
+- Web: http://localhost:8081 (konteynerin içinde uygulama 8080'de çalışır; compose `8081:8080` olarak yayınlar)
+- Sağlık: konteyner içinden `http://127.0.0.1:8080/health` (loopback). Makineden yayınlanan porta (`localhost:8081`) erişirken `X-Health-Key` başlığı gerekir; değer `HEALTH_ACCESS_KEY` / `Health:AccessKey`. SQL bağlıysa `sqlserver` kontrolü sağlıklı; bağlantı yoksa *Degraded* (yine **200**)
 - SQL Server: `localhost:1433` (geliştirme parolası `docker/.env.example` içinde)
 - Yüklenen dosyalar `uom-uploads` volume’unda (`/app/wwwroot/uploads`)
 - Yerel Docker profili `Database__AutoMigrate=true` ile açılışta migrate + seed yapar. Production’da bu kapalı kalır; migration için `--migrate` kullanın

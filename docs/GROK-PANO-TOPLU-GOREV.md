@@ -11,7 +11,7 @@ Kod yazmadan önce bu belgenin tamamını oku. Ardından 1. bölümdeki dosyalar
 - **Yığın:** ASP.NET Core MVC (Razor, `Layout = null` sayfalar), Bootstrap 5, sade CSS ve framework'süz JS. React, Tailwind, yeni bir npm paketi veya yeni bir CDN ekleme.
 - **Dil:** Kullanıcıya görünen her metin Türkçe. Sınıf, değişken ve dosya adları İngilizce ya da mevcut adlandırmaya uygun.
 - **Çalıştırma:**
-  - `cd docker`, sonra `docker compose up -d --build web`. Site `http://localhost:8080` adresinde açılır.
+  - `cd docker`, sonra `docker compose up -d --build web`. Site `http://localhost:8081` adresinde açılır.
   - Kod değişince `--build` şart, yoksa eski kod görünür.
   - Giriş: kullanıcı adı `Yunusemre`; şifre `docker/.env` içindeki `TESKILAT_PARENT_PASSWORD`. Şifreyi hiçbir dosyaya ya da çıktıya yazma.
 - **Testler:** `dotnet test tests/UOM.Web.IntegrationTests --filter "FullyQualifiedName~Teskilat"`. İş bitince hepsi geçmeli.
